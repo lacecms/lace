@@ -23,6 +23,8 @@ import { parsePreflightArguments, preflightUsage } from "./doctor/preflight-opti
 import { parseFlags } from "./shared/parse-flags.js";
 import { CliError } from "./index.js";
 
+import { backupUsage, parseBackupArguments } from "./backup/options.js";
+
 type Context = { target: Target; operation: ReturnType<typeof identifyOperation> };
 
 function defineCommand<T>(definition: {
@@ -154,6 +156,18 @@ const commandTable = [
       return result.exitCode;
     },
   }),
+  ...(["create", "restore"] as const).map((verb) =>
+    defineCommand({
+      name: `backup ${verb}`,
+      usage: backupUsage[verb],
+      parse: (argv) => parseBackupArguments(verb, argv),
+      async run(options, context) {
+        context.target = options.target;
+        const { runBackup } = await import("./backup/command.js");
+        return runBackup(options);
+      },
+    }),
+  ),
   ...(["db migrate", "content sync", "auth bootstrap", "env prepare"] as const).map((name) =>
     defineCommand({ name, usage, operator: true, parse: parseArguments, run: runOperator }),
   ),
@@ -215,7 +229,7 @@ async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     console.info(
-      `${usage}\n${doctorUsage}\n${upgradeUsage}\n${addBlockUsage}\n${importUsage}\n${preflightUsage}`,
+      `${usage}\n${doctorUsage}\n${upgradeUsage}\n${addBlockUsage}\n${importUsage}\n${preflightUsage}\n${backupUsage.create}\n${backupUsage.restore}`,
     );
     return EXIT.OK;
   }
@@ -240,7 +254,10 @@ async function main(): Promise<number> {
     return await command.execute(argv, context);
   } catch (error) {
     const { exitCode, ...failure } = describeFailure(error, context.operation, context.target);
-    const output = presentResult(failure, json);
+    const output = presentResult(
+      context.operation.startsWith("backup ") ? { ...failure, phase: "arguments" } : failure,
+      json,
+    );
     if (json) console.info(output);
     else console.error(output);
     return exitCode;

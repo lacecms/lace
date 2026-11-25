@@ -941,6 +941,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 'catalog:'
+        version: 3.1133.0
       '@lacecms/application':
         specifier: workspace:*
         version: link:../application

@@ -10,7 +10,7 @@ import { verifyLegacySdk } from "./sdk-upgrade-compatibility.mjs";
 export function siteProbe(base, secretValues, png) {
   const password = randomBytes(24).toString("hex");
   const email = "upgrade-owner@lace.test";
-  const origin = new URL(base).origin;
+  let origin = new URL(base).origin;
   const publishedTitle = "Published upgrade gallery";
   const draftTitle = "Unpublished upgrade changes";
   const slug = "stable-upgrade";
@@ -157,6 +157,10 @@ export function siteProbe(base, secretValues, png) {
     }
   }
   return {
+    connect(destination) {
+      base = destination;
+      origin = new URL(base).origin;
+    },
     seed,
     verify,
     rebuild,

@@ -4,6 +4,7 @@ import {
   verifyListSettingsStarter,
   tlsEdgeProxy,
 } from "./journeys/list-settings-mcp-proxy.mjs";
+import { backupComposeJourney } from "./journeys/backup-compose.mjs";
 import { stableUpgrade } from "./journeys/stable-upgrade.mjs";
 import { pinAcceptancePnpm } from "./acceptance-pnpm.mjs";
 import { verifyPrebuiltWorkspace } from "./ci-workspace-build.mjs";
@@ -2325,6 +2326,7 @@ async function main() {
       "all",
       "build-site",
       "builder-diagnostics",
+      "backup-restore",
       "cloudflare",
       "existing-site",
       "publication-visibility",
@@ -2550,6 +2552,22 @@ async function main() {
   await verifySnapshots(parent);
   await run("mkdir-tarballs", "mkdir", ["-p", tarballDirectory]);
   const tarballs = await packConsumerGraph(tarballDirectory);
+  if (phase === "backup-restore") {
+    const { images } = await prepareCompose(parent, parent);
+    composeProject = undefined;
+    composeCwd = undefined;
+    await backupComposeJourney(parent, {
+      run,
+      images,
+      workspace,
+      freePort,
+      waitApiReady,
+      secretValues,
+      generator: generatorBin,
+      installPackedConsumer: (project) => installPackedConsumer(project, tarballs),
+    });
+    return;
+  }
   if (phase === "draft-preview") {
     const sizes = await Promise.all(
       [...tarballs].map(async ([name, filename]) => [name, (await stat(filename)).size]),

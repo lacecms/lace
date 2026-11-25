@@ -85,6 +85,22 @@ secrets and hook/Pages replacements use controlled local adapters. The reference
 Astro restore drill is distinct from the generated starter/independent-site build
 journeys. Filesystem upgrade rollback does not roll back SQL or object data.
 
+### Backup CLI
+
+`node scripts/generated-project-acceptance.mjs backup-restore` uses the built
+API image and isolated generated Compose projects with real SQLite, private
+SILO and nginx. It covers capture, read-only plan and confirmed apply, then
+compares populated state and original media, signs in freshly and builds the
+starter site with Astro. It also restores a CMS-only project without a builder.
+
+The CLI capture and restore package tests use real local SQLite and a
+controlled S3 HTTP service for pagination, metadata, integrity, contention and
+partial-failure cases. The Cloudflare package test runs the pinned Wrangler
+against controlled D1 and R2 responses, including full export and import of
+populated Lace schema and provider-error redaction. Real-account qualification
+of this CLI remains pending until the owner completes the disposable-resource
+drill with the candidate. [Cloudflare owner drill](cloudflare-deployment-handoff.md#rehearse-the-backup-cli-on-disposable-d1-and-r2)
+
 ### Storage image switch
 
 For the physical MinIO volume drill, build the generator and provide locally

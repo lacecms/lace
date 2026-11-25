@@ -172,6 +172,13 @@ Operationally important admin information: active engine version, database
 migration version, content-configuration hash/sync state, object-storage
 connectivity and latest site build status.
 
+Coordinated data recovery pairs the database with its original media. The
+operator holds a maintenance window across both captures. The backup CLI
+restores into isolated empty stores on the same release and checks both before
+the operator starts the recovered installation. Retain matching project
+source, configuration and credentials separately.
+[Backup and restore](../../apps/docs/src/content/docs/en/latest/operations/index.md#back-up-and-restore)
+
 `pnpm verify:operations` verifies local health, coordinated restore, credential
 rotation and forward migration
 ([local-operations-verification](../../openspec/specs/local-operations-verification/spec.md));

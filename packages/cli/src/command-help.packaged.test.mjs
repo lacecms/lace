@@ -14,6 +14,8 @@ const commands = [
   ["upgrade"],
   ["add", "block"],
   ["import"],
+  ["backup", "create"],
+  ["backup", "restore"],
 ];
 
 test.each(commands.flatMap((command) => ["--help", "-h"].map((flag) => [...command, flag])))(

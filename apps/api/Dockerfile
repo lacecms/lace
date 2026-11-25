@@ -11,7 +11,9 @@ COPY . .
 RUN pnpm install --frozen-lockfile \
     && pnpm --filter @lacecms/app-admin... build \
     && pnpm --filter @lacecms/app-api... build \
+    && pnpm --filter @lacecms/cli... build \
     && pnpm --filter @lacecms/app-api deploy --legacy --prod /runtime/apps/api \
+    && pnpm --filter @lacecms/cli deploy --legacy --prod /runtime/packages/cli \
     && node scripts/make-api-runtime.mjs /runtime \
     && mkdir -p /runtime/apps/admin \
     && cp -R apps/admin/dist /runtime/apps/admin/dist

@@ -148,6 +148,7 @@
     "blocks": ["diagnostics", "shared", "upgrade"],
     "import": ["shared", "upgrade"],
     "doctor": ["blocks", "shared", "upgrade"],
-    "operator": ["diagnostics", "shared"]
+    "operator": ["diagnostics", "shared"],
+    "backup": ["diagnostics", "doctor", "operator", "shared"]
   }
 }

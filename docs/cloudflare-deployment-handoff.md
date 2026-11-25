@@ -191,3 +191,50 @@ running any delete.
 ## Local operations evidence
 
 See [owner checks on real infrastructure](verification.md#owner-checks-on-real-infrastructure) for deployment, restore, rotation and provider evidence beyond local verification.
+
+## Rehearse the backup CLI on disposable D1 and R2
+
+**Real-account backup CLI qualification is pending.** The earlier manual restore
+and controlled-provider tests cover different paths. Run this drill with the
+exact candidate `@lacecms/cli`, Worker and pinned Wrangler on real D1 and R2 before
+qualifying the CLI for production Cloudflare recovery.
+
+1. Create two disposable D1 databases and dedicated private R2 buckets. Deploy
+   only the source Worker behind restricted access. Use the candidate's
+   migrations and synchronize its configuration. Populate accounts, linked
+   entries with different draft and published values, pending outbox work and
+   originals with representative sizes and delivery metadata. Include enough
+   objects to exercise pagination.
+2. Keep separate standalone Wrangler configurations with explicit top-level
+   `DB` and `MEDIA` bindings. Prepare separate private operator files for
+   capture and recovery with the account, D1 ID, config path, D1 API token and
+   bucket-scoped R2 S3 credentials. Verify the action-specific permissions with
+   disposable resources. Capture needs R2 list and read. Restore also needs
+   conditional object writes. [R2 credentials and jurisdictions](https://developers.cloudflare.com/r2/api/tokens/)
+3. Block every source ingress that can write, including service bindings and
+   alternate hostnames. Pause Cron Triggers and other independent writers.
+   Allow cron changes to propagate and wait for in-flight requests, queues and
+   `waitUntil` work to settle. Keep the window open through database and media
+   capture. [Cron Trigger updates](https://developers.cloudflare.com/workers/configuration/cron-triggers/#update-configuration)
+4. Run the [backup and restore commands](../apps/docs/src/content/docs/en/latest/operations/index.md#cloudflare-d1-and-r2)
+   with the matching release and the two private files. Check that the full
+   schema and data export fits the 5 GiB file import limit, plan capacity and
+   statement limits. Exercise representative large records and foreign-key
+   relationships through export and import. Keep the original SQL private.
+   Stop and investigate failures on the disposable resources. Keep the
+   installation offline and use another fresh database and bucket for a retry.
+   [D1 import and export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) ·
+   [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+5. Keep the restore Worker disconnected until `RESTORE_VERIFIED`. After that,
+   start it on a restricted separate origin with replacement secrets and
+   disabled external hooks and schedules. Sign in with a restored account in a
+   new session. Compare roles, draft and published entries, links, pending work
+   and sampled original downloads by checksum. Rebuild the site against the
+   restored Worker with a newly issued build token and verify its published
+   routes and media. For CMS-only projects, verify the sign-in, content and media
+   without a site build. Resume the source separately.
+6. Record candidate release and Wrangler version, quiescence interval, source
+   and target identities, database and object totals and digests, durations,
+   tested plan and SQL limits, sign-in/build outcomes and original resumption
+   in private evidence. Record `passed` only when every applicable step
+   succeeds. Keep the release gate pending until that evidence is available.

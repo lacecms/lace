@@ -23,19 +23,108 @@ Credentials are separate: a builder credential authorizes private build requests
 
 ## Back up and restore
 
-Back up configuration, source and locks, the SQLite or D1 database and all corresponding original media objects as one coordinated set. SQL alone cannot restore media. Choose a maintenance point, stop writers (on Compose `docker compose stop api dispatcher builder`) and record the installed version and migration state. Use SQLite's backup API (or the CLI `.backup` command) rather than copying the database file, and copy original objects through the S3 API with their keys and bytes. On Cloudflare, export D1 with `wrangler d1 export` and copy R2 objects through the account's S3-compatible endpoint. Protect backups as private data: they contain password hashes and sessions.
+Use the CLI from the running, fully migrated Lace release. In a maintenance
+window, pause writes and settle in-flight work before using `--quiesced`.
+The CLI saves a private directory containing the database, original media,
+completion manifest, migration ledger and payload checksums. Keep the matching
+source revision, site, configuration, manifests, lockfiles, deployment settings
+and secrets separately. Protect backups as sensitive data because the database
+can contain password hashes, tokens and sessions.
 
-Admin thumbnails are reconstructible from the original objects and metadata.
-An original-only backup can omit the private `media-thumbnails/` prefix. After
-restoring, open Media to verify that existing images acquire thumbnails. An
-existing Worker can enable generation through its operator-owned Images binding.
+### SQLite and private S3
+
+On Compose, stop the API, dispatcher, builder (if configured) and any other
+writers. Leave private SILO available and run the backup from the source
+project. The one-shot container publishes no additional ports.
+
+```bash
+backup_root="$HOME/lace-private-backups"
+install -d -m 0700 "$backup_root"
+docker compose up -d --wait minio
+docker compose run --rm --no-deps -T --workdir /data \
+  --volume "$backup_root:/backup" api \
+  node /opt/lace/workspace/packages/cli/dist/bin.js backup create \
+  --target node --output /backup/cms-snapshot --quiesced
+```
+
+In a separate Compose project, configure a fresh SILO volume and set
+`LACE_MINIO_BUCKET` to a bucket name different from the source. Leave the target's SQLite path and all journals absent.
+Keep API, dispatcher and builder offline. Run the read-only plan and use its
+confirmation fingerprint for apply.
+
+```bash
+backup_root="$HOME/lace-private-backups"
+docker compose up -d --wait minio
+docker compose run --rm --no-deps -T minio-init
+docker compose run --rm --no-deps -T --workdir /data \
+  --volume "$backup_root:/backup:ro" api \
+  node /opt/lace/workspace/packages/cli/dist/bin.js backup restore \
+  /backup/cms-snapshot --target node
+
+# Enter the confirmation fingerprint shown by the plan.
+read -r fingerprint
+docker compose run --rm --no-deps -T --workdir /data \
+  --volume "$backup_root:/backup:ro" api \
+  node /opt/lace/workspace/packages/cli/dist/bin.js backup restore \
+  /backup/cms-snapshot --target node --apply --confirm-target "$fingerprint"
+```
+
+For native Node, run the same verbs with `--target node` and host archive
+paths using the matching CLI and the stopped installation's
+`LACE_DATABASE_PATH` and private `LACE_MINIO_*` settings. To replace a storage
+server while keeping its volume, follow the separate storage-image procedure.
+[Backup CLI settings](../reference/cli-environment/#backup-and-restore) ·
+[Switch the object storage image](../deployment/node/#switch-the-object-storage-image)
+
+### Cloudflare D1 and R2
+
+Before capture, block writes through every Worker ingress and service binding,
+pause scheduled and independent writers, and wait for propagation and in-flight
+work, including `waitUntil`, to finish. Use private operator files with the
+matching standalone top-level `DB` and `MEDIA` bindings, the selected D1 API
+token and separate bucket-scoped R2 credentials. Prepare a different empty D1
+database and R2 bucket for recovery. Keep their Worker undeployed or
+disconnected before applying the restore.
+[Backup CLI settings](../reference/cli-environment/#backup-and-restore) ·
+[Cron Trigger updates](https://developers.cloudflare.com/workers/configuration/cron-triggers/#update-configuration)
+
+```bash
+backup_root="$HOME/lace-private-backups"
+install -d -m 0700 "$backup_root"
+pnpm exec lace backup create --target cloudflare-remote \
+  --operator-env .lace/.env.backup.local \
+  --output "$backup_root/cloudflare-snapshot" --quiesced
+pnpm exec lace backup restore "$backup_root/cloudflare-snapshot" \
+  --target cloudflare-remote --operator-env .lace/.env.restore.local
+
+# Enter the confirmation fingerprint shown by the plan.
+read -r fingerprint
+pnpm exec lace backup restore "$backup_root/cloudflare-snapshot" \
+  --target cloudflare-remote --operator-env .lace/.env.restore.local \
+  --apply --confirm-target "$fingerprint"
+```
+
+D1 export blocks database requests during export. The SQL file must fit the
+provider's import file and statement limits. Use the real-account owner drill
+with disposable stores before relying on the commands for Cloudflare recovery.
+[Cloudflare owner drill](https://github.com/lacecms/lace/blob/main/docs/cloudflare-deployment-handoff.md#rehearse-the-backup-cli-on-disposable-d1-and-r2) ·
+[D1 import and export](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
+
+### After restore
+
+Use archives from a trusted operator. A completed capture reports
+`BACKUP_CREATED`. If a capture stops before completion, preserve any partial
+directory for inspection and choose a new output path. Keep restore targets
+offline and under exclusive control. If restore fails after writes begin,
+leave the partial stores for inspection and retry with fresh empty resources.
+
+After `RESTORE_VERIFIED`, set up an isolated origin with replacement secrets,
+disabled external hooks and a separate build output. Sign in again and check
+roles, pending work, drafts, published content and downloaded original media.
+Thumbnails regenerate from the originals when enabled. Issue a fresh build
+token and rebuild Astro for sites, then check the served routes and media
+before cutover. CMS-only installations verify sign-in, content and media.
 [Cloudflare thumbnail setup](../deployment/cloudflare/#enable-media-thumbnails)
-
-Restore into an isolated environment first: a new database, bucket, origin and build output, with external deploy hooks disabled and replacement credentials. Use matching packages and storage mappings, check migration state and media access, sign in, read, edit and publish content and complete a new site build. Never point a restored test installation at production storage or hooks. A successful archive command does not prove a usable restore.
-
-To replace the server image while keeping the same media volume, follow
-[Switch the object storage image](../deployment/node/#switch-the-object-storage-image).
-It includes a stopped volume backup for restoring on-disk storage metadata.
 
 ## Upgrade and roll back
 

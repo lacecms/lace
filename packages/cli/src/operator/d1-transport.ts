@@ -1,6 +1,5 @@
 import { filesystemKind, MissingLedgerError } from "../diagnostics/diagnostics.js";
 import type { D1Database, D1PreparedStatement, D1Result } from "@lacecms/platform-cloudflare";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { join } from "node:path";
 import { CliError, EXIT } from "../shared/cli.js";
 
@@ -123,7 +122,9 @@ export class RemoteD1Database implements D1Database {
     const errors = (payload as { errors?: { message?: unknown }[] } | null)?.errors;
     if (
       Array.isArray(errors) &&
-      queries.every((query) => query.sql === "select name from d1_migrations") &&
+      queries.every((query) =>
+        /^select name from d1_migrations(?: order by id)?$/u.test(query.sql),
+      ) &&
       errors.some(
         (error) =>
           typeof error?.message === "string" &&
@@ -164,6 +165,7 @@ export async function openLocalD1(input: {
   readonly database: D1Database;
   readonly close: () => Promise<void>;
 }> {
+  const { Miniflare, convertV4MiniflareOptions } = await import("miniflare");
   const miniflare = new Miniflare(
     convertV4MiniflareOptions({
       compatibilityDate: "2026-09-01",

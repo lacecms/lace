@@ -38,6 +38,7 @@
     "test:packaged": "vitest run --config vitest.packaged.config.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "catalog:",
     "@lacecms/application": "workspace:*",
     "@lacecms/config": "workspace:*",
     "@lacecms/contracts": "workspace:*",

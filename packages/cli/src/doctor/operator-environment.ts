@@ -21,16 +21,15 @@ export function operatorFileError(): CliError {
   );
 }
 /** Small single-line dotenv grammar; reject ignored or executable-looking assignments. */
-export function parseOperatorFile(text: string): Record<string, string> {
+export function parseOperatorFile(
+  text: string,
+  names: readonly string[] = operatorNames,
+): Record<string, string> {
   const output: Record<string, string> = {};
   for (const line of text.split(/\r?\n/u)) {
     if (!line.trim() || line.trimStart().startsWith("#")) continue;
     const match = /^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/u.exec(line);
-    if (
-      !match ||
-      !operatorNames.includes(match[1] as (typeof operatorNames)[number]) ||
-      Object.hasOwn(output, match[1]!)
-    )
+    if (!match || !names.includes(match[1]!) || Object.hasOwn(output, match[1]!))
       throw operatorFileError();
     const raw = match[2]!;
     if (
@@ -70,17 +69,18 @@ export async function resolveOperatorEnvironment(
   values: Values = process.env,
   cwd = process.cwd(),
   signal?: AbortSignal,
+  names: readonly string[] = operatorNames,
 ) {
   let fileValues: Values = {};
   if (path !== undefined) {
     try {
-      fileValues = parseOperatorFile(await readOperatorFile(resolve(cwd, path), signal));
+      fileValues = parseOperatorFile(await readOperatorFile(resolve(cwd, path), signal), names);
     } catch {
       throw operatorFileError();
     }
   }
   const merged: Record<string, string | undefined> = {};
-  for (const name of operatorNames)
+  for (const name of names)
     merged[name] = values[name] === undefined ? fileValues[name] : values[name];
   return {
     values: merged,
