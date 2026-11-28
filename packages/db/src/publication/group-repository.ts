@@ -5,6 +5,7 @@ import { DomainError } from "@lacecms/domain";
 import { publicationGuardResult } from "./write-plan.js";
 import {
   RUNNABLE_ITEM,
+  memberStatus,
   pendingMember,
   publishMemberPlan,
   settleMemberPlan,
@@ -43,6 +44,13 @@ function guardedGroupPlan(
   statements: (guard: WritePlanGuard) => readonly WritePlanStatement[],
 ): WritePlan<null> {
   return { admission, diagnostics: {}, diagnose: () => null, statements };
+}
+
+function expiredGroups(now: number, guard: WritePlanGuard): WritePlanStatement {
+  return {
+    sql: `delete from publication_groups where id in (select id from publication_groups where closed_at<=? order by closed_at limit 20) and ${guard.sql}`,
+    params: [now - GROUP_RETENTION_MS, ...guard.params],
+  };
 }
 
 /** Shared group state machine over a SQLite transaction or a guarded D1 batch. */
@@ -136,19 +144,70 @@ export class SqlPublicationGroups implements PublicationGroupPort {
     now: number,
     diagnostic?: PublicationDiagnostic,
   ) {
+    if (!diagnostic) {
+      // Most deliveries only need a read here. Both the publication and the terminal
+      // classification below recheck membership, authority and revision at commit.
+      const fence = groupFence(lease, now);
+      const status = memberStatus(lease, member);
+      const [row] = await this.sql.all<{ state: PublicationMemberState; code: string | null }>(
+        `select state, (${status.sql}) as code from publication_group_items
+         where group_id=? and entry_id=? and revision=? and ${fence.sql}`,
+        ...status.params,
+        lease.groupId,
+        member.entryId,
+        member.revision,
+        ...fence.params,
+      );
+      if (!row || row.state !== "pending" || row.code === null) return row?.state ?? null;
+    }
     const result = await this.execute(settleMemberPlan(lease, member, now, diagnostic), now);
     return result.kind === "rejected"
       ? result.reason
       : (result.slots.member![0] as { state: PublicationMemberState }).state;
   }
 
-  public async admit(input: AdmitPublicationGroup, now: number): Promise<PublicationAdmission> {
+  public async admit(
+    input: AdmitPublicationGroup,
+    now: number,
+    onCreated?: (id: string) => Promise<void>,
+  ): Promise<PublicationAdmission> {
     const admission = await preparePublicationGroupAdmission(input);
     if (!admission) return { kind: "invalid" };
     const { reviewed, digest } = admission;
     const id = this.nextId();
     const result = await this.execute(groupAdmission(reviewed, id, digest, now), now);
-    return result.kind === "rejected" ? result.reason : { kind: "accepted", groupId: id };
+    if (result.kind === "rejected") return result.reason;
+    await onCreated?.(id);
+    return { kind: "accepted", groupId: id };
+  }
+
+  public async nextWake(groupId: string) {
+    const [open] = await this.sql.all<{ dueAt: number }>(
+      "select due_at as dueAt from publication_groups where id=? and closed_at is null",
+      groupId,
+    );
+    return open?.dueAt;
+  }
+
+  /** Move overdue notifications to the back of the due index while keeping them claimable.
+   * The grace window throttles concurrent cron runs and gives normal Queue delivery priority. */
+  public async recoverNotifications(now: number, limit: number) {
+    const result = await this.execute(
+      guardedGroupPlan({ sql: "1", params: [] }, (g) => [
+        {
+          slot: "due",
+          sql: `update publication_groups set due_at=?, generation=generation+1
+            where id in (select id from publication_groups where closed_at is null and due_at<=?
+              order by due_at,id limit ?) and ${g.sql} returning id`,
+          params: [now, now - 60_000, assertPageSize(limit), ...g.params],
+        },
+        expiredGroups(now, g),
+      ]),
+      now,
+    );
+    return result.kind === "committed"
+      ? (result.slots.due as { id: string }[]).map((row) => row.id)
+      : [];
   }
 
   public async due(now: number, limit: number) {
@@ -161,41 +220,29 @@ export class SqlPublicationGroups implements PublicationGroupPort {
   }
 
   public async claim(groupId: string, now: number) {
-    const result = await this.execute(
-      guardedGroupPlan(
-        {
-          sql: "exists(select 1 from publication_groups where id=? and closed_at is null and due_at<=?)",
-          params: [groupId, now],
-        },
-        (g) => [
-          {
-            sql: `update publication_groups set due_at=?,generation=generation+1 where id=? and ${g.sql}`,
-            params: [now + 60_000, groupId, ...g.params],
-            expectedChanges: 1,
-          },
-          {
-            slot: "claim",
-            sql: "select id as groupId,generation,actor_id as actorId,model_key as modelKey from publication_groups where id=?",
-            params: [groupId],
-          },
-        ],
-      ),
+    // A single guarded UPDATE is already atomic on SQLite and D1. RETURNING
+    // obtains this claimant's generation without a second read or a batch guard.
+    const [lease] = await this.sql.all<PublicationGroupLease>(
+      `update publication_groups set due_at=?,generation=generation+1
+       where id=? and closed_at is null and due_at<=?
+       returning id as groupId,generation,actor_id as actorId,model_key as modelKey`,
+      now + 60_000,
+      groupId,
       now,
     );
-    return result.kind === "committed" ? (result.slots.claim![0] as PublicationGroupLease) : null;
+    return lease ?? null;
   }
 
   public async release(lease: PublicationGroupLease, now: number) {
-    const result = await this.execute(
-      guardedGroupPlan(groupFence(lease, now), (g) => [
-        {
-          sql: `update publication_groups set generation=generation+1,due_at=? where id=? and ${g.sql}`,
-          params: [now, lease.groupId, ...g.params],
-        },
-      ]),
+    const fence = groupFence(lease, now);
+    const rows = await this.sql.all<{ id: string }>(
+      `update publication_groups set generation=generation+1,due_at=?
+       where id=? and ${fence.sql} returning id`,
       now,
+      lease.groupId,
+      ...fence.params,
     );
-    return result.kind === "committed";
+    return rows.length === 1;
   }
 
   public async page(
@@ -243,10 +290,7 @@ export class SqlPublicationGroups implements PublicationGroupPort {
   public async purge(now: number) {
     const result = await this.execute(
       guardedGroupPlan({ sql: "1", params: [] }, (g) => [
-        {
-          sql: `delete from publication_groups where id in (select id from publication_groups where closed_at<=? order by closed_at limit 20) and ${g.sql}`,
-          params: [now - GROUP_RETENTION_MS, ...g.params],
-        },
+        expiredGroups(now, g),
         { slot: "purged", sql: "select changes() as n", params: [] },
       ]),
       now,

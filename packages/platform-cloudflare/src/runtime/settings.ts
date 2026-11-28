@@ -13,6 +13,7 @@ import {
   type CloudflarePreviewEnv,
   type CloudflarePreviewSettings,
 } from "./preview-settings.js";
+import type { PublicationQueue } from "./publication-queue.js";
 import type { SendEmailBinding } from "./email.js";
 import type { KVNamespace } from "./cache.js";
 import { DEFAULT_DEPLOY_HOOK_TIMEOUT_MS } from "../deploy/deploy-hook.js";
@@ -28,6 +29,8 @@ export interface AssetsFetcher {
 
 /** Bindings, plain variables, and secrets the Worker reads from `env`. */
 export interface CloudflareWorkerEnv extends CloudflarePreviewEnv {
+  readonly PUBLICATION_QUEUE?: unknown;
+  readonly LACE_PUBLICATION_ADMISSION?: unknown;
   readonly BACKUP_COORDINATOR?: unknown;
   readonly CF_VERSION_METADATA?: unknown;
   readonly LACE_BACKUP_ENABLED?: unknown;
@@ -84,6 +87,8 @@ export interface PagesTrackingSettings {
 }
 
 export interface CloudflareSettings {
+  readonly publicationQueue?: PublicationQueue;
+  readonly publicationAdmissionPaused?: boolean;
   readonly apiDocsEnabled?: boolean;
   readonly mcpEnabled?: boolean;
   readonly buildSite?: LaceAppInput["buildSite"];
@@ -394,6 +399,10 @@ export function parseCloudflareSettings(env: CloudflareWorkerEnv): CloudflareSet
   );
   return Object.freeze({
     ...(preview && { preview }),
+    ...(hasMethods(env.PUBLICATION_QUEUE, ["send"]) && {
+      publicationQueue: env.PUBLICATION_QUEUE as PublicationQueue,
+    }),
+    publicationAdmissionPaused: env.LACE_PUBLICATION_ADMISSION === "paused",
     previewRequested: env.LACE_PREVIEW_ENABLED === "true",
     ...(reserved && { reservedPreviewHostname: reserved }),
     apiDocsEnabled: features.flags.apiDocsEnabled,

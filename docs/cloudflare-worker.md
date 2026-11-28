@@ -78,7 +78,7 @@ binary route and public site use the original media bytes.
 
 A cron trigger (`* * * * *`) runs a scheduled invocation every minute. Each
 invocation claims at most one site-build event, checks at most five tracked
-Pages deployments, and claims at most five media-deletion events through the
+Pages deployments, and claims up to four media-deletion events with the publication Queue enabled or five without it through the
 shared 60-second leases and retry policy. That bound keeps one
 invocation within D1's 50-query free-plan budget. Work left unfinished when a
 Worker terminates is reclaimed after its lease expires.
@@ -88,6 +88,24 @@ requests also register a best-effort `waitUntil` pass. The pass processes media
 deletions immediately and a build after the 5-second debounce. Its failures are
 logged and swallowed. The pass is never the only recovery path: the scheduled
 invocation remains authoritative.
+
+## Grouped publication
+
+`PUBLICATION_QUEUE` enables session-only bulk admission after the D1 group
+migration. Both Worker entry points use the packaged handler. The version-1
+message carries the group ID. A delivery takes a fenced claim and processes
+one row or atomically closes the group. Admission pauses independently through
+`LACE_PUBLICATION_ADMISSION=paused`. Queue and cron work both acquire backup
+write permits when managed backup is enabled.
+
+Each minute, one D1 batch rotates up to four groups overdue by 60 seconds to
+the back of the due index and removes up to 20 expired result groups. The
+rotated groups remain claimable immediately. A failed notification becomes
+eligible for another scan after the grace interval. SQL row retries retain
+their own backoff and budget across duplicate or exhausted transport retries.
+Use the [deployment guide](../apps/docs/src/content/docs/en/latest/deployment/cloudflare.md#enable-bulk-publication)
+for provisioning, diagnostics and drain, and the [local measurements](verification.md#bp1c-publication-groups-on-local-d1)
+for verified invocation bounds.
 
 ## Build export on Workers
 

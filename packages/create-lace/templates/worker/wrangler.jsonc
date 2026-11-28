@@ -21,6 +21,20 @@
       "migrations_dir": "../node_modules/@lacecms/db/drizzle",
     },
   ],
+  // Provision before deploy: pnpm exec wrangler queues create {{PROJECT_NAME}}-publication --config worker/wrangler.jsonc
+  "queues": {
+    "producers": [{ "binding": "PUBLICATION_QUEUE", "queue": "{{PROJECT_NAME}}-publication" }],
+    "consumers": [
+      {
+        "queue": "{{PROJECT_NAME}}-publication",
+        "max_batch_size": 1,
+        "max_batch_timeout": 0,
+        "max_concurrency": 1,
+        "max_retries": 3,
+        "retry_delay": 5,
+      },
+    ],
+  },
   // Create with `pnpm exec wrangler r2 bucket create {{PROJECT_NAME}}-media`.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "{{PROJECT_NAME}}-media" }],
   // Optional Admin backups. See docs/lace-operations.md for LACE_BACKUP_ENABLED,

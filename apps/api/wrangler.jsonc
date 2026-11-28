@@ -13,6 +13,19 @@
       "migrations_dir": "../../packages/db/drizzle",
     },
   ],
+  "queues": {
+    "producers": [{ "binding": "PUBLICATION_QUEUE", "queue": "lace-publication" }],
+    "consumers": [
+      {
+        "queue": "lace-publication",
+        "max_batch_size": 1,
+        "max_batch_timeout": 0,
+        "max_concurrency": 1,
+        "max_retries": 3,
+        "retry_delay": 5,
+      },
+    ],
+  },
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "lace-media" }],
   "assets": {
     "binding": "ASSETS",

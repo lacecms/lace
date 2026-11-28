@@ -24,6 +24,7 @@ test("packaged entry point keeps its public exports", async () => {
     "parseBuildSiteIdentity",
     "parseEmailSettings",
     "parseMcpEnabled",
+    "parsePublicationGroupDelivery",
     "parseRuntimeFeatureFlags",
     "parseWorkerBackupCommand",
     "previewHostname",

@@ -324,6 +324,37 @@ Delivered manifests are correlated only to the selected local snapshots, are
 included in page byte accounting and do not fetch destination aggregates.
 Published version guards/ETags cover both export batches and continuation pages.
 
+### BP1C publication groups on local D1
+
+The Worker admits up to 100 reviewed revisions per request. Each Queue delivery
+processes one item or closes one group. The local fixture submitted 78,200 UTF-8
+bytes across 100 existing entries. Its publishable draft contained 200 blocks,
+200 media references and 200 combined internal links and entry references.
+The remaining 99 entries had 255-character IDs and current publications.
+
+| Invocation | SQL statements | Largest batch | Most binds in a statement | Local host thread CPU (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Reject 101 selections | 2 | 0 | 1 | 4.0 |
+| Admit 100 selections | 11 | 9 | 9 | 3.9 |
+| Publish the maximum-shaped draft | 36 | 25 | 100 | 12.9 |
+| Roll back at the last item write and persist a retry | 43 | 25 | 100 | 11.9 |
+| Settle an already-current item | 10 | 5 | 15 | 3.3 |
+| Close the group, log its receipt and run post-commit dispatch | 11 | 6 | 8 | 2.5 |
+| Mixed minute cron with Queue recovery | 45–49 | 5 | 9 | 16.7–27.3 |
+
+The cron fixture covers all three OAuth phases, idempotency cleanup, a due
+build, five tracked deployments, four media deletions, thumbnail cleanup,
+four overdue notifications and expiry of 20 groups of 100 items. A fifth
+overdue group and a twenty-first expired group remain for another pass.
+The query plan uses `publication_groups_due_idx`. The tests enforce 50
+statements per invocation, 40 per batch and 100 bound parameters per statement.
+The oversized request returned 422 with zero groups and zero sends.
+
+Reproduce the samples with `pnpm --filter @lacecms/platform-cloudflare exec vitest run src/reference-worker-budget.test.ts src/worker-mixed-budget.test.ts --disableConsoleIntercept`.
+CPU samples measure the local handler thread via `process.threadCpuUsage()`
+and include local binding proxy overhead. Workerd runs the simulated D1 service
+in a separate process. Cloudflare isolate CPU and billing require a deployed trace.
+
 ## Owner checks on real infrastructure
 
 Use the selected version's generated scenario guides and

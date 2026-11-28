@@ -9,6 +9,13 @@ import {
   adminPageLimitQuerySchema,
 } from "../shared/primitives.js";
 
+const deliverySchema = v.strictObject({ version: v.literal(1), groupId: identifierSchema });
+export type PublicationGroupDelivery = v.InferOutput<typeof deliverySchema>;
+export function parsePublicationGroupDelivery(body: unknown): PublicationGroupDelivery | null {
+  const result = v.safeParse(deliverySchema, body);
+  return result.success ? result.output : null;
+}
+
 const selection = {
   entryId: identifierSchema,
   revision: v.pipe(positiveIntegerSchema, v.safeInteger()),

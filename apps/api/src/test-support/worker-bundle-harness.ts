@@ -28,8 +28,8 @@ export function parseJsonc(text: string): unknown {
   );
 }
 
-export async function readWorkerConfig(): Promise<WorkerConfig> {
-  const config = parseJsonc(await readFile(join(appDirectory, "wrangler.jsonc"), "utf8"));
+export async function readWorkerConfig(directory = appDirectory): Promise<WorkerConfig> {
+  const config = parseJsonc(await readFile(join(directory, "wrangler.jsonc"), "utf8"));
   return config as WorkerConfig;
 }
 
@@ -46,11 +46,13 @@ export interface WorkerBundle {
  * directory keeps the admin build optional; `assets` files are written into it.
  */
 export async function buildWorkerBundle({
+  workerDirectory = appDirectory,
   assets = { "index.html": "<!doctype html>" },
 }: {
+  readonly workerDirectory?: string;
   readonly assets?: Readonly<Record<string, string | Uint8Array>>;
 } = {}): Promise<WorkerBundle> {
-  const config = await readWorkerConfig();
+  const config = await readWorkerConfig(workerDirectory);
   const directory = await mkdtemp(join(tmpdir(), "lace-worker-bundle-"));
   const assetsDirectory = join(directory, "assets");
   await mkdir(assetsDirectory);
@@ -68,7 +70,7 @@ export async function buildWorkerBundle({
       d1_databases: config.d1_databases.map(
         ({ migrations_dir: _ignored, ...database }) => database,
       ),
-      main: join(appDirectory, config.main),
+      main: join(workerDirectory, config.main),
     }),
   );
   const outdir = join(directory, "out");

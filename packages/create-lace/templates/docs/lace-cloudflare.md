@@ -125,7 +125,7 @@ Preflight is read-only: it reports credential sources and the validated account 
 
 Shown for split credentials:
 
-1. Provision: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`.
+1. Provision: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`. Create the [publication Queue](#enable-bulk-publication) declared by the generated Worker.
 2. Configure: put the D1 ID into `worker/wrangler.jsonc` and into `LACE_D1_DATABASE_ID` of the private operator file (and `.env` for local work), and set the Worker's public HTTPS `LACE_PUBLIC_BASE_URL` with a trailing slash in its `vars`. Repeat preflight.
 3. Secrets: `pnpm exec wrangler secret put LACE_AUTH_SECRET --config worker/wrangler.jsonc` with at least 32 random bytes; this is the CMS authentication secret, not a Cloudflare credential.
 4. Migrate and sync: `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`, then `pnpm exec lace content sync --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`.
@@ -133,6 +133,56 @@ Shown for split credentials:
 6. Bootstrap: `pnpm exec lace auth bootstrap --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`, then create the first administrator at `<LACE_PUBLIC_BASE_URL>admin/` on the remote Worker.
 
 Expected result: the remote admin at your Worker origin with its own administrator and empty remote content. Full details and options: [deploy the Worker to your account](lace-operations.md#deploy-the-worker-to-your-account).
+
+## Enable bulk publication
+
+The CMS Worker sends and consumes messages on one Queue per installation.
+For a new project, use the queue name in the generated `worker/wrangler.jsonc`.
+With the intended account and Queue write permission, create it before deploying:
+
+```sh
+pnpm exec wrangler queues create <name>-publication --config worker/wrangler.jsonc
+```
+
+For an existing installation, install the matching Worker package, apply the
+D1 migrations and add the following top-level `queues` settings to the
+operator-owned Wrangler file. Replace `<name>` with your project's name in
+both places. Keep the minute cron active and redeploy the Worker.
+
+```jsonc
+"queues": {
+  "producers": [{ "binding": "PUBLICATION_QUEUE", "queue": "<name>-publication" }],
+  "consumers": [{
+    "queue": "<name>-publication",
+    "max_batch_size": 1,
+    "max_batch_timeout": 0,
+    "max_concurrency": 1,
+    "max_retries": 3,
+    "retry_delay": 5
+  }]
+}
+```
+
+Locally, `pnpm cf:db:migrate` followed by `pnpm cf:dev` runs the queue
+through Wrangler's emulator. A signed-in administrator can check
+`GET /api/v1/admin/publication-groups/config` for availability and the
+100-entry limit. An installation without the producer binding can still
+publish individual entries and read retained group results.
+
+If an accepted group stalls, check that the same Queue lists the CMS Worker
+as its consumer, that the minute cron runs and that backup has resumed.
+Look for `publication-group` events by group ID in Worker logs. A
+`notification_failed` or `retry` event leaves the operation recoverable from
+D1. The group status gives per-entry outcomes and the covering build receipt.
+Follow that receipt in Builds for deployment status.
+
+Before rolling back, set `LACE_PUBLICATION_ADMISSION` to `"paused"` in
+Worker vars and deploy with the compatible consumer and cron still active.
+Wait for `SELECT count(*) FROM publication_groups WHERE closed_at IS NULL`
+to return zero on the installation's D1 database. Verify the covering builds
+have finished and resolve any failed build before removing the binding or
+reverting the Worker. Use the coordinated backup and restore procedure for a
+database rollback. Remove the pause var to accept new groups after resuming.
 
 ## Enable media thumbnails
 

@@ -1,3 +1,4 @@
+import { composePublicationQueue, type PublicationBatch } from "./publication-queue.js";
 import { createD1OAuthPersistence } from "../security/oauth.js";
 import { engineVersion } from "./release-version.js";
 import { CLOUDFLARE_LIST_QUERY_LIMITS } from "@lacecms/content";
@@ -111,6 +112,7 @@ export interface CreateCloudflareWorkerInput {
 }
 
 export interface CloudflareRuntime {
+  readonly publication: ReturnType<typeof composePublicationQueue>;
   readonly previewPackages?: PreviewPackages;
   /** Internal composition for checkpoint acceptance and the later admin surface. */
   readonly createPreview?: ReturnType<typeof composeCloudflarePreview>["create"];
@@ -132,6 +134,11 @@ export interface CloudflareRuntime {
 }
 
 export interface CloudflareWorker {
+  queue(
+    batch: PublicationBatch,
+    env: CloudflareWorkerEnv,
+    ctx: WorkerExecutionContext,
+  ): Promise<void>;
   fetch(request: Request, env: CloudflareWorkerEnv, ctx: WorkerExecutionContext): Promise<Response>;
   runtime(env: CloudflareWorkerEnv): CloudflareRuntime;
   scheduled(
@@ -362,7 +369,16 @@ export function createCloudflareRuntime(
       ...(input.previewGitHubFetch && { fetcher: input.previewGitHubFetch }),
       log: (level, event) => logger[level]?.({ component: "preview", ...event }),
     });
+  const publication = composePublicationQueue(
+    repository.publicationGroups,
+    services.content,
+    clock,
+    settings.publicationQueue,
+    logger,
+    settings.publicationAdmissionPaused,
+  );
   const app = createLaceApp({
+    publicationGroups: publication.access,
     ...services.appInput,
     ...(settings.reservedPreviewHostname && {
       reservedPreviewHostname: settings.reservedPreviewHostname,
@@ -387,6 +403,7 @@ export function createCloudflareRuntime(
     }),
   });
   return Object.freeze({
+    publication,
     ...(preview && { createPreview: preview.create }),
     ...(previewPackages && { previewPackages }),
     maintainPreview: async () => {
@@ -487,6 +504,7 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
   /** One dispatcher's failure is logged and never prevents the next from running. */
   async function dispatch(
     name:
+      | "publication-recovery"
       | "media-deletion"
       | "site-build"
       | "site-build-tracking"
@@ -534,8 +552,13 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
       runtime.buildTracker.runOnce(SCHEDULED_TRACKING_CHECKS),
     );
     await dispatch("media-deletion", () =>
-      runtime.deletionDispatcher.runOnce(SCHEDULED_MEDIA_DELETION_CLAIMS),
+      runtime.deletionDispatcher.runOnce(
+        runtime.settings.publicationQueue
+          ? SCHEDULED_MEDIA_DELETION_CLAIMS - 1
+          : SCHEDULED_MEDIA_DELETION_CLAIMS,
+      ),
     );
+    await dispatch("publication-recovery", () => runtime.publication.recover());
     await dispatch("thumbnail-cleanup", () => runtime.maintainThumbnails());
   }
 
@@ -568,12 +591,34 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
       if (value instanceof CloudflareEnvironmentError) throw value;
       return value;
     },
+    async queue(batch: PublicationBatch, env: CloudflareWorkerEnv) {
+      const backup = workerBackup(env);
+      const consume = async () => {
+        const runtime = configured(env);
+        if (!runtime) throw new Error("Worker unavailable.");
+        // Keep closure's normal outbox wake-up under the same write permit.
+        let dispatchWork: Promise<void> | undefined;
+        try {
+          await postCommitScope.run(
+            () => {
+              dispatchWork = postCommit(runtime);
+            },
+            () => runtime.publication.consume(batch),
+          );
+        } finally {
+          await dispatchWork;
+        }
+      };
+      if (backup === null) throw new Error("Backup coordinator unavailable.");
+      if (backup) {
+        if (!(await withBackupSchedule(backup, consume))) throw new Error("Backup in progress.");
+      } else await consume();
+    },
     async scheduled(controller: unknown, env: CloudflareWorkerEnv) {
       const backup = workerBackup(env);
       if (backup === null) return;
-      return backup
-        ? withBackupSchedule(backup, () => runScheduled(controller, env))
-        : runScheduled(controller, env);
+      if (backup) await withBackupSchedule(backup, () => runScheduled(controller, env));
+      else await runScheduled(controller, env);
     },
   });
 }

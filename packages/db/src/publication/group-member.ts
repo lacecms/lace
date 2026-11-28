@@ -12,7 +12,10 @@ import { publicationResultEntry, publishWritePlan } from "./write-plan.js";
 import type { PublicationGuardMiss } from "./write-plan.js";
 
 /** A result here takes precedence over validation performed before the transaction. */
-function memberStatus(lease: PublicationGroupLease, member: PublicationSelection): WritePlanSql {
+export function memberStatus(
+  lease: PublicationGroupLease,
+  member: PublicationSelection,
+): WritePlanSql {
   return {
     sql: `select case when not ${ACTIVE_ADMIN} then 'AUTHORIZATION_DENIED'
     when e.id is null or d.id is null then 'ENTRY_MISSING'

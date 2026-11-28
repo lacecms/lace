@@ -144,10 +144,11 @@ export async function withBackupSchedule(
   execute: () => Promise<void>,
 ) {
   const id = await acquire(coordinator);
-  if (id === undefined) return;
+  if (id === undefined) return false;
   const activity = new PermitActivity();
   try {
     await active.run(activity, execute);
+    return true;
   } finally {
     await release(coordinator, id, activity);
   }

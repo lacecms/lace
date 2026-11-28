@@ -3,6 +3,7 @@
 export const packageName = "@lacecms/server";
 
 // Runtime
+export { parsePublicationGroupDelivery, type PublicationGroupDelivery } from "@lacecms/contracts";
 export { parseBuildSiteIdentity } from "./runtime/build-site.js";
 export { previewHostname, reservedPreviewHostname } from "./runtime/preview-host.js";
 export * from "./runtime/email.js";

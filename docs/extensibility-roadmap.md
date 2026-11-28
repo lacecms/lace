@@ -559,6 +559,7 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
+| 2026-11-28 | BP1C | [Cloudflare Queue delivery](verification.md#bp1c-publication-groups-on-local-d1) | Verified both local Worker entry points, lost and duplicate delivery, backup drain and the complete D1 recovery cron. |
 | 2026-11-28 | BP1B | [Collection publication groups](../openspec/changes/add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |
 | 2026-11-28 | BP1A | [Collection publication groups](../openspec/changes/add-collection-bulk-publication/tasks.md) | Verified migration 0007, fenced item publication, dependency recovery and atomic build closure on file-backed SQLite, in-memory SQLite and local D1. BP1B–BP1D remain open. |
 | 2026-11-28 | EX8B | [Admin backup creation](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) | done. Five specs synchronized. [Local verification](verification.md#admin-initiated-backup) passed. The [real-account Cloudflare drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources) remains pending until after the next CMS release. |

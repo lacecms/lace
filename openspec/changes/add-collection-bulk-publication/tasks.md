@@ -15,10 +15,10 @@
 
 ## 3. BP1C — Cloudflare Queues and recovery
 
-- [ ] 3.1 Add the producer binding, typed delivery handler, generated consumer configuration and local Worker wiring. Verify a generated project and the engine Worker accept, process and close a group locally, and that missing configuration disables only bulk admission.
-- [ ] 3.2 Implement continuation messages, acknowledgement, fencing, retry backoff and bounded cron recovery of due groups. Inject a missed send, a duplicate, a crash after a row commit, exhausted queue delivery and backup drain/resume; verify completed work and the build receipt survive.
-- [ ] 3.3 Measure request admission and per-invocation SQL, batch, bind and CPU costs with maximum-shaped fixtures, including existing cron duties. Record the tested selection/portion bounds and verify limit errors precede any durable admission.
-- [ ] 3.4 Document Queue creation and binding for fresh and upgraded installations, local emulation, diagnostics and rollback/drain. Verify generated artifacts, deployment instructions and upgrade coverage while preserving standalone publication for older configurations.
+- [x] 3.1 Add the producer binding, typed delivery handler, generated consumer configuration and local Worker wiring. Verify a generated project and the engine Worker accept, process and close a group locally, and that missing configuration disables only bulk admission.
+- [x] 3.2 Implement continuation messages, acknowledgement, fencing, retry backoff and bounded cron recovery of due groups. Inject a missed send, a duplicate, a crash after a row commit, exhausted queue delivery and backup drain/resume; verify completed work and the build receipt survive.
+- [x] 3.3 Measure request admission and per-invocation SQL, batch, bind and CPU costs with maximum-shaped fixtures, including existing cron duties. Record the tested selection/portion bounds and verify limit errors precede any durable admission.
+- [x] 3.4 Document Queue creation and binding for fresh and upgraded installations, local emulation, diagnostics and rollback/drain. Verify generated artifacts, deployment instructions and upgrade coverage while preserving standalone publication for older configurations.
 
 ## 4. BP1D — Collection table and end-to-end verification
 
