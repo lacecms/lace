@@ -144,7 +144,8 @@ and lists → `admin-remote-state-and-lists`; the entry editor core →
 list items → `admin-draft-editor-media-lists`, blocks →
 `admin-draft-editor-blocks` and publication and lifecycle actions →
 `admin-draft-editor-publication`; media library → `admin-media-library`;
-users and settings → `admin-users-and-settings`; account screens →
+users and settings → `admin-users-and-settings`; backup requests and status →
+`admin-backup`; account screens →
 `admin-account-screens`; introductory tour → `admin-introductory-tour`.
 
 - [admin-application-shell](admin-application-shell/spec.md)
@@ -158,6 +159,7 @@ users and settings → `admin-users-and-settings`; account screens →
 - [admin-draft-editor-publication](admin-draft-editor-publication/spec.md)
 - [admin-media-library](admin-media-library/spec.md)
 - [admin-users-and-settings](admin-users-and-settings/spec.md)
+- [admin-backup](admin-backup/spec.md)
 - [admin-account-screens](admin-account-screens/spec.md)
 - [admin-introductory-tour](admin-introductory-tour/spec.md)
 

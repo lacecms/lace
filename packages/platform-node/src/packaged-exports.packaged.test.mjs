@@ -42,6 +42,7 @@ test("packaged entry point keeps its public exports", async () => {
     "expectedNodeMigrations",
     "listAppliedMigrations",
     "migrateNodeDatabase",
+    "nodeBackupCoordinator",
     "nodeContentRepository",
     "nodePublicMediaUrl",
     "openNodeDatabase",

@@ -51,6 +51,15 @@ test("packaged entry point keeps its public exports", async () => {
     "adminPasswordResetResultSchema",
     "adminSessionSchema",
     "adminSettingsStatusSchema",
+    "backupCoordinatorBinding",
+    "backupCoordinatorCommandSchema",
+    "backupFailureReasonSchema",
+    "backupHandoffSchema",
+    "backupReceiptSchema",
+    "backupRunSchema",
+    "backupRunnerPath",
+    "backupStartRequestSchema",
+    "backupStatusSchema",
     "blockMetadataSchema",
     "buildDispatchOutcomeSchema",
     "buildExportContinuationPageSchema",
@@ -197,6 +206,8 @@ test("packaged entry point keeps its public exports", async () => {
     "opaqueCursorSchema",
     "operationalPageQuerySchema",
     "packageName",
+    "parseBackupCoordinatorCommand",
+    "parseWorkerBackupCommand",
     "passwordResetConfirmRequestSchema",
     "passwordResetRequestSchema",
     "permissionSchema",
@@ -307,6 +318,7 @@ test("packaged entry point keeps its public exports", async () => {
     "validationError",
     "validationErrorDetailsSchema",
     "versionFromEntityTag",
+    "workerBackupCommandSchema",
   ]);
 });
 
