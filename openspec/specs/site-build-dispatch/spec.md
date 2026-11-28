@@ -49,7 +49,7 @@ new request SHALL replace it and SHALL carry only its own retry source.
 The portable mutation command SHALL carry a `site.build.requested` event
 request from the application whenever the operation requests a build:
 
-- Publish, unpublish and deletion of a published collection entry SHALL
+- Standalone publish, unpublish and deletion of a published collection entry SHALL
   supply reason `publication`, the acting principal's ID and the operation time.
   Publication SHALL name the new snapshot, including for route-less
   entries. Unpublication and published deletion SHALL name the snapshot
@@ -73,14 +73,16 @@ request from the application whenever the operation requests a build:
   build ID as retry source. Both SHALL use the requester and request time
   and a null snapshot. Neither SHALL increment the published-state version.
 
-Each admitted operation that advances public state SHALL increment it once
+For grouped publication, each successful row SHALL increment the public version and durably record its obligation through the row result. Only group closure SHALL request its build, with reason `publication`, the submitting actor, finalization time and a null snapshot.
+
+Each admitted operation that advances public state outside grouped publication SHALL increment it once
 and enqueue or coalesce its supplied build event in the same atomic write.
 The event and any queued result SHALL use the target selected by that write
 under the existing coalescing rules.
 
 #### Scenario: Content lifecycle commands supply a snapshot-specific build request
 
-- **WHEN** an authorized publication, unpublication or deletion of a
+- **WHEN** an authorized standalone publication, unpublication or deletion of a
   published entry commits
 - **THEN** the pending request records the operation's actor, time, reason
   and new or removed snapshot as specified above, with the version that
@@ -115,6 +117,14 @@ under the existing coalescing rules.
   with no change to the current public projection
 - **THEN** the command commits no version increment, build event or
   build coalesce
+
+#### Scenario: One request covers the completed group
+- **WHEN** the last outstanding row finishes and at least one row was published
+- **THEN** group closure and a single logical publication build request at the current public version commit together using the existing coalescing rules, and repeated finalization makes no request
+
+#### Scenario: No group member changed public content
+- **WHEN** every row failed or was already current
+- **THEN** closure commits without requesting or postponing a build
 
 ### Requirement: Claimed builds have a durable lifecycle
 The system SHALL atomically claim an event and create or recover exactly one build row for that event with its target version, reason, requester, and request time, and SHALL mark it `running` with its start time at claim on every runtime. An expired lease SHALL recover the same build row through a guarded `running → running` claim, or a `pending → running` claim after a retryable failure, so no row stays orphaned. Builds SHALL transition `pending → running` at claim; `running → pending` with a sanitized error for a retryable failure; `running → succeeded` for proven synchronous success; `running → failed` for terminal failure; `running → accepted` for untracked provider acceptance; and, for a tracked provider deployment, stay `running` until it ends in `succeeded`, `failed`, `cancelled`, or `unknown`. Failed triggers SHALL be retried with sanitized errors and SHALL become terminal after eight total attempts. Stale lease results SHALL not change a recovered claim. Coalescing, debounce, retry schedule, lease duration and renewal SHALL remain unchanged.

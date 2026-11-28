@@ -22,7 +22,7 @@
 
 ## 4. BP1D — Collection table and end-to-end verification
 
-- [ ] 4.1 Add accessible row and select-all controls, selection count and revision confirmation on routed and route-less collection tables. Test keyboard use, mixed selection, next-page loading, filters, cancellation, permissions and the disclosed submission limit.
-- [ ] 4.2 Add progress recovery, paged results, actionable row errors and covering build state. Verify successful/current rows clear, failed rows stay selected, hidden or deleted rows retain diagnostics and retries explicitly confirm fresh revisions.
-- [ ] 4.3 Run the same mixed-result journey on Node and local Worker. Refresh or close the browser mid-run, recover the result, correct the failed entry and check build receipts and deployment outcomes for both attempts. Add the editor guide and verify the public docs build.
-- [ ] 4.4 Run focused tests, root typecheck, Oxlint, Oxfmt check and strict OpenSpec validation. Record session evidence and any environment-specific measurement limits.
+- [x] 4.1 Add accessible row and select-all controls, selection count and revision confirmation on routed and route-less collection tables. Test keyboard use, mixed selection, next-page loading, filters, cancellation, permissions and the disclosed submission limit.
+- [x] 4.2 Add progress recovery, paged results, actionable row errors and covering build state. Verify successful/current rows clear, failed rows stay selected, hidden or deleted rows retain diagnostics and retries explicitly confirm fresh revisions.
+- [x] 4.3 Run the same mixed-result journey on Node and local Worker. Refresh or close the browser mid-run, recover the result, correct the failed entry and check build receipts and deployment outcomes for both attempts. Add the editor guide and verify the public docs build.
+- [x] 4.4 Run focused tests, root typecheck, Oxlint, Oxfmt check and strict OpenSpec validation. Record session evidence and any environment-specific measurement limits.

@@ -59,8 +59,8 @@ Status values: `planned`, `proposed`, `in progress`, `done` (archived).
 
 ### BP1 — Collection bulk publication
 
-[BP1 tasks](../openspec/changes/add-collection-bulk-publication/tasks.md) share a
-single change across four session gates.
+[BP1 tasks](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) were completed in one
+archived change across four session gates.
 
 | Session | Verification gate |
 | --- | --- |
@@ -559,9 +559,10 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
+| 2026-11-28 | BP1D | [Collection publication in Chromium](verification.md#bp1d-collection-publication-in-chromium) | BP1 archived with five specs synchronized. Verified mixed results after tab closure, a reviewed single-row retry and both covering builds on Node/SQLite and local Worker/D1. |
 | 2026-11-28 | BP1C | [Cloudflare Queue delivery](verification.md#bp1c-publication-groups-on-local-d1) | Verified both local Worker entry points, lost and duplicate delivery, backup drain and the complete D1 recovery cron. |
-| 2026-11-28 | BP1B | [Collection publication groups](../openspec/changes/add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |
-| 2026-11-28 | BP1A | [Collection publication groups](../openspec/changes/add-collection-bulk-publication/tasks.md) | Verified migration 0007, fenced item publication, dependency recovery and atomic build closure on file-backed SQLite, in-memory SQLite and local D1. BP1B–BP1D remain open. |
+| 2026-11-28 | BP1B | [Collection publication groups](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |
+| 2026-11-28 | BP1A | [Collection publication groups](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified migration 0007, fenced item publication, dependency recovery and atomic build closure on file-backed SQLite, in-memory SQLite and local D1. BP1B–BP1D remain open. |
 | 2026-11-28 | EX8B | [Admin backup creation](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) | done. Five specs synchronized. [Local verification](verification.md#admin-initiated-backup) passed. The [real-account Cloudflare drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources) remains pending until after the next CMS release. |
 | 2026-11-25 | EX8A | [Backup and restore CLI](../openspec/changes/archive/2026-11-25-ex08a-backup-restore-cli/proposal.md) | done. Archived with its operational CLI spec synchronized. [Verification](verification.md#backup-cli) distinguishes Compose, controlled Cloudflare and real-account coverage. |
 | 2026-11-24 | MP1 | [Admin media performance](../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/verification.md) | done. Chromium verified five 24-item batches on Node and local Worker. The first batch transferred 0.54 MiB, and a fresh runtime read persisted derivatives without reopening originals. The isolated real Images binding produced static WebP for all seven representative inputs. |

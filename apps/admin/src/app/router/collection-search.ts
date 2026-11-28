@@ -17,6 +17,7 @@ import * as v from "valibot";
  * route's unvalidated search is overridden rather than passed through.
  */
 export interface CollectionSearch {
+  readonly group: string | undefined;
   readonly filters: readonly CollectionFieldFilterDto[] | undefined;
   readonly q: string | undefined;
   readonly sort: ContentEntrySortDto | undefined;
@@ -59,6 +60,10 @@ export function parseCollectionSearch(search: Record<string, unknown>): Collecti
     }
   }
   return {
+    group:
+      typeof search.group === "string" && search.group.length > 0 && search.group.length <= 255
+        ? search.group
+        : undefined,
     filters: filters.length ? canonicalCollectionFilters(filters) : undefined,
     q: q.length > 0 && q.length <= MAX_ENTRY_SEARCH_LENGTH ? q : undefined,
     sort: sort.success ? sort.output : undefined,

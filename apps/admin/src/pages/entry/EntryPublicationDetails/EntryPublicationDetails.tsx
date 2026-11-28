@@ -15,12 +15,9 @@ import {
   siteUrlFor,
 } from "../../../entities/content/index.js";
 import { useSessionRecovery } from "../../../entities/session/index.js";
-import { BuildStatusInfo } from "../../../entities/site-build/index.js";
 import {
   buildDispatchDescription,
-  coveringBuildState,
-  isTerminalBuildState,
-  publicationBuildDescription,
+  PublicationBuildStatus,
   type PublicationChange,
 } from "../../../features/publish-entry/index.js";
 import { adminQueryKeys, useAdminClient } from "../../../shared/api/index.js";
@@ -60,46 +57,6 @@ function ViewBuilds() {
   );
 }
 
-/** Follows the persisted build covering a queued publication until it is terminal. */
-function QueuedBuild({
-  change,
-  targetVersion,
-}: {
-  readonly change: PublicationChange;
-  readonly targetVersion: number;
-}) {
-  const client = useAdminClient();
-  const history = useQuery({
-    queryKey: adminQueryKeys.currentBuilds,
-    queryFn: () => client.listBuilds(),
-    refetchInterval: (query) =>
-      query.state.data !== undefined &&
-      isTerminalBuildState(coveringBuildState(query.state.data.items, targetVersion))
-        ? false
-        : 5_000,
-  });
-  const site = useQuery({ queryKey: adminQueryKeys.buildSite, queryFn: client.loadBuildSite });
-  useSessionRecovery(history.error ?? site.error);
-  const state =
-    history.data === undefined ? undefined : coveringBuildState(history.data.items, targetVersion);
-  const description =
-    state === undefined
-      ? buildDispatchDescription("queued", change)
-      : publicationBuildDescription(state, targetVersion, site.data?.site?.label, change);
-  return (
-    <>
-      <span role="status">{description}</span>
-      {state === undefined || state === "waiting" ? undefined : (
-        <>
-          {" "}
-          <BuildStatusInfo status={state} />
-        </>
-      )}{" "}
-      <ViewBuilds />
-    </>
-  );
-}
-
 function LatestBuild({ latest }: { readonly latest: LatestBuildChange | undefined }) {
   if (latest === undefined)
     return (
@@ -110,7 +67,7 @@ function LatestBuild({ latest }: { readonly latest: LatestBuildChange | undefine
   const { build, change } = latest;
   if (build.status === "not-dispatched")
     return <span role="status">{buildDispatchDescription(build.status, change)}</span>;
-  return <QueuedBuild change={change} targetVersion={build.targetVersion} />;
+  return <PublicationBuildStatus change={change} targetVersion={build.targetVersion} />;
 }
 
 /**

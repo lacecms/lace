@@ -229,6 +229,28 @@ original scope and does not establish later candidates' readiness.
 | Actor IDs on content mutations | `tests/operations.acceptance.mjs` correlated request log assertions; server application actor permissions | [Operations and restore](#commands) | Actor context covered; complete durable audit trail and §21 entry/model/publication context remain a documented gap / owner scenario 5 |
 | Worker Better Auth AsyncLocalStorage compatibility | Worker bundle/smoke tests and generated `cf:build`/local onboarding | cloudflare-worker.md | Covered locally / owner scenario 3 |
 
+### BP1D collection publication in Chromium
+
+Build the local API, Admin and Worker packages, then run
+`pnpm exec vitest run --config vitest.verification.config.mjs tests/collection-publication.acceptance.mjs`.
+The journey uses a signed-in Chromium session on file-backed Node SQLite and
+on the local Worker with Miniflare D1. It closes the tab with two members pending and no build receipt,
+advances Node polling or delivers queued messages to the Worker consumer,
+then opens the collection in a fresh tab. Both the revision confirmation
+and the recovered results pass the browser WCAG A/AA audit in light and
+dark mode.
+
+On both runtimes the three reviewed drafts produced one publication, one
+already-current result and one revision conflict. The first local Astro build
+contained the new post and omitted the conflicted draft. After editing the
+failed entry, the administrator reviewed revision 3 and submitted it alone.
+The second receipt covered the next public version and its static HTML
+contained the corrected title. Both attempts had distinct outbox receipts
+and succeeded in build history. The fixture controls delivery timing and runs
+the reference Astro build against each runtime's authenticated export.
+Production queue latency, Pages deployment and VPS serving are outside this
+local measurement.
+
 ## Recorded D1 budget measurements
 
 ### Media draft detachment

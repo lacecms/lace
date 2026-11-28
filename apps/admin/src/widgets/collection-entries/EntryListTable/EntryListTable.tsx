@@ -1,3 +1,4 @@
+import type { PublicationSelectionControls } from "../publication-selection.js";
 import type { ContentEntrySortDto, ContentEntrySummaryDto } from "@lacecms/contracts";
 import {
   createColumnHelper,
@@ -63,7 +64,9 @@ export function EntryListTable({
   onFilterField,
   routed = true,
   sort,
+  selection,
 }: {
+  readonly selection?: PublicationSelectionControls | undefined;
   readonly busy?: boolean;
   readonly canManage: boolean;
   /** Whether published entries may be deleted from their row menus. */
@@ -198,6 +201,28 @@ export function EntryListTable({
       <TableHeader>
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id}>
+            {selection && (
+              <TableHead>
+                <input
+                  type="checkbox"
+                  aria-label="Select all loaded entries"
+                  checked={items.length > 0 && items.every((row) => selection.ids.has(row.id))}
+                  ref={(node) => {
+                    if (node)
+                      node.indeterminate =
+                        items.some((row) => selection.ids.has(row.id)) &&
+                        !items.every((row) => selection.ids.has(row.id));
+                  }}
+                  disabled={selection.disabled}
+                  onChange={(event) =>
+                    selection.toggle(
+                      items.map((row) => row.id),
+                      event.currentTarget.checked,
+                    )
+                  }
+                />
+              </TableHead>
+            )}
             {headerGroup.headers.map((header) => {
               const sorted = header.column.getIsSorted();
               if (!header.column.getCanSort())
@@ -258,9 +283,27 @@ export function EntryListTable({
       <TableBody className={busy ? "opacity-60 transition-opacity" : undefined}>
         {table.getRowModel().rows.map((row) => (
           <TableRow key={row.id}>
+            {selection && (
+              <TableCell>
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${row.original.title}`}
+                  checked={selection.ids.has(row.original.id)}
+                  disabled={selection.disabled}
+                  onChange={(event) =>
+                    selection.toggle([row.original.id], event.currentTarget.checked)
+                  }
+                />
+              </TableCell>
+            )}
             {row.getAllCells().map((cell) => (
               <TableCell key={cell.id}>
                 <table.FlexRender cell={cell} />
+                {cell.column.id === "title" && selection?.issue(row.original.id) && (
+                  <span className="text-sm text-destructive">
+                    {selection.issue(row.original.id)}
+                  </span>
+                )}
               </TableCell>
             ))}
           </TableRow>

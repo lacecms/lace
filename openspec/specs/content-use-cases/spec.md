@@ -116,11 +116,13 @@ non-empty idempotency key scoped to the same content entry and authenticated
 actor SHALL return the original successful publication result when retried and
 MUST NOT create another published snapshot, increment public content version,
 or enqueue another build event. Reusing that scope/key with materially different
-publication input SHALL fail without changing content. Successful publication
+publication input SHALL fail without changing content. For a standalone command, successful publication
 SHALL atomically enqueue or coalesce durable build work and report a queued
 build outcome with the target version; a replay SHALL report that no new work
 was queued. Trigger acceptance, failure, or unavailability after commit SHALL
 not undo, obscure, or retry the successful publication.
+
+A grouped row SHALL use the same content guards. Its atomic mutation SHALL record the result in its group, which SHALL request any build at closure.
 
 #### Scenario: Route conflict leaves published content untouched
 - **WHEN** a publish candidate resolves to a route owned by a different entry
@@ -138,6 +140,10 @@ not undo, obscure, or retry the successful publication.
   or throws for the resulting public version
 - **THEN** the use case has already reported publication as successful with a
   queued build outcome, and public reads return the new immutable snapshot
+
+#### Scenario: A grouped publication commits its result
+- **WHEN** a confirmed row passes publication and its current processing lease and row are admitted
+- **THEN** the snapshot, public version increment, preview invalidation and successful row result commit together, and the group finalizer owns its build request
 
 ### Requirement: Reads return detached portable content values
 The system SHALL return only portable domain/configuration values from content
