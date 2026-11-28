@@ -35,7 +35,7 @@
     "shared": [],
     "accounts": ["shared"],
     "builds": ["shared"],
-    "content": ["shared"],
+    "content": ["builds", "shared"],
     "errors": ["shared"],
     "openapi": ["shared"],
     "settings": ["accounts", "shared"],
@@ -122,7 +122,7 @@
   "apps/api": {
     "config": [],
     "dispatch": [],
-    "server": []
+    "server": ["dispatch"]
   },
   "apps/builder": {
     "runner": [],

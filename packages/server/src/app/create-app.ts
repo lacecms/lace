@@ -11,6 +11,7 @@ import { createAccountRoutes } from "../routes/accounts.js";
 import { createAdminUserRoutes } from "../routes/admin-users.js";
 import { createCredentialRoutes } from "../routes/credentials.js";
 import { createAdminPreviewRoutes } from "../routes/admin-preview.js";
+import { createPublicationGroupRoutes } from "../routes/publication-groups.js";
 import { createAdminBackupRoutes } from "../routes/admin-backup.js";
 import { createBuildRoutes } from "../routes/builds.js";
 import { createActorContext } from "../composition/actor-context.js";
@@ -250,6 +251,7 @@ export function createLaceApp(input: LaceAppInput) {
     .route("/", createAdminUserRoutes(routeContext))
     .route("/", createCredentialRoutes(routeContext))
     .route("/", createBuildRoutes(routeContext))
+    .route("/", createPublicationGroupRoutes(routeContext))
     .route("/", createAdminBackupRoutes(routeContext))
     .route("/", createAdminPreviewRoutes(routeContext, frameOrigin))
     .route("/", createMediaRoutes(routeContext))

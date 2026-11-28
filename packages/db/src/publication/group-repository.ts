@@ -61,6 +61,26 @@ export class SqlPublicationGroups implements PublicationGroupPort {
     return result.kind === "committed";
   }
 
+  /** Operational counters for a committed closure, including when the submitting user is gone. */
+  public async completionSummary(groupId: string) {
+    const [summary] = await this.sql.all<{
+      published: number;
+      current: number;
+      failed: number;
+      retries: number;
+      eventId: string | null;
+      targetVersion: number | null;
+    }>(
+      `select sum(i.state='published') as published, sum(i.state='current') as current,
+        sum(i.state='failed') as failed, sum(i.attempts) as retries,
+        g.receipt_json->>'eventId' as eventId, g.receipt_json->>'targetVersion' as targetVersion
+        from publication_groups g join publication_group_items i on i.group_id=g.id
+        where g.id=? and g.closed_at is not null group by g.id`,
+      groupId,
+    );
+    return summary;
+  }
+
   public async publish(lease: PublicationGroupLease, prepared: PreparedPublication, now: number) {
     const result = await this.execute(publishMemberPlan(lease, prepared, now), now);
     if (result.kind === "committed") return true;

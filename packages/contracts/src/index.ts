@@ -1,5 +1,5 @@
 // Directory dependencies: shared ← errors, openapi, accounts, builds, content;
-// accounts ← settings; content ← media; content, media, errors ← delivery; shared ← preview.
+// builds ← content; accounts ← settings; content ← media; content, media, errors ← delivery; shared ← preview.
 
 export { InvariantError, LaceError } from "@lacecms/content";
 export {
@@ -59,6 +59,7 @@ export * from "./errors/classification.js";
 export * from "./openapi/json-schema.js";
 export { contentMetadataOpenApi } from "./openapi/field-openapi.js";
 export * from "./content/links.js";
+export * from "./content/publication-groups.js";
 export * from "./content/references.js";
 export * from "./content/entries.js";
 export * from "./content/entry-requests.js";

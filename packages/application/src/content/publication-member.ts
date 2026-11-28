@@ -86,10 +86,10 @@ export async function advancePublicationGroup(
   if (member) {
     await processPublicationMember(groups, lease, member, content, now);
     await groups.release(lease, now());
-    return;
+    return false;
   }
   const at = now();
-  await groups.close(
+  return groups.close(
     lease,
     siteBuildEvent({
       reason: "publication",

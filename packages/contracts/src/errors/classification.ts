@@ -24,6 +24,7 @@ export type TransportErrorCode =
   | "BACKUP_IDEMPOTENCY_CONFLICT"
   | "BACKUP_STATE_CHANGED"
   | "BACKUP_UNAVAILABLE"
+  | "PUBLICATION_GROUP_UNAVAILABLE"
   | "CONFLICT"
   | "INVALID_CREDENTIALS"
   | "INVITATION_INVALID"
@@ -75,6 +76,10 @@ const errorMappings = {
     message: "This request key was already used with different backup inputs.",
   },
   BACKUP_STATE_CHANGED: { status: 409, message: "The latest backup changed. Refresh its status." },
+  PUBLICATION_GROUP_UNAVAILABLE: {
+    status: 503,
+    message: "Collection bulk publication is unavailable.",
+  },
   BACKUP_UNAVAILABLE: { status: 503, message: "The backup runner is not ready." },
   BUILD_EXPORT_VERSION_CHANGED: {
     status: 409,

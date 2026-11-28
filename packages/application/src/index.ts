@@ -128,6 +128,7 @@ export * from "./preview/artifacts.js";
 export * from "./preview/delivery-maintenance.js";
 
 export type * from "./ports/publication-groups.js";
+export * from "./content/publication-group-access.js";
 export {
   preparePublicationGroupAdmission,
   MAX_PUBLICATION_SELECTION,

@@ -13,6 +13,7 @@ import { buildsClient } from "./admin-client/builds.js";
 import { accountsClient } from "./admin-client/accounts.js";
 import { settingsClient } from "./admin-client/settings.js";
 import { mediaClient } from "./admin-client/media.js";
+import { publicationClient } from "./admin-client/publication.js";
 import { contentClient } from "./admin-client/content.js";
 import {
   type AdminClient,
@@ -133,6 +134,7 @@ export function createAdminClient(injected?: Fetcher, uploader?: MediaUploader):
     ...previewClient(fetcher),
     ...accountsClient(fetcher),
     ...settingsClient(fetcher),
+    ...publicationClient(fetcher),
     ...contentClient(fetcher),
     ...mediaClient(fetcher, upload),
   });

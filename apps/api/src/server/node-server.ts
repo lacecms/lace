@@ -1,3 +1,4 @@
+import { startDispatchLoop } from "../dispatch/dispatcher-loop.js";
 import { getRequestListener } from "@hono/node-server";
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -241,25 +242,21 @@ export async function startNodeServer(input: {
     server.close();
     throw new Error("Node server did not expose a TCP address.");
   }
-  let stopped = false;
-  let scheduled: ReturnType<typeof setTimeout> | undefined;
-  let current = Promise.resolve();
-  const dispatch = () => {
-    current = input.runtime.deletionDispatcher
-      .runOnce()
-      .catch(() => undefined)
-      .then(() => input.runtime.maintainThumbnails());
-    void current.finally(() => {
-      if (!stopped) scheduled = setTimeout(dispatch, 1_000);
-    });
-  };
-  if (input.dispatchMediaDeletions !== false) dispatch();
+  const loop =
+    input.dispatchMediaDeletions === false
+      ? undefined
+      : startDispatchLoop({
+          duties: [
+            () => input.runtime.deletionDispatcher.runOnce(),
+            input.runtime.advancePublicationGroups,
+            input.runtime.maintainThumbnails,
+          ],
+          onError: () => console.error("Lace development maintenance cycle failed."),
+        });
   return Object.freeze({
     close: async () => {
       closing = true;
-      stopped = true;
-      if (scheduled !== undefined) clearTimeout(scheduled);
-      await current;
+      await loop?.close();
       if (input.drain === undefined) for (const socket of connections) socket.destroy();
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error === undefined ? resolve() : reject(error))),

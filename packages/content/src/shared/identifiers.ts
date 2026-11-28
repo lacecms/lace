@@ -16,6 +16,8 @@ export const MAX_MEDIA_USAGE_ENTRIES = 50;
 export const MAX_BUILD_EXPORT_PAGE_SIZE = 100;
 /** Largest page an admin list read returns. */
 export const MAX_PAGE_SIZE = 100;
+/** Maximum confirmed entries admitted in one publication group. */
+export const MAX_PUBLICATION_SELECTION = 100;
 /** Page size of an admin list read that omits its limit. */
 export const DEFAULT_PAGE_SIZE = 50;
 /** Entry IDs one link-target resolution accepts at most. */

@@ -68,6 +68,7 @@ test("packaged entry point keeps its public exports", async () => {
     "PreviewAdmissionService",
     "PreviewFrozenInputs",
     "PreviewPackages",
+    "PublicationGroupUseCases",
     "PublicationPrerequisiteError",
     "RateLimitExceededError",
     "RuntimeConfigurationError",

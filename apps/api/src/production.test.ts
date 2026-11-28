@@ -32,15 +32,15 @@ test("separate dispatcher keeps polling after one build dispatch failure", async
   let media = 0;
   let errors = 0;
   const loop = startDispatchLoop({
-    buildDispatcher: {
-      runOnce: async () => {
+    duties: [
+      async () => {
         builds += 1;
         if (builds === 1) throw new Error("offline");
       },
-    },
-    media: async () => {
-      media += 1;
-    },
+      async () => {
+        media += 1;
+      },
+    ],
     onError: () => {
       errors += 1;
     },

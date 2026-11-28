@@ -141,6 +141,15 @@ export const mediaItem = {
 /** An admin client whose every call succeeds with neutral data unless overridden. */
 export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
   return {
+    loadPublicationGroupConfig: async () => ({ available: true, selectionLimit: 100 }),
+    submitPublicationGroup: async () => ({ groupId: "group-1" }),
+    loadPublicationGroup: async (_modelKey, groupId) => ({
+      groupId,
+      closedAt: null,
+      counts: { pending: 0, current: 0, published: 0, failed: 0 },
+      receipt: null,
+      items: [],
+    }),
     loadSetupState: async () => ({ setupComplete: true }),
     setupAdmin: async () => undefined,
     loadBuildSite: async () => ({ site: null }),

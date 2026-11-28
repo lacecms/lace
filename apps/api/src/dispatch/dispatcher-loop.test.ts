@@ -79,14 +79,14 @@ function fakeBuilder(holdBuildId: string, held: Promise<void>) {
 
 function startPoll(work: NodeContentRepository, trigger: SiteBuildTrigger) {
   const onError = vi.fn();
+  const dispatcher = new NodeSiteBuildDispatcher({
+    clock,
+    logger: { error: vi.fn() },
+    trigger,
+    work,
+  });
   const loop = startDispatchLoop({
-    buildDispatcher: new NodeSiteBuildDispatcher({
-      clock,
-      logger: { error: vi.fn() },
-      trigger,
-      work,
-    }),
-    media: async () => {},
+    duties: [() => dispatcher.runOnce(1)],
     onError,
   });
   return { close: loop.close, onError };
@@ -105,6 +105,24 @@ async function prepareBacklog() {
   vi.setSystemTime(lease!.expiresAt + 1);
   return { first, second };
 }
+
+test("draining waits for the active publication portion and starts no further duties", async () => {
+  const active = Promise.withResolvers<void>();
+  const media = vi.fn(async () => {});
+  const group = vi.fn(() => active.promise);
+  const loop = startDispatchLoop({ duties: [group, media], onError: vi.fn() });
+  let closed = false;
+  const closing = loop.close().then(() => {
+    closed = true;
+  });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(closed).toBe(false);
+  active.resolve();
+  await closing;
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(group).toHaveBeenCalledTimes(1);
+  expect(media).not.toHaveBeenCalled();
+});
 
 test("a restarted VPS poller invokes each due build once behind a long build", async () => {
   const { first, second } = await prepareBacklog();

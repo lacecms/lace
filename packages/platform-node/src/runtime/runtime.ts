@@ -79,6 +79,7 @@ import {
   type NodeBuilderTriggerSettings,
 } from "../builds/builder-trigger.js";
 import { createSmtpEmailSender } from "./smtp-email.js";
+import { publicationMaintenance } from "./publication-maintenance.js";
 import { composeNodePreview } from "./preview.js";
 import { parseNodePreviewSettings, type NodePreviewSettings } from "./preview-settings.js";
 import type { EmailSender } from "@lacecms/application";
@@ -454,6 +455,7 @@ export interface NodeRuntime {
   readonly maintainOAuth: () => Promise<void>;
   /** Purges one bounded batch of expired idempotency records. */
   readonly maintainOperations: () => Promise<void>;
+  readonly advancePublicationGroups: () => Promise<void>;
   readonly maintainThumbnails: () => Promise<void>;
   readonly setRequestPeer: (request: Request, peer: string | undefined, target?: string) => void;
   readonly previewPackages?: PreviewPackages;
@@ -638,6 +640,7 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     });
   const app = createLaceApp({
     ...services.appInput,
+    publicationGroups: repository.publicationGroups,
     ...(input.defer && { defer: input.defer }),
     ...(input.settings.reservedPreviewHostname && {
       reservedPreviewHostname: input.settings.reservedPreviewHostname,
@@ -685,6 +688,7 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     repository,
     security,
     storage,
+    advancePublicationGroups: publicationMaintenance(repository.publicationGroups, content, clock),
     maintainOAuth: () => oauth.cleanup(Number(clock.now()), 20),
     maintainThumbnails: async () => {
       const now = clock.now();

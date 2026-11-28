@@ -9,9 +9,9 @@
 
 ## 2. BP1B — Admin REST and Node execution
 
-- [ ] 2.1 Add validated session-only submission and paged status routes, client contracts, runtime capability/selection limits and OpenAPI coverage. Exercise missing auth, insufficient role, delegated tokens, wrong collection, oversize input, changed key fingerprint and lost submission response.
-- [ ] 2.2 Wire the bounded processor into the dedicated VPS dispatcher and the Node dev maintenance loop with backup/drain handling. Restart each normal entry point mid-group and verify it finishes without a browser, a second publication or starvation of other work.
-- [ ] 2.3 Exercise two overlapping groups and account removal with persisted SQLite. Check exact counts, no publication after permission loss and one finalization per eligible group.
+- [x] 2.1 Add validated session-only submission and paged status routes, client contracts, runtime capability/selection limits and OpenAPI coverage. Exercise missing auth, insufficient role, delegated tokens, wrong collection, oversize input, changed key fingerprint and lost submission response.
+- [x] 2.2 Wire the bounded processor into the dedicated VPS dispatcher and the Node dev maintenance loop with backup/drain handling. Restart each normal entry point mid-group and verify it finishes without a browser, a second publication or starvation of other work.
+- [x] 2.3 Exercise two overlapping groups and account removal with persisted SQLite. Check exact counts, no publication after permission loss and one finalization per eligible group.
 
 ## 3. BP1C — Cloudflare Queues and recovery
 

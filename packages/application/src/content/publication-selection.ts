@@ -1,8 +1,7 @@
-import { sha256CanonicalJson } from "@lacecms/content";
+import { sha256CanonicalJson, MAX_PUBLICATION_SELECTION } from "@lacecms/content";
 import type { AdmitPublicationGroup } from "../ports/publication-groups.js";
 
-/** Initial admission ceiling. Both runtimes bind the whole selection as one JSON value. */
-export const MAX_PUBLICATION_SELECTION = 100;
+export { MAX_PUBLICATION_SELECTION } from "@lacecms/content";
 
 export async function preparePublicationGroupAdmission(input: AdmitPublicationGroup) {
   const { selection, modelKey, requestKey } = input;

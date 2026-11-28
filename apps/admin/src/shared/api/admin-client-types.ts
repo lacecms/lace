@@ -1,4 +1,8 @@
 import {
+  type PublicationGroupConfigDto,
+  type PublicationGroupRequestDto,
+  type PublicationGroupReceiptDto,
+  type PublicationGroupPageDto,
   type AccountCapabilitiesDto,
   type OAuthConnectionListDto,
   type McpConsentDetailsDto,
@@ -73,6 +77,18 @@ interface ImpactQuery {
 }
 
 export interface AdminClient {
+  loadPublicationGroupConfig(): Promise<PublicationGroupConfigDto>;
+  submitPublicationGroup(
+    modelKey: string,
+    input: PublicationGroupRequestDto,
+    idempotencyKey: string,
+  ): Promise<PublicationGroupReceiptDto>;
+  loadPublicationGroup(
+    modelKey: string,
+    groupId: string,
+    after?: string,
+    limit?: number,
+  ): Promise<PublicationGroupPageDto>;
   loadSetupState(): Promise<SetupStateDto>;
   setupAdmin(input: { email: string; password: string; token: string }): Promise<void>;
   loadBuildSite(): Promise<BuildSiteSelectionDto>;

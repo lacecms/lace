@@ -19,13 +19,14 @@ async function main(): Promise<void> {
   await runtime.maintainOperations();
   await runtime.verifyStorage();
   const loop = startDispatchLoop({
-    buildDispatcher: runtime.buildDispatcher,
-    media: async () => {
-      await runtime.maintainOAuth();
-      await runtime.maintainOperations();
-      await runtime.deletionDispatcher.runOnce();
-      await runtime.maintainThumbnails();
-    },
+    duties: [
+      () => runtime.buildDispatcher.runOnce(1),
+      runtime.advancePublicationGroups,
+      runtime.maintainOAuth,
+      runtime.maintainOperations,
+      () => runtime.deletionDispatcher.runOnce(),
+      runtime.maintainThumbnails,
+    ],
     onError: () => console.error("Lace dispatch cycle failed."),
   });
   const close = async () => {
