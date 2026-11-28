@@ -52,6 +52,7 @@ type FixtureOptions = Partial<
     | "maxBodyBytes"
     | "builds"
     | "buildSite"
+    | "backupCoordinator"
     | "email"
     | "rateLimiter"
     | "sensitiveLimiter"
@@ -95,6 +96,7 @@ export async function fixture({
   models,
   blocks = [],
   builds,
+  backupCoordinator,
   security,
   buildSite,
   email,
@@ -198,6 +200,7 @@ export async function fixture({
     references: new ContentReferenceUseCases(store),
     ...(buildSite === undefined ? {} : { buildSite }),
     ...(builds === undefined ? {} : { builds }),
+    ...(backupCoordinator === undefined ? {} : { backupCoordinator }),
     ...(securityPort === undefined
       ? {}
       : {

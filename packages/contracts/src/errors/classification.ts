@@ -20,6 +20,10 @@ import type { ClassifiedError, LaceErrorCode } from "./envelope.js";
 export type TransportErrorCode =
   | "AUTHENTICATION_REQUIRED"
   | "AUTHORIZATION_DENIED"
+  | "BACKUP_BUSY"
+  | "BACKUP_IDEMPOTENCY_CONFLICT"
+  | "BACKUP_STATE_CHANGED"
+  | "BACKUP_UNAVAILABLE"
   | "CONFLICT"
   | "INVALID_CREDENTIALS"
   | "INVITATION_INVALID"
@@ -65,6 +69,13 @@ const errorMappings = {
     status: 403,
     message: "The actor is not permitted to perform this operation.",
   },
+  BACKUP_BUSY: { status: 409, message: "A backup or its service recovery is already in progress." },
+  BACKUP_IDEMPOTENCY_CONFLICT: {
+    status: 409,
+    message: "This request key was already used with different backup inputs.",
+  },
+  BACKUP_STATE_CHANGED: { status: 409, message: "The latest backup changed. Refresh its status." },
+  BACKUP_UNAVAILABLE: { status: 503, message: "The backup runner is not ready." },
   BUILD_EXPORT_VERSION_CHANGED: {
     status: 409,
     message: "Published content changed during the build export. Restart from the first page.",

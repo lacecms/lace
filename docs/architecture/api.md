@@ -154,6 +154,14 @@ media and media tags, site builds, the session summary, users, invitations,
 settings status, build tokens, import tokens and the import-credential
 description.
 
+Managed backup uses session-only `GET /api/v1/admin/backups/status` and
+`POST /api/v1/admin/backups`. A start uses an idempotency key and the last
+observed run as a precondition. The response acknowledges a durably accepted
+request. The no-store status representation reports the latest run and
+distinguishes verified capture from service recovery. The installation's
+operator owns its archive access and restore through the CLI.
+[ADR 0036](../adr/0036-managed-backup-coordination.md)
+
 `GET /api/v1/admin/media/:mediaId/thumbnail` requires a browser session,
 `content:read` and an active media item. It can serve unpublished media. A
 successful response delivers the private WebP with `Cache-Control: private,

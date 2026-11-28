@@ -62,6 +62,12 @@ The primary routes are `/login`; the public `/accept-invite`,
   through session-only routes, hidden by a server-derived capability when MCP is
   disabled. OAuth credentials never enter browser storage
   ([mcp-oauth-delegation](../../openspec/specs/mcp-oauth-delegation/spec.md)).
+- Settings includes **Backups** for administrators. A confirmation explains
+  maintenance downtime for the CMS and API-served media. The section shows
+  the latest confirmed phase, capture and recovery outcomes, and marks
+  retained status stale during a transport interruption. An installation
+  operator enables the runner and uses the CLI for restore.
+  [ADR 0036](../adr/0036-managed-backup-coordination.md)
 
 ### Media
 

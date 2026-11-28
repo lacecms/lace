@@ -55,7 +55,16 @@ lace import <dir> --validate-only [--publish] [--json]
 lace cloudflare preflight --target cloudflare-remote --wrangler-auth token|oauth [--operator-env <path>] [--json]
 lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
 lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ```
+
+`lace backup runner` supervises Admin backup requests using an owner-only
+`--config` file. Use `--recover-run` and `--confirm-stopped` together after
+checking the recorded capture and its provider work have stopped.
+`LACE_BACKUP_SOCKET_DIRECTORY` selects the private Compose socket mount.
+Cloudflare opt-in uses `LACE_BACKUP_ENABLED` and the separately provisioned
+`LACE_BACKUP_RUNNER_SECRET`.
+[Create a backup from Admin](../../operations/#create-a-backup-from-admin)
 
 ## Flags
 

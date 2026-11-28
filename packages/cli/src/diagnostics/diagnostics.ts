@@ -12,6 +12,7 @@ export type Operation =
   | "add block"
   | "backup create"
   | "backup restore"
+  | "backup runner"
   | "import"
   | "cli";
 export interface Diagnostic {
@@ -28,6 +29,7 @@ export function identifyOperation(argv: readonly string[]): Operation {
   if (argv[0] === "add" && argv[1] === "block") return "add block";
   if (argv[0] === "backup" && argv[1] === "create") return "backup create";
   if (argv[0] === "backup" && argv[1] === "restore") return "backup restore";
+  if (argv[0] === "backup" && argv[1] === "runner") return "backup runner";
   if (argv[0] === "import") return "import";
   const words = argv.filter(
     (word, index) =>

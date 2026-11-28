@@ -15,6 +15,7 @@ export async function transferD1(
 ): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), "lace-d1-backup-"));
   try {
+    if (target.wrangler === undefined) throw new Error("Wrangler is required for this operation.");
     const { accountId, databaseId } = target.identity.database;
     const config = join(directory, "wrangler.json");
     await writeFile(

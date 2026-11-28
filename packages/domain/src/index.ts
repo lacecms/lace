@@ -1,4 +1,4 @@
-// Directory dependencies: shared ← access, media, builds ← content; preview.
+// Directory dependencies: shared ← access, media, builds ← content; backup; preview.
 export type { ContentModelKind, ModelKindDescriptor, ResolvedModelKind } from "@lacecms/content";
 export {
   CONTENT_MODEL_KINDS,
@@ -15,6 +15,7 @@ export const packageName = "@lacecms/domain";
 // shared (`shared/failures.ts` is internal and never re-exported)
 export * from "./shared/brands.js";
 export * from "./shared/errors.js";
+export * from "./backup/state.js";
 
 // access
 export * from "./access/actors.js";

@@ -314,6 +314,10 @@
                 "enum": [
                   "AUTHENTICATION_REQUIRED",
                   "AUTHORIZATION_DENIED",
+                  "BACKUP_BUSY",
+                  "BACKUP_IDEMPOTENCY_CONFLICT",
+                  "BACKUP_STATE_CHANGED",
+                  "BACKUP_UNAVAILABLE",
                   "BUILD_EXPORT_VERSION_CHANGED",
                   "CONFLICT",
                   "CONTENT_INVALID_STATE",
@@ -2250,6 +2254,510 @@
           }
         ],
         "summary": "Revoke a build token",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/backups": {
+      "post": {
+        "operationId": "postApiV1AdminBackups",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "pattern": "^[\\x21-\\x7e]{1,255}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedLatestRunId": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["expectedLatestRunId"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "runId": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["runId"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Durably accepted backup request or replay of the latest request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Backup or recovery active, stale observed state, or key conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Backup runner unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Request a managed backup",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/backups/status": {
+      "get": {
+        "operationId": "getApiV1AdminBackupsStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "availability": {
+                          "const": "disabled"
+                        },
+                        "canStart": {
+                          "const": false
+                        },
+                        "latestRun": {
+                          "type": "null"
+                        }
+                      },
+                      "required": ["availability", "canStart", "latestRun"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "availability": {
+                          "const": "unavailable"
+                        },
+                        "canStart": {
+                          "const": false
+                        },
+                        "latestRun": {
+                          "anyOf": [
+                            {
+                              "oneOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "queued"
+                                    }
+                                  },
+                                  "required": ["id", "acceptedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "preparing"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": ["id", "acceptedAt", "startedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "capturing"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": ["id", "acceptedAt", "startedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "capturedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "resuming"
+                                    },
+                                    "reason": {
+                                      "enum": [
+                                        "preflight_failed",
+                                        "writer_drain_failed",
+                                        "capture_failed",
+                                        "interrupted",
+                                        "service_resume_failed"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": ["id", "acceptedAt", "startedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "capturedAt": {},
+                                    "finishedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "succeeded"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": [
+                                    "id",
+                                    "acceptedAt",
+                                    "startedAt",
+                                    "phase",
+                                    "capturedAt",
+                                    "finishedAt"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "capturedAt": {},
+                                    "finishedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "failed"
+                                    },
+                                    "reason": {
+                                      "enum": [
+                                        "preflight_failed",
+                                        "writer_drain_failed",
+                                        "capture_failed",
+                                        "interrupted",
+                                        "service_resume_failed"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "recoveryRequired": {
+                                      "type": "boolean"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": [
+                                    "id",
+                                    "acceptedAt",
+                                    "startedAt",
+                                    "phase",
+                                    "finishedAt",
+                                    "reason",
+                                    "recoveryRequired"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["availability", "canStart", "latestRun"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "availability": {
+                          "const": "ready"
+                        },
+                        "canStart": {
+                          "type": "boolean"
+                        },
+                        "latestRun": {
+                          "anyOf": [
+                            {
+                              "oneOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "queued"
+                                    }
+                                  },
+                                  "required": ["id", "acceptedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "preparing"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": ["id", "acceptedAt", "startedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "capturing"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": ["id", "acceptedAt", "startedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "capturedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "resuming"
+                                    },
+                                    "reason": {
+                                      "enum": [
+                                        "preflight_failed",
+                                        "writer_drain_failed",
+                                        "capture_failed",
+                                        "interrupted",
+                                        "service_resume_failed"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": ["id", "acceptedAt", "startedAt", "phase"],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "capturedAt": {},
+                                    "finishedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "succeeded"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": [
+                                    "id",
+                                    "acceptedAt",
+                                    "startedAt",
+                                    "phase",
+                                    "capturedAt",
+                                    "finishedAt"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "acceptedAt": {},
+                                    "capturedAt": {},
+                                    "finishedAt": {},
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "phase": {
+                                      "const": "failed"
+                                    },
+                                    "reason": {
+                                      "enum": [
+                                        "preflight_failed",
+                                        "writer_drain_failed",
+                                        "capture_failed",
+                                        "interrupted",
+                                        "service_resume_failed"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "recoveryRequired": {
+                                      "type": "boolean"
+                                    },
+                                    "startedAt": {}
+                                  },
+                                  "required": [
+                                    "id",
+                                    "acceptedAt",
+                                    "startedAt",
+                                    "phase",
+                                    "finishedAt",
+                                    "reason",
+                                    "recoveryRequired"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["availability", "canStart", "latestRun"],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Backup availability and latest confirmed run"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Read the latest managed backup status",
         "tags": ["admin"]
       }
     },

@@ -1,13 +1,22 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import http from "node:http";
+import https from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { crc32, deflateSync } from "node:zlib";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { appDirectory, buildWorkerBundle } from "./test-support/worker-bundle-harness.ts";
 import { readCompleteBuildExport } from "@lacecms/test-utils";
+import { controlledS3, hash } from "../../../packages/cli/src/test-support/backup-fixture.ts";
+import { populatedDump } from "../../../packages/cli/src/test-support/backup-d1-fixture.ts";
+import { createCloudflareRunner } from "../../../packages/cli/dist/backup/runner-cloudflare.js";
+import { openRunnerJournal } from "../../../packages/cli/dist/backup/runner-journal.js";
+import { runNextBackup } from "../../../packages/cli/dist/backup/runner.js";
 
 const run = promisify(execFile);
 const repositoryRoot = join(appDirectory, "..", "..");
@@ -15,11 +24,14 @@ const origin = "https://cms.lace.test";
 const hook = "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/smoke-hook-secret";
 const secret = "smoke-test-auth-secret-that-is-long-enough-for-better-auth";
 const password = "correct horse battery staple";
+const backupSecret = "b".repeat(43);
+const workerVersion = "12345678-0000-0000-0000-123456789abc";
 const hookCalls = [];
 const emailCalls = [];
 let built;
 let state;
 let miniflare;
+let workerOptions;
 let setupToken;
 let cookie;
 
@@ -76,6 +88,187 @@ async function call(path, init = {}) {
   return { body, response };
 }
 
+async function localD1Export() {
+  const directory = join(state, "v3/d1");
+  for (const path of await readdir(directory, { recursive: true })) {
+    if (!path.endsWith(".sqlite")) continue;
+    const database = new DatabaseSync(join(directory, path), { readOnly: true });
+    try {
+      if (database.prepare("select name from sqlite_schema where name = 'd1_migrations'").get())
+        return populatedDump(database);
+    } finally {
+      database.close();
+    }
+  }
+  throw new Error("The local D1 source is missing.");
+}
+
+async function checkManagedBackup() {
+  const name = "lace-media";
+  const account = "a".repeat(32);
+  const databaseId = "12345678-1111-1111-1111-123456789abc";
+  const stateDirectory = join(state, "runner");
+  const archiveDirectory = join(state, "archives");
+  const operatorEnv = join(state, "operator.env");
+  await mkdir(stateDirectory, { mode: 0o700 });
+  await mkdir(archiveDirectory, { mode: 0o700 });
+  await writeFile(
+    operatorEnv,
+    [
+      "CLOUDFLARE_ACCOUNT_ID=" + account,
+      "CLOUDFLARE_API_TOKEN=fixture-d1",
+      "LACE_D1_DATABASE_ID=" + databaseId,
+      "LACE_WRANGLER_CONFIG=backup-target.jsonc",
+      "LACE_R2_ACCESS_KEY_ID=fixture-r2",
+      "LACE_R2_SECRET_ACCESS_KEY=fixture-r2-secret",
+    ].join("\n"),
+    { mode: 0o600 },
+  );
+  await writeFile(
+    join(state, "backup-target.jsonc"),
+    JSON.stringify({
+      d1_databases: [{ binding: "DB", database_id: databaseId }],
+      r2_buckets: [{ binding: "MEDIA", bucket_name: name }],
+    }),
+  );
+  const db = await miniflare.getD1Database("DB");
+  const bucket = await miniflare.getR2Bucket("MEDIA");
+  const listed = await bucket.list();
+  expect(listed.truncated).toBe(false);
+  const originals = new Map();
+  for (const { key } of listed.objects) {
+    const object = await bucket.get(key);
+    originals.set(key, {
+      body: Buffer.from(await object.arrayBuffer()),
+      headers: { "content-type": object.httpMetadata?.contentType ?? "application/octet-stream" },
+    });
+  }
+  expect(originals.size).toBeGreaterThan(0);
+  const storage = await controlledS3();
+  storage.buckets.set(name, originals);
+  const target = new URL(storage.endpoint);
+  const originalRequest = https.request;
+  const journal = await openRunnerJournal(stateDirectory);
+  const signal = AbortSignal.timeout(45_000);
+  let exportError = false;
+  let exportCalls = 0;
+  https.request = (options, callback) => {
+    if ((options.hostname ?? options.host) !== account + ".r2.cloudflarestorage.com")
+      throw new Error("Unexpected backup storage endpoint.");
+    return http.request(
+      {
+        ...options,
+        protocol: target.protocol,
+        hostname: target.hostname,
+        port: target.port,
+        agent: false,
+      },
+      callback,
+    );
+  };
+  const api = (result) => Response.json({ success: true, result });
+  const request = async (value, init) => {
+    const url = new URL(value);
+    if (url.origin === origin) return miniflare.dispatchFetch(url.href, init);
+    if (url.origin === "https://download.lace.test") {
+      expect(init.headers).toBeUndefined();
+      return new Response(await localD1Export());
+    }
+    expect(url.origin).toBe("https://api.cloudflare.com");
+    if (url.pathname.endsWith("/deployments"))
+      return api({ deployments: [{ versions: [{ version_id: workerVersion, percentage: 100 }] }] });
+    if (url.pathname.endsWith("/versions/" + workerVersion))
+      return api({
+        id: workerVersion,
+        resources: {
+          bindings: [
+            { name: "DB", type: "d1", id: databaseId },
+            { name: "MEDIA", type: "r2_bucket", bucket_name: name },
+            {
+              name: "BACKUP_COORDINATOR",
+              type: "durable_object_namespace",
+              class_name: "LaceBackupCoordinator",
+            },
+          ],
+        },
+      });
+    expect(init.headers.authorization).toBe("Bearer fixture-d1");
+    if (url.pathname.endsWith("/query")) {
+      const { batch } = JSON.parse(init.body);
+      return api(
+        await db.batch(batch.map(({ sql, params = [] }) => db.prepare(sql).bind(...params))),
+      );
+    }
+    expect(url.pathname.endsWith("/export")).toBe(true);
+    exportCalls++;
+    const blocked = await call("/api/v1/admin/backups/status");
+    expect(blocked.response.status).toBe(503);
+    expect(blocked.body.error.code).toBe("BACKUP_UNAVAILABLE");
+    return api(
+      exportError
+        ? { status: "error", success: false }
+        : {
+            status: "complete",
+            success: true,
+            result: { signed_url: "https://download.lace.test/export" },
+          },
+    );
+  };
+  try {
+    const config = {
+      target: "cloudflare-remote",
+      worker: "cms",
+      origin,
+      operatorEnv,
+      stateDirectory,
+      archiveDirectory,
+      runnerSecret: backupSecret,
+      workerReadToken: "fixture-workers-read",
+      preflightSeconds: 10,
+      drainSeconds: 10,
+      captureSeconds: 30,
+    };
+    const runner = await createCloudflareRunner(config, journal, request);
+    expect(await runner.available(signal)).toBe(true);
+    await runner.control.heartbeat(true, signal);
+    const submit = async (expectedLatestRunId) => {
+      const backup = await call("/api/v1/admin/backups", {
+        method: "POST",
+        headers: { origin, "idempotency-key": randomUUID() },
+        json: { expectedLatestRunId },
+      });
+      expect(backup.response.status).toBe(202);
+      expect(await runNextBackup(config, journal, runner, signal)).toBe(true);
+      return (await call("/api/v1/admin/backups/status")).body.latestRun;
+    };
+    const completed = await submit(null);
+    expect(completed.phase).toBe("succeeded");
+    const archive = join(archiveDirectory, completed.id);
+    const manifest = JSON.parse(await readFile(join(archive, "manifest.json"), "utf8"));
+    expect(manifest.totals.objects).toBe(originals.size);
+    expect(await readFile(join(archive, manifest.database.file), "utf8")).toContain("'Smoke'");
+    for (const { key, blob, sha256 } of manifest.objects) {
+      const original = originals.get(key);
+      expect(hash(original.body)).toBe(sha256);
+      expect(await readFile(join(archive, "objects", blob))).toEqual(original.body);
+    }
+    exportError = true;
+    const failed = await submit(completed.id);
+    expect(failed).toMatchObject({
+      phase: "failed",
+      recoveryRequired: false,
+      reason: "capture_failed",
+    });
+    expect(exportCalls).toBe(2);
+    expect((await call("/health/ready")).body).toEqual({ status: "ready" });
+    return failed;
+  } finally {
+    https.request = originalRequest;
+    journal.close();
+    await storage.close();
+  }
+}
+
 beforeAll(async () => {
   built = await buildWorkerBundle({
     assets: {
@@ -100,57 +293,62 @@ beforeAll(async () => {
   expect(prepared).toContain("Synchronization applied.");
   setupToken = prepared.trim().split("\n").at(-1);
   expect(setupToken).toMatch(/^[A-Za-z0-9_-]{40,}$/u);
-  miniflare = new Miniflare(
-    convertV4MiniflareOptions({
-      assets: {
-        binding: "ASSETS",
-        directory: built.assetsDirectory,
-        routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
-      },
-      bindings: {
-        LACE_AUTH_SECRET: secret,
-        LACE_DEPLOY_HOOK_URL: hook,
-        LACE_EMAIL_FROM: "Lace Smoke <cms@lace.test>",
-        LACE_EMAIL_PROVIDER: "resend",
-        LACE_PUBLIC_BASE_URL: `${origin}/`,
-        LACE_RESEND_API_KEY: "re_smoke_key",
-      },
-      compatibilityDate: built.config.compatibility_date,
-      compatibilityFlags: built.config.compatibility_flags,
-      d1Databases: { DB: built.config.d1_databases[0].database_id },
-      modules: true,
-      outboundService: async (request) => {
-        if (new URL(request.url).hostname === "api.resend.com") {
-          const body = await request.json();
-          emailCalls.push({
-            authorization: request.headers.get("authorization"),
-            body,
-            url: request.url,
-          });
-          // Invitations exercise the copy-once link fallback of an undelivered email.
-          if (body.subject === "You are invited to Lace CMS")
-            return Response.json({ message: "unavailable" }, { status: 503 });
-          return Response.json({ id: "smoke-email-1" });
-        }
-        hookCalls.push({
+  workerOptions = convertV4MiniflareOptions({
+    assets: {
+      binding: "ASSETS",
+      directory: built.assetsDirectory,
+      routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
+    },
+    bindings: {
+      LACE_AUTH_SECRET: secret,
+      LACE_DEPLOY_HOOK_URL: hook,
+      LACE_EMAIL_FROM: "Lace Smoke <cms@lace.test>",
+      LACE_EMAIL_PROVIDER: "resend",
+      LACE_PUBLIC_BASE_URL: `${origin}/`,
+      LACE_RESEND_API_KEY: "re_smoke_key",
+      LACE_BACKUP_ENABLED: "true",
+      LACE_BACKUP_RUNNER_SECRET: backupSecret,
+      CF_VERSION_METADATA: { id: workerVersion },
+    },
+    durableObjects: {
+      BACKUP_COORDINATOR: { className: "LaceBackupCoordinator", useSQLite: true },
+    },
+    compatibilityDate: built.config.compatibility_date,
+    compatibilityFlags: built.config.compatibility_flags,
+    d1Databases: { DB: built.config.d1_databases[0].database_id },
+    modules: true,
+    outboundService: async (request) => {
+      if (new URL(request.url).hostname === "api.resend.com") {
+        const body = await request.json();
+        emailCalls.push({
           authorization: request.headers.get("authorization"),
-          body: await request.text(),
-          cookie: request.headers.get("cookie"),
-          method: request.method,
+          body,
           url: request.url,
         });
-        return Response.json({
-          errors: [],
-          messages: [],
-          result: { id: "smoke-dep-1" },
-          success: true,
-        });
-      },
-      r2Buckets: { MEDIA: "lace-media" },
-      resourcePersistencePath: join(state, "v3"),
-      script: built.bundle,
-    }),
-  );
+        // Invitations exercise the copy-once link fallback of an undelivered email.
+        if (body.subject === "You are invited to Lace CMS")
+          return Response.json({ message: "unavailable" }, { status: 503 });
+        return Response.json({ id: "smoke-email-1" });
+      }
+      hookCalls.push({
+        authorization: request.headers.get("authorization"),
+        body: await request.text(),
+        cookie: request.headers.get("cookie"),
+        method: request.method,
+        url: request.url,
+      });
+      return Response.json({
+        errors: [],
+        messages: [],
+        result: { id: "smoke-dep-1" },
+        success: true,
+      });
+    },
+    r2Buckets: { MEDIA: "lace-media" },
+    resourcePersistencePath: join(state, "v3"),
+    script: built.bundle,
+  });
+  miniflare = new Miniflare(workerOptions);
 }, 180_000);
 
 afterAll(async () => {
@@ -344,6 +542,18 @@ test("Worker bundle smoke: health, auth, R2 upload, publish, deploy hook, export
   expect(script.body).toBe("console.log('lace admin');");
   expect((await call("/admin/missing.js")).response.status).toBe(404);
   expect((await call("/api/v1/unknown")).body).toMatchObject({ error: { code: "NOT_FOUND" } });
+
+  const latestRun = await checkManagedBackup();
+  const resumed = await readCompleteBuildExport(
+    (url, init) => miniflare.dispatchFetch(url, init),
+    origin,
+    token.body.token,
+    { limit: 1 },
+  );
+  expect(resumed.export).toEqual(exportBody);
+  await miniflare.dispose();
+  miniflare = new Miniflare(workerOptions);
+  expect((await call("/api/v1/admin/backups/status")).body.latestRun).toEqual(latestRun);
 
   // Setup is closed and state persists once the Worker releases the local database.
   await miniflare.dispose();

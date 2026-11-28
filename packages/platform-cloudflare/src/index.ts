@@ -23,3 +23,4 @@ export { parseCloudflarePreviewVars } from "./runtime/preview-settings.js";
 export * from "./runtime/email.js";
 export * from "./runtime/admin-assets.js";
 export * from "./runtime/worker.js";
+export { LaceBackupCoordinator } from "./runtime/backup-coordinator.js";

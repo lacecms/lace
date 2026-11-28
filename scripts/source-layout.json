@@ -3,6 +3,7 @@
     "shared": [],
     "ports": ["shared"],
     "accounts": ["ports", "shared"],
+    "backup": ["ports", "shared"],
     "builds": ["ports", "shared"],
     "configuration": ["ports", "shared"],
     "content": ["ports", "shared"],
@@ -44,6 +45,7 @@
   },
   "packages/domain": {
     "shared": [],
+    "backup": [],
     "access": ["shared"],
     "media": ["shared"],
     "builds": ["shared"],

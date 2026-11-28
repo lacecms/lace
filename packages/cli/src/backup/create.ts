@@ -20,6 +20,7 @@ export async function createBackup(
   target: BackupTarget,
   progress: BackupProgress,
   signal: AbortSignal,
+  managedExport?: (path: string, signal: AbortSignal) => Promise<void>,
 ) {
   if (target.identity.kind === "node") {
     progress.phase = "database";
@@ -41,7 +42,7 @@ export async function createBackup(
     const release = await selectedRelease();
     const file = databaseFile(target.identity.kind);
     const databasePath = join(directory, file);
-    const { ledger, catalog } = await captureDatabase(target, databasePath, signal);
+    const { ledger, catalog } = await captureDatabase(target, databasePath, signal, managedExport);
     const database = { file, ...(await verifyPrivatePayload(databasePath, signal)) };
 
     progress.phase = "media";

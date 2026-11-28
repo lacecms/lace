@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { buildWorkerBundle } from "./test-support/worker-bundle-harness.ts";
 
@@ -15,6 +17,92 @@ beforeAll(async () => {
 afterAll(async () => {
   await built?.dispose();
 });
+
+test("managed backup control remains available across a real SQLite Durable Object restart", async () => {
+  const origin = "https://cms.lace.test";
+  const runnerSecret = "r".repeat(43);
+  const version = randomUUID();
+  const make = () =>
+    new Miniflare(
+      convertV4MiniflareOptions({
+        compatibilityDate: config.compatibility_date,
+        compatibilityFlags: config.compatibility_flags,
+        modules: true,
+        script: bundle,
+        durableObjects: {
+          BACKUP_COORDINATOR: { className: "LaceBackupCoordinator", useSQLite: true },
+        },
+        resourcePersistencePath: join(built.directory, "backup-coordinator"),
+        bindings: {
+          LACE_PUBLIC_BASE_URL: `${origin}/`,
+          LACE_BACKUP_ENABLED: "true",
+          LACE_BACKUP_RUNNER_SECRET: runnerSecret,
+          CF_VERSION_METADATA: { id: version },
+        },
+      }),
+    );
+  let worker = make();
+  const request = (action, credential = runnerSecret) =>
+    worker.dispatchFetch(origin + "/_lace/backup-runner", {
+      method: "POST",
+      headers: { authorization: `Bearer ${credential}` },
+      body: JSON.stringify(action),
+    });
+  const control = async (action) => {
+    const response = await request(action);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.version).toBe(version);
+    return body.result;
+  };
+  const direct = async (action) => {
+    const namespace = await worker.getDurableObjectNamespace("BACKUP_COORDINATOR");
+    const response = await namespace
+      .get(namespace.idFromName(origin))
+      .fetch("https://internal.example/", { method: "POST", body: JSON.stringify(action) });
+    return response.json();
+  };
+  try {
+    expect((await request({ kind: "latest" }, "a".repeat(43))).status).toBe(404);
+    expect((await request({ kind: "admit", id: randomUUID() })).status).toBe(400);
+    expect(await control({ kind: "heartbeat", ready: true })).toBe(true);
+    const requestBackup = { actorId: "admin", idempotencyKey: "one", expectedLatestRunId: null };
+    const [one, two] = await Promise.all([
+      direct({ kind: "request", request: requestBackup }),
+      direct({ kind: "request", request: requestBackup }),
+    ]);
+    expect(one).toEqual(two);
+    const claim = { id: one.receipt.runId, generation: randomUUID() };
+    const permit = randomUUID();
+    expect(await direct({ kind: "admit", id: permit })).toBe(true);
+    expect(await control({ kind: "transition", claim, change: { kind: "prepare" } })).toBe(true);
+    expect(await control({ kind: "close", ...claim })).toBe(true);
+    expect(await control({ kind: "drained", ...claim })).toBe(false);
+    await worker.dispose();
+    worker = make();
+    expect(await direct({ kind: "admit", id: randomUUID() })).toBe(false);
+    expect(await control({ kind: "drained", ...claim })).toBe(false);
+    expect((await worker.dispatchFetch(origin + "/health/ready")).status).toBe(503);
+    expect(await direct({ kind: "release", id: permit })).toBe(true);
+    expect(await control({ kind: "drained", ...claim })).toBe(true);
+    expect(await control({ kind: "transition", claim, change: { kind: "capture" } })).toBe(true);
+    expect(await control({ kind: "open", ...claim, clearUnresolved: false })).toBe(false);
+    expect(
+      await control({
+        kind: "transition",
+        claim,
+        change: { kind: "resume", capture: { capturedAt: Date.now() } },
+      }),
+    ).toBe(true);
+    expect(await control({ kind: "open", ...claim, clearUnresolved: false })).toBe(true);
+    expect(
+      await control({ kind: "transition", claim, change: { kind: "finish", recovered: true } }),
+    ).toBe(true);
+    expect((await control({ kind: "latest" })).run.phase).toBe("succeeded");
+  } finally {
+    await worker.dispose();
+  }
+}, 45_000);
 
 test("Worker configuration enables Better Auth compatibility and declares recovery bindings", () => {
   expect(config.compatibility_flags).toContain("nodejs_compat");

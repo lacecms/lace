@@ -24,6 +24,7 @@ import { parseFlags } from "./shared/parse-flags.js";
 import { CliError } from "./index.js";
 
 import { backupUsage, parseBackupArguments } from "./backup/options.js";
+import { parseRunnerArguments, runnerUsage } from "./backup/runner-config.js";
 
 type Context = { target: Target; operation: ReturnType<typeof identifyOperation> };
 
@@ -156,6 +157,15 @@ const commandTable = [
       return result.exitCode;
     },
   }),
+  defineCommand({
+    name: "backup runner",
+    usage: runnerUsage,
+    parse: parseRunnerArguments,
+    async run(options) {
+      const { runBackupRunner } = await import("./backup/runner-command.js");
+      return runBackupRunner(options);
+    },
+  }),
   ...(["create", "restore"] as const).map((verb) =>
     defineCommand({
       name: `backup ${verb}`,
@@ -229,7 +239,7 @@ async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     console.info(
-      `${usage}\n${doctorUsage}\n${upgradeUsage}\n${addBlockUsage}\n${importUsage}\n${preflightUsage}\n${backupUsage.create}\n${backupUsage.restore}`,
+      `${usage}\n${doctorUsage}\n${upgradeUsage}\n${addBlockUsage}\n${importUsage}\n${preflightUsage}\n${backupUsage.create}\n${backupUsage.restore}\n${runnerUsage}`,
     );
     return EXIT.OK;
   }

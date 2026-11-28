@@ -5,6 +5,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import type { NodeRuntime, NodeRuntimeSettings } from "@lacecms/platform-node";
 import { previewHostname } from "@lacecms/server";
+import type { RequestDrain } from "./request-drain.js";
 
 const mcpLocalPaths = [
   "/mcp",
@@ -185,6 +186,7 @@ export async function startNodeServer(input: {
   readonly dispatchMediaDeletions?: boolean;
   readonly runtime: NodeRuntime;
   readonly settings: NodeRuntimeSettings;
+  readonly drain?: RequestDrain;
 }): Promise<NodeServer> {
   await input.runtime.maintainOAuth();
   await input.runtime.maintainOperations();
@@ -192,9 +194,11 @@ export async function startNodeServer(input: {
   const fetch = input.developmentGateway
     ? createNodeDevelopmentGateway(input.runtime.app.fetch, input.settings)
     : input.runtime.app.fetch;
+  let closing = false;
   const server = createServer(
     getRequestListener(
       (request, bindings) => {
+        if (closing) return gatewayResponse(503, "The CMS is temporarily unavailable.");
         // Materialize the Node adapter's lazy Request before body-limit can
         // consume and replace it using the native Request constructor.
         const body = request.body;
@@ -209,7 +213,8 @@ export async function startNodeServer(input: {
           bindings.incoming.socket.remoteAddress,
           bindings.incoming.url,
         );
-        return fetch(nativeRequest);
+        const response = fetch(nativeRequest);
+        return input.drain ? input.drain.track(Promise.resolve(response)) : response;
       },
       { overrideGlobalObjects: false },
     ),
@@ -251,13 +256,15 @@ export async function startNodeServer(input: {
   if (input.dispatchMediaDeletions !== false) dispatch();
   return Object.freeze({
     close: async () => {
+      closing = true;
       stopped = true;
       if (scheduled !== undefined) clearTimeout(scheduled);
       await current;
-      for (const socket of connections) socket.destroy();
+      if (input.drain === undefined) for (const socket of connections) socket.destroy();
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error === undefined ? resolve() : reject(error))),
       );
+      await input.drain?.settle();
     },
     server,
     url: new URL(`http://${input.settings.host}:${address.port}`),

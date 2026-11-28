@@ -132,10 +132,13 @@ export async function captureDatabase(
   target: BackupTarget,
   path: string,
   signal: AbortSignal,
+  managedExport?: (path: string, signal: AbortSignal) => Promise<void>,
 ): Promise<DatabaseState> {
   const state = "d1" in target ? await inspectD1(target, signal) : undefined;
-  if ("d1" in target) await transferD1(target, path, "export", signal);
-  else await snapshotSQLite(target.identity.database, path, signal);
+  if ("d1" in target) {
+    if (managedExport) await managedExport(path, signal);
+    else await transferD1(target, path, "export", signal);
+  } else await snapshotSQLite(target.identity.database, path, signal);
   const file = await open(path, "r+");
   try {
     if ((await file.stat()).size === 0)

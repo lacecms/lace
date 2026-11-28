@@ -47,6 +47,7 @@ export const adminQueryKeys = Object.freeze({
   currentBuilds: ["admin", "builds", "current"] as const,
   buildDetail: (buildId: string) => ["admin", "builds", "detail", buildId] as const,
   settingsStatus: ["admin", "settings", "status"] as const,
+  backupStatus: ["admin", "settings", "backups"] as const,
   tokens: ["admin", "tokens"] as const,
   importTokens: ["admin", "import-tokens"] as const,
   users: ["admin", "users"] as const,

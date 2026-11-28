@@ -18,6 +18,7 @@ Loads a format-v1 import package into a running installation through the admin A
 Usage: lace cloudflare preflight --target cloudflare-remote --wrangler-auth token|oauth [--operator-env <path>] [--json]
 Usage: lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
 Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ",
 }
 `;
@@ -40,6 +41,7 @@ Loads a format-v1 import package into a running installation through the admin A
 Usage: lace cloudflare preflight --target cloudflare-remote --wrangler-auth token|oauth [--operator-env <path>] [--json]
 Usage: lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
 Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ",
 }
 `;
@@ -122,6 +124,24 @@ exports[`help contract: backup 4`] = `
   "status": 0,
   "stderr": "",
   "stdout": "Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+",
+}
+`;
+
+exports[`help contract: backup 5`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
+",
+}
+`;
+
+exports[`help contract: backup 6`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ",
 }
 `;

@@ -1,6 +1,9 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   accountId,
@@ -146,6 +149,124 @@ const create = () => run(["create", "--quiesced", "--output", archive], "source"
 const plan = () => run(["restore", archive]);
 const apply = (fingerprint) =>
   run(["restore", archive, "--apply", "--confirm-target", fingerprint]);
+
+test("managed remote capture uses the D1 API, writes a private archive, and restores with the CLI", async () => {
+  const modules = Object.fromEntries(
+    ["runner-cloudflare", "runner-journal", "runner-coordinator", "runner", "database"].map(
+      (name) => [
+        name,
+        pathToFileURL(resolve(import.meta.dirname, "../dist/backup", name + ".js")).href,
+      ],
+    ),
+  );
+  const runScript = join(cwd, "managed.mjs");
+  await writeFile(
+    runScript,
+    `
+import https from "node:https";
+import http from "node:http";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { createCloudflareRunner } from ${JSON.stringify(modules["runner-cloudflare"])};
+import { openRunnerJournal } from ${JSON.stringify(modules["runner-journal"])};
+import { hostCoordinator } from ${JSON.stringify(modules["runner-coordinator"])};
+import { runNextBackup } from ${JSON.stringify(modules.runner)};
+import { selectedRelease } from ${JSON.stringify(modules.database)};
+const d1 = new URL(${JSON.stringify(d1.endpoint)});
+const r2 = new URL(${JSON.stringify(r2.endpoint)});
+const account = ${JSON.stringify(accountId)};
+const databaseId = ${JSON.stringify(sourceId)};
+const version = "12345678-0000-0000-0000-123456789abc";
+const signal = AbortSignal.timeout(40_000);
+const archiveDirectory = join(process.cwd(), "managed-output");
+const stateDirectory = join(process.cwd(), "managed-state");
+await mkdir(archiveDirectory, { mode: 0o700 });
+await mkdir(stateDirectory, { mode: 0o700 });
+const journal = await openRunnerJournal(stateDirectory);
+const coordinator = hostCoordinator(journal);
+const release = await selectedRelease();
+let closed = false;
+let drift = true;
+const config = {
+  target: "cloudflare-remote", origin: "https://worker.test", worker: "cms",
+  operatorEnv: join(process.cwd(),"source.env"), runnerSecret: "r".repeat(43),
+  workerReadToken: "fixture-worker-reader", archiveDirectory, stateDirectory,
+  preflightSeconds: 10, drainSeconds: 10, captureSeconds: 30,
+};
+const provider = (result) => Response.json({success: true, result});
+const originalFetch = fetch;
+const request = async (value, options) => {
+  const url = new URL(value);
+  if (url.hostname === "worker.test") {
+    if (url.pathname === "/health/ready") return new Response(null, {status: closed ? 503 : 200});
+    if (options.headers.authorization !== "Bearer " + config.runnerSecret) throw new Error("runner auth");
+    const action = JSON.parse(options.body);
+    let result;
+    if (action.kind === "latest") result = await coordinator.latest();
+    if (action.kind === "heartbeat") result = await coordinator.heartbeat(action.ready);
+    if (action.kind === "transition") result = await coordinator.transition(action.claim, action.change, signal);
+    if (action.kind === "close") result = closed = true;
+    if (action.kind === "drained") result = closed;
+    if (action.kind === "open") { closed = false; result = true; }
+    return Response.json({ release, version, result });
+  }
+  if (url.pathname.endsWith("/deployments"))
+    return provider({deployments: [{versions: [{version_id: version, percentage: 100}]}]});
+  if (url.pathname.endsWith("/versions/" + version))
+    return provider({id: version, resources: {bindings: [
+      {name: "DB", type: "d1", database_id: drift ? "unverified" : databaseId},
+      {name: "MEDIA", type: "r2_bucket", bucket_name: "source-media", jurisdiction: "eu"},
+      {name: "BACKUP_COORDINATOR", type: "durable_object_namespace", class_name: "LaceBackupCoordinator"},
+    ]}});
+  if (url.hostname === "export.test") {
+    if (options.headers) throw new Error("unexpected credentials on download");
+    return originalFetch(new URL(url.pathname + url.search, d1), options);
+  }
+  if (!closed || url.hostname !== "api.cloudflare.com") throw new Error("writer fence was not closed");
+  const response = await originalFetch(new URL(url.pathname, d1), options);
+  if (!url.pathname.endsWith("/export")) return response;
+  const body = await response.json();
+  body.result.result.signed_url = body.result.result.signed_url.replace(d1.origin, "https://export.test");
+  return Response.json(body);
+};
+https.request = (options, callback) => {
+  if (options.host !== account + ".eu.r2.cloudflarestorage.com" || !closed)
+    throw new Error("unexpected R2 request");
+  return http.request({...options, protocol: r2.protocol, hostname: r2.hostname, port: r2.port, agent: false}, callback);
+};
+try {
+  const adapter = await createCloudflareRunner(config, journal, request);
+  if (await adapter.available(signal)) throw new Error("binding drift was accepted");
+  drift = false;
+  if (!(await adapter.available(signal))) throw new Error("runner did not pass preflight");
+  await coordinator.heartbeat(true);
+  const result = await coordinator.request({actorId: "admin", idempotencyKey: "once", expectedLatestRunId: null});
+  if (!(await runNextBackup(config, journal, adapter, signal))) throw new Error("runner did not recover");
+  const status = await coordinator.status();
+  if (closed || status.latestRun?.phase !== "succeeded") throw new Error("backup did not succeed");
+  console.log(JSON.stringify({output: join(archiveDirectory, status.latestRun.id)}));
+} finally {
+  journal.close();
+}
+`,
+  );
+  const processResult = await promisify(execFile)(process.execPath, [runScript], {
+    cwd,
+    timeout: 45_000,
+  });
+  const output = JSON.parse(processResult.stdout.trim().split("\n").at(-1)).output;
+  archive = output;
+  const manifest = JSON.parse(await readFile(join(archive, "manifest.json"), "utf8"));
+  expect(manifest).toMatchObject({
+    completed: true,
+    source: { kind: "cloudflare-remote" },
+    totals: { objects: 1 },
+  });
+  const planned = await plan();
+  expect(planned.result.code).toBe("RESTORE_PLANNED");
+  const restored = await apply(planned.result.data.confirmTarget);
+  expect(restored.result.code).toBe("RESTORE_VERIFIED");
+}, 60_000);
 
 test("pinned Wrangler exports and imports the populated Lace schema through controlled D1 and R2", async () => {
   const capture = await create();

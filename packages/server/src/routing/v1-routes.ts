@@ -146,6 +146,10 @@ export const v1Routes = {
       rateLimit: { operation: "email", scope: "actor" },
     }),
   },
+  backup: {
+    status: defineRoute("GET", "/admin/backups/status", "session"),
+    request: defineRoute("POST", "/admin/backups", "session"),
+  },
   preview: {
     config: previewRoutes.admin.config,
     status: previewRoutes.admin.status,

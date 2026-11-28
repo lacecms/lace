@@ -18,7 +18,7 @@ export function siteProbe(base, secretValues, png) {
   let cookie, token, entryId, original;
   secretValues.add(password);
   const call = (path, options) =>
-    json(base, "api/v1/" + path, { ...options, headers: { cookie, origin } });
+    json(base, "api/v1/" + path, { ...options, headers: { ...options?.headers, cookie, origin } });
   async function upload(name, bytes) {
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: "image/png" }), name + ".png");
@@ -162,8 +162,10 @@ export function siteProbe(base, secretValues, png) {
       origin = new URL(base).origin;
     },
     seed,
+    call,
     verify,
     rebuild,
+    buildToken: () => token,
     served,
     upload,
     mediaRead,

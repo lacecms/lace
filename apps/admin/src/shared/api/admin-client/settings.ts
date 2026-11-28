@@ -1,5 +1,7 @@
 import {
   adminSettingsStatusSchema,
+  backupReceiptSchema,
+  backupStatusSchema,
   emailTestResultSchema,
   buildTokenCreatedSchema,
   buildTokenListSchema,
@@ -12,6 +14,17 @@ import { request, parse, type Fetcher } from "../admin-transport.js";
 
 export function settingsClient(fetcher: Fetcher) {
   return {
+    loadBackupStatus: async () =>
+      parse(backupStatusSchema, await request(fetcher, "/api/v1/admin/backups/status")),
+    createBackup: async (input: { expectedLatestRunId: string | null; idempotencyKey: string }) =>
+      parse(
+        backupReceiptSchema,
+        await request(fetcher, "/api/v1/admin/backups", {
+          method: "POST",
+          headers: { "content-type": "application/json", "idempotency-key": input.idempotencyKey },
+          body: JSON.stringify({ expectedLatestRunId: input.expectedLatestRunId }),
+        }),
+      ),
     loadSettingsStatus: async () =>
       parse(adminSettingsStatusSchema, await request(fetcher, "/api/v1/admin/settings/status")),
     sendTestEmail: async () =>

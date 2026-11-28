@@ -45,6 +45,14 @@ authorizes settings, build and import token administration, and manual build
 requests and retries. A signed-in user with `content:read` can read the
 configured build site and build history.
 
+An opted-in installation also uses `settings:manage` and a validated browser
+session for managed backup requests and status. The status exposes phases and
+safe diagnostics. The runner controls a fixed installation and destination.
+On Compose the API only reaches its enqueue/status socket. On Cloudflare the
+runner's dedicated service credential authorizes a bounded coordination
+protocol outside the session flow. Capture credentials stay with the runner.
+[ADR 0036](../adr/0036-managed-backup-coordination.md)
+
 `GET /api/v1/admin/session` returns the permission list computed on the server
 by `permissionsFor(role)`, the function that also backs `hasPermission`. The
 admin decides every guard and affordance through one `can(session,

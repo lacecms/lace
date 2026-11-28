@@ -11,6 +11,7 @@ import { createAccountRoutes } from "../routes/accounts.js";
 import { createAdminUserRoutes } from "../routes/admin-users.js";
 import { createCredentialRoutes } from "../routes/credentials.js";
 import { createAdminPreviewRoutes } from "../routes/admin-preview.js";
+import { createAdminBackupRoutes } from "../routes/admin-backup.js";
 import { createBuildRoutes } from "../routes/builds.js";
 import { createActorContext } from "../composition/actor-context.js";
 import { createCapabilities } from "../composition/capabilities.js";
@@ -29,7 +30,7 @@ import type { ImportTokenMetadata } from "@lacecms/application";
 import { classifyError, transportError } from "@lacecms/contracts";
 import { bodyLimit } from "hono/body-limit";
 import { Hono } from "hono";
-import { API_V1 } from "../routing/v1-routes.js";
+import { API_V1, v1Routes } from "../routing/v1-routes.js";
 import { matchedRoutePolicy } from "../routing/route-matching.js";
 import { previewIngress } from "./preview.js";
 import { privatePreviewHeaders } from "../preview/handoff.js";
@@ -95,6 +96,11 @@ export function createLaceApp(input: LaceAppInput) {
       await next();
     } finally {
       context.res.headers.set("x-request-id", requestId);
+      if (
+        context.req.path === API_V1 + v1Routes.backup.status.path ||
+        context.req.path === API_V1 + v1Routes.backup.request.path
+      )
+        context.res.headers.set("cache-control", "no-store");
       const actor = context.get("lace.actor") as Actor | undefined;
       const completion = context.get("lace.mcpCompletion") as
         | { readonly tool: string; readonly outcome: "success" | "error" }
@@ -244,6 +250,7 @@ export function createLaceApp(input: LaceAppInput) {
     .route("/", createAdminUserRoutes(routeContext))
     .route("/", createCredentialRoutes(routeContext))
     .route("/", createBuildRoutes(routeContext))
+    .route("/", createAdminBackupRoutes(routeContext))
     .route("/", createAdminPreviewRoutes(routeContext, frameOrigin))
     .route("/", createMediaRoutes(routeContext))
     .route("/", createContentRoutes(routeContext))

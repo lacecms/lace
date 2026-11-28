@@ -130,6 +130,11 @@ export interface AdminClient {
   deleteSession(sessionId: string): Promise<void>;
   revokeOtherSessions(): Promise<SessionRevocationResultDto>;
   loadSettingsStatus(): Promise<AdminSettingsStatusDto>;
+  loadBackupStatus(): Promise<BackupStatusDto>;
+  createBackup(input: {
+    expectedLatestRunId: string | null;
+    idempotencyKey: string;
+  }): Promise<BackupReceiptDto>;
   /** Sends the fixed test message to the signed-in administrator's own address. */
   sendTestEmail(): Promise<EmailTestResultDto>;
   listTokens(): Promise<BuildTokenListDto>;
@@ -268,3 +273,4 @@ export interface MediaListQuery {
   readonly sort?: MediaSortDto;
   readonly type?: MediaMimeTypeDto;
 }
+import type { BackupReceiptDto, BackupStatusDto } from "@lacecms/contracts";

@@ -101,6 +101,41 @@ populated Lace schema and provider-error redaction. Real-account qualification
 of this CLI remains pending until the owner completes the disposable-resource
 drill with the candidate. [Cloudflare owner drill](cloudflare-deployment-handoff.md#rehearse-the-backup-cli-on-disposable-d1-and-r2)
 
+### Admin-initiated backup
+
+The Admin browser check covers confirmation, a lost response, maintenance,
+polling after reload, keyboard operation on a narrow screen, and axe.
+Application, server and packaged runner checks cover authorization,
+idempotency, generation ownership and durable recovery independently of the
+archive result.
+
+`node scripts/generated-project-acceptance.mjs backup-restore --managed`
+passed with generated starter and CMS-only Compose projects. It submits
+backup through a real Admin session, checks the result after runner restart,
+and verifies that an archive path collision leaves the published site intact.
+The starter dispatcher and builder resume, and the CLI restores the successful
+archives to separate SQLite and SILO stores. The restored starter serves an
+Astro rebuild and the restored CMS-only instance accepts a fresh sign-in.
+
+The packaged Worker acceptance runs with Miniflare and workerd. It submits
+authenticated requests to the Worker and captures its local D1 data and
+original R2 bytes through the real runner using controlled provider responses.
+It checks that a terminal export error reports failure, preserves the published
+content and allows access again. The result survives a Worker restart with
+persisted SQLite Durable Object storage. The packaged CLI tests exercise
+private export checkpoints and restore a managed Cloudflare archive against
+separate controlled D1/R2 resources with the existing CLI.
+
+The Worker fence adds one Durable Object admission before execution and one
+deferred release after settlement on the normal enabled path. Disabled
+installations use no coordinator calls, and the scheduled D1 dispatch-budget
+checks still pass. Type checking, lint, format, OpenAPI and strict OpenSpec
+validation cover the change alongside these acceptance runs.
+
+Production Cloudflare qualification remains pending until the exact candidate
+passes the disposable D1 and R2 drill with a real account.
+[Managed Cloudflare owner drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources)
+
 ### Storage image switch
 
 For the physical MinIO volume drill, build the generator and provide locally

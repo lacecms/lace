@@ -96,6 +96,7 @@ from committed outbox work, and `401 AUTHENTICATION_REQUIRED`.
 | EX5 | Model kind descriptor | S | EX5A | done |
 | EX6 | Trusted client identity and production Compose ingress | M | EX6A and EX6B independent | done |
 | EX7 | pnpm 12.21.0 toolchain | S | EX7A | done |
+| EX8 | Coordinated backup and recovery | M | EX8A → EX8B | done |
 
 **Deployment maintenance outside EX1–EX7:** the owner selected
 [`adopt-silo-object-storage`](../openspec/changes/archive/2026-11-17-adopt-silo-object-storage/)
@@ -147,6 +148,7 @@ Dependencies:
 | EX6A | — | EX6B and sessions outside EX4 |
 | EX6B | — | EX1–EX5, EX6A |
 | EX7A | RC5 publication | EX1–EX5 when validation can use a separate checkout |
+| EX8B | EX8A | — |
 
 **Order rationale:** EX1A first, because `worker.test.ts` and the
 `platform-node` tests that EX2 rewrites must already be split. The selected
@@ -528,6 +530,15 @@ runtime applied zero steps. Real staging and publication are owner actions.
 [Verification](../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/verification.md) ·
 [Release handoff](../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/handoff.md).
 
+## Step EX8 — Coordinated backup and recovery
+
+EX8A delivered the CLI for private, verified capture and isolated restore on
+Node/Compose and remote Cloudflare. EX8B adds an opt-in Settings action and
+the latest run status on both platforms. It delegates capture to EX8A
+after verifying a maintenance window and keeps restore in the CLI.
+[EX8B change](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) ·
+[ADR 0036](adr/0036-managed-backup-coordination.md)
+
 ## 6. Progress log
 
 Each row links to the change and its decisions and verification. Archived
@@ -536,6 +547,8 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
+| 2026-11-28 | EX8B | [Admin backup creation](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) | done. Five specs synchronized. [Local verification](verification.md#admin-initiated-backup) passed. The [real-account Cloudflare drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources) remains pending until after the next CMS release. |
+| 2026-11-25 | EX8A | [Backup and restore CLI](../openspec/changes/archive/2026-11-25-ex08a-backup-restore-cli/proposal.md) | done. Archived with its operational CLI spec synchronized. [Verification](verification.md#backup-cli) distinguishes Compose, controlled Cloudflare and real-account coverage. |
 | 2026-11-24 | MP1 | [Admin media performance](../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/verification.md) | done. Chromium verified five 24-item batches on Node and local Worker. The first batch transferred 0.54 MiB, and a fresh runtime read persisted derivatives without reopening originals. The isolated real Images binding produced static WebP for all seven representative inputs. |
 | 2026-11-24 | MP2 | [Published Astro image placeholders](../openspec/changes/archive/2026-11-24-use-media-thumbnails-for-astro-placeholders/verification.md) | done. Node and local Worker passed build-token and publication eligibility checks. The reference and packed starter builds revalidated cached blur. Chromium painted the inline blur before the responsive asset arrived and kept the image bounds stable. |
 | 2026-11-24 | AC1 | [Direct admin account creation](../openspec/changes/archive/2026-11-24-add-admin-user-creation/tasks.md) | done. Node/SQLite and local D1 passed the account lifecycle and administrator guard checks. Chromium verified first sign-in and invitation flows with email disabled and with an accepting test provider. Five specs synchronized. |

@@ -1,4 +1,4 @@
-// Directory dependencies: shared ← ports ← content, media, accounts, builds, outbox, configuration; content, ports, shared ← preview.
+// Directory dependencies: shared ← ports ← content, media, accounts, backup, builds, outbox, configuration; content, ports, shared ← preview.
 export const packageName = "@lacecms/application";
 
 /** Build-export page failures the HTTP boundary maps to stable responses. */
@@ -35,6 +35,7 @@ export * from "./ports/content.js";
 export * from "./ports/media.js";
 export * from "./ports/media-thumbnails.js";
 export * from "./ports/builds.js";
+export * from "./ports/backup.js";
 export * from "./ports/security.js";
 export * from "./ports/preview.js";
 export * from "./ports/preview-access.js";
@@ -84,6 +85,10 @@ export * from "./accounts/email.js";
 export * from "./accounts/oauth.js";
 export * from "./accounts/import-tokens.js";
 export * from "./accounts/settings.js";
+
+// Backup
+export * from "./backup/coordinator.js";
+export * from "./backup/use-cases.js";
 
 // Builds
 export * from "./builds/export-pages.js";

@@ -24,7 +24,7 @@ function sqlValue(value: SQLOutputValue): string {
   return String(value);
 }
 
-function populatedDump(db: DatabaseSync): string {
+export function populatedDump(db: DatabaseSync): string {
   const schema = db
     .prepare(
       "select type, name, sql from sqlite_schema where sql is not null and name not like 'sqlite_%' and name <> '_cf_KV' order by rowid",

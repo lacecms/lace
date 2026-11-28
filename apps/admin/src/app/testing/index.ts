@@ -172,6 +172,8 @@ export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
     listSessions: async () => ({ items: [] }),
     deleteSession: async () => undefined,
     revokeOtherSessions: async () => ({ revoked: 0 }),
+    loadBackupStatus: async () => ({ availability: "disabled", canStart: false, latestRun: null }),
+    createBackup: async () => ({ runId: "019acccc-29c0-7000-8000-000000000001" }),
     loadSettingsStatus: async () => ({
       configuredModels: 0,
       mcp: { enabled: false, endpoint: "https://lace.test/mcp" },

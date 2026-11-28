@@ -28,6 +28,10 @@ export interface AssetsFetcher {
 
 /** Bindings, plain variables, and secrets the Worker reads from `env`. */
 export interface CloudflareWorkerEnv extends CloudflarePreviewEnv {
+  readonly BACKUP_COORDINATOR?: unknown;
+  readonly CF_VERSION_METADATA?: unknown;
+  readonly LACE_BACKUP_ENABLED?: unknown;
+  readonly LACE_BACKUP_RUNNER_SECRET?: unknown;
   readonly LACE_API_DOCS_ENABLED?: unknown;
   readonly LACE_MCP_ENABLED?: unknown;
   readonly LACE_BUILD_SITE_ID?: unknown;

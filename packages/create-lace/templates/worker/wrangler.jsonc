@@ -23,6 +23,8 @@
   ],
   // Create with `pnpm exec wrangler r2 bucket create {{PROJECT_NAME}}-media`.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "{{PROJECT_NAME}}-media" }],
+  // Optional Admin backups. See docs/lace-operations.md for LACE_BACKUP_ENABLED,
+  // LACE_BACKUP_RUNNER_SECRET, BACKUP_COORDINATOR, and CF_VERSION_METADATA.
   // Optional private Admin thumbnails. See docs/lace-cloudflare.md.
   // "images": { "binding": "IMAGES" },
   // lace-site: starter existing

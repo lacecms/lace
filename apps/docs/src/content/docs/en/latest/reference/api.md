@@ -264,19 +264,21 @@ write permission returns `403 AUTHORIZATION_DENIED`.
 
 ### Users and settings
 
-| Method | Path                                              | Purpose                                                          | Credential        |
-| ------ | ------------------------------------------------- | ---------------------------------------------------------------- | ----------------- |
-| GET    | `/api/v1/admin/users`                             | Page through users and return total and disabled account counts. | `users:manage`    |
-| POST   | `/api/v1/admin/users`                             | Create an active user with an email address and role.            | `users:manage`    |
-| PATCH  | `/api/v1/admin/users/{userId}`                    | Change a user's role or disable or enable the account.           | `users:manage`    |
-| POST   | `/api/v1/admin/users/{userId}/password-reset`     | Send a password reset to a user.                                 | `users:manage`    |
-| POST   | `/api/v1/admin/users/{userId}/sessions/revoke`    | Sign a user out everywhere.                                      | `users:manage`    |
-| GET    | `/api/v1/admin/invitations`                       | Page through pending and expired invitations.                    | `users:manage`    |
-| POST   | `/api/v1/admin/invitations`                       | Invite an email address with a role.                             | `users:manage`    |
-| POST   | `/api/v1/admin/invitations/{invitationId}/resend` | Resend an invitation with a new link.                            | `users:manage`    |
-| DELETE | `/api/v1/admin/invitations/{invitationId}`        | Revoke an invitation.                                            | `users:manage`    |
-| GET    | `/api/v1/admin/settings/status`                   | Read engine version, readiness, email and MCP status.            | `settings:manage` |
-| POST   | `/api/v1/admin/settings/email-test`               | Send a test email to the signed-in administrator.                | `settings:manage` |
+| Method | Path                                              | Purpose                                                              | Credential        |
+| ------ | ------------------------------------------------- | -------------------------------------------------------------------- | ----------------- |
+| GET    | `/api/v1/admin/users`                             | Page through users and return total and disabled account counts.     | `users:manage`    |
+| POST   | `/api/v1/admin/users`                             | Create an active user with an email address and role.                | `users:manage`    |
+| PATCH  | `/api/v1/admin/users/{userId}`                    | Change a user's role or disable or enable the account.               | `users:manage`    |
+| POST   | `/api/v1/admin/users/{userId}/password-reset`     | Send a password reset to a user.                                     | `users:manage`    |
+| POST   | `/api/v1/admin/users/{userId}/sessions/revoke`    | Sign a user out everywhere.                                          | `users:manage`    |
+| GET    | `/api/v1/admin/invitations`                       | Page through pending and expired invitations.                        | `users:manage`    |
+| POST   | `/api/v1/admin/invitations`                       | Invite an email address with a role.                                 | `users:manage`    |
+| POST   | `/api/v1/admin/invitations/{invitationId}/resend` | Resend an invitation with a new link.                                | `users:manage`    |
+| DELETE | `/api/v1/admin/invitations/{invitationId}`        | Revoke an invitation.                                                | `users:manage`    |
+| GET    | `/api/v1/admin/settings/status`                   | Read engine version, readiness, email and MCP status.                | `settings:manage` |
+| GET    | `/api/v1/admin/backups/status`                    | Read backup availability and the latest confirmed run.               | `settings:manage` |
+| POST   | `/api/v1/admin/backups`                           | Request a backup using the last observed run and an idempotency key. | `settings:manage` |
+| POST   | `/api/v1/admin/settings/email-test`               | Send a test email to the signed-in administrator.                    | `settings:manage` |
 
 Direct creation takes a JSON body containing `email` and `role`, with a role of
 `admin`, `editor` or `viewer`. It returns `201` with the enabled `user` and the

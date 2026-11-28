@@ -19,6 +19,7 @@ import { PageAccessDenied } from "../../../shared/ui/PageState/index.js";
 import { BuildTokenTable } from "../BuildTokenTable.js";
 import { ImportTokenTable } from "../ImportTokenTable.js";
 import { SiteStatusCards } from "../SiteStatusCards.js";
+import { BackupsSection } from "../BackupsSection.js";
 
 const settingsRoute = getRouteApi("/_protected/settings");
 
@@ -59,6 +60,7 @@ function SettingsManager() {
         refreshing={status.isFetching}
         status={status.data}
       />
+      <BackupsSection />
       <section aria-labelledby="build-tokens-title" className="grid gap-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid gap-1">

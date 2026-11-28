@@ -116,6 +116,7 @@ Git history keeps the originals.
 | [0033-protected-static-draft-preview.md](adr/0033-protected-static-draft-preview.md) | authoritative | ADR 0033: Protected single-page draft preview |
 | [0034-acyclic-entry-reference-fields.md](adr/0034-acyclic-entry-reference-fields.md) | authoritative | ADR 0034: Acyclic entry reference fields |
 | [0035-stable-rc5-upgrade-origin.md](adr/0035-stable-rc5-upgrade-origin.md) | authoritative | ADR 0035: RC5 is the upgrade origin for Lace 1.0 |
+| [0036-managed-backup-coordination.md](adr/0036-managed-backup-coordination.md) | authoritative | ADR 0036: Coordinate managed backups outside serving runtimes |
 
 ## docs/archive/
 

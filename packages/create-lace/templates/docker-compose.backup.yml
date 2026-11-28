@@ -1,0 +1,14 @@
+services:
+  dispatcher:
+    environment:
+      LACE_BACKUP_DRAIN: "true"
+  api:
+    environment:
+      LACE_BACKUP_SOCKET: /run/lace-backup/runner.sock
+    volumes:
+      - type: bind
+        source: ${LACE_BACKUP_SOCKET_DIRECTORY:?set LACE_BACKUP_SOCKET_DIRECTORY}
+        target: /run/lace-backup
+        read_only: true
+        bind:
+          create_host_path: false

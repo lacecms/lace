@@ -47,3 +47,9 @@ export {
 // Application
 export { createLaceApp } from "./app/create-app.js";
 export { createPreviewRunner } from "./preview/runner.js";
+export {
+  backupRunnerPath,
+  parseBackupCoordinatorCommand,
+  parseWorkerBackupCommand,
+  type BackupCoordinatorCommand,
+} from "@lacecms/contracts";

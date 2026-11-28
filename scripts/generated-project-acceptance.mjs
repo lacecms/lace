@@ -2558,6 +2558,8 @@ async function main() {
     composeCwd = undefined;
     await backupComposeJourney(parent, {
       run,
+      sanitize,
+      managed: process.argv.includes("--managed"),
       images,
       workspace,
       freePort,

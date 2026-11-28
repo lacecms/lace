@@ -238,3 +238,29 @@ qualifying the CLI for production Cloudflare recovery.
    tested plan and SQL limits, sign-in/build outcomes and original resumption
    in private evidence. Record `passed` only when every applicable step
    succeeds. Keep the release gate pending until that evidence is available.
+
+### Rehearse Admin-initiated capture on disposable resources
+
+Use the matching candidate Worker and CLI with the same isolated source and
+restore targets as the manual drill. Configure the opt-in Durable Object,
+version metadata and independently supervised host runner before testing.
+[Runner setup](../apps/docs/src/content/docs/en/latest/operations/index.md#create-a-backup-from-admin)
+
+1. Deploy one source Worker version with the selected D1 and R2 bindings.
+   Sign in as an administrator and confirm Settings reports the runner ready.
+   Check that a competing deployment or changed binding fails preflight.
+2. Start an upload and a background dispatch, then confirm **Create backup**.
+   Check that admitted work settles, new writes are refused during capture,
+   and the exact source Worker and its queued work resume. Verify the
+   completed archive and the status from a fresh session.
+3. With another disposable source, interrupt the runner during D1 export.
+   Verify automatic recovery follows the recorded bookmark, or leaves the
+   fence in place when initial acknowledgement was lost. Confirm termination
+   with Cloudflare before using explicit operator recovery. Check that the run
+   reports interruption without retrying capture and the CMS resumes.
+4. Plan and apply the successful archive with the existing restore CLI into
+   separate empty resources. Check sign-in, draft and published content,
+   original bytes and an isolated Astro build where a site is configured.
+5. Record candidate revisions, timings and outcomes privately. Report
+   production Cloudflare qualification only after this real-account drill
+   passes.

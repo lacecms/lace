@@ -46,16 +46,17 @@ export interface RemoteIdentity {
 }
 
 export type ResourceIdentity = NodeIdentity | RemoteIdentity;
+export interface RemoteBackupTarget {
+  readonly identity: RemoteIdentity;
+  readonly bucket: BucketSettings;
+  readonly timeout: number;
+  readonly d1: RemoteD1Database;
+  readonly apiToken: string;
+  readonly wrangler?: string;
+}
 export type BackupTarget =
   | { readonly identity: NodeIdentity; readonly bucket: BucketSettings; readonly timeout: number }
-  | {
-      readonly identity: RemoteIdentity;
-      readonly bucket: BucketSettings;
-      readonly timeout: number;
-      readonly d1: RemoteD1Database;
-      readonly apiToken: string;
-      readonly wrangler: string;
-    };
+  | RemoteBackupTarget;
 
 const configuration = (reason: string, nextAction: string) =>
   new BackupFailure(reason, nextAction, "CONFIG");
@@ -163,7 +164,8 @@ async function remoteTarget(
   cwd: string,
   request: typeof fetch,
   cancellation: AbortSignal,
-): Promise<BackupTarget> {
+  managed = false,
+): Promise<RemoteBackupTarget> {
   const signal = AbortSignal.any([cancellation, AbortSignal.timeout(10_000)]);
   const { values: selected } = await resolveOperatorEnvironment(path, values, cwd, signal, [
     ...operatorNames,
@@ -232,7 +234,7 @@ async function remoteTarget(
       "Set MEDIA to a real bucket_name and a supported R2 jurisdiction.",
     );
 
-  const wrangler = await findWrangler(dirname(configPath));
+  const wrangler = managed ? undefined : await findWrangler(dirname(configPath));
   const database = { accountId, databaseId };
   const d1 = new RemoteD1Database({ ...database, apiToken }, (url, options) =>
     request(url, {
@@ -241,12 +243,14 @@ async function remoteTarget(
       signal: AbortSignal.any([cancellation, AbortSignal.timeout(15_000)]),
     }),
   );
-  const probe = await d1.prepare("select 1 as ready").first<{ ready: number }>();
-  if (probe?.ready !== 1)
-    throw new BackupFailure(
-      "d1-identity-unverified",
-      "Check D1 access to the selected account and DB binding.",
-    );
+  if (!managed) {
+    const probe = await d1.prepare("select 1 as ready").first<{ ready: number }>();
+    if (probe?.ready !== 1)
+      throw new BackupFailure(
+        "d1-identity-unverified",
+        "Check D1 access to the selected account and DB binding.",
+      );
+  }
   const suffix = jurisdiction === "default" ? "" : `.${jurisdiction}`;
   return {
     identity: { kind: "cloudflare-remote", database, bucket: { accountId, jurisdiction, name } },
@@ -259,8 +263,16 @@ async function remoteTarget(
     timeout: 60_000,
     d1,
     apiToken,
-    wrangler,
+    ...(wrangler === undefined ? {} : { wrangler }),
   };
+}
+
+export function selectManagedRemoteBackupTarget(
+  operatorEnv: string,
+  request: typeof fetch,
+  signal: AbortSignal,
+): Promise<RemoteBackupTarget> {
+  return remoteTarget(operatorEnv, {}, dirname(operatorEnv), request, signal, true);
 }
 
 export function selectBackupTarget(

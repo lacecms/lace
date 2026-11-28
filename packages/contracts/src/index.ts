@@ -163,4 +163,6 @@ export * from "./accounts/invitations.js";
 export * from "./accounts/sessions.js";
 export * from "./accounts/oauth.js";
 export * from "./settings/status.js";
+export * from "./settings/backups.js";
+export * from "./settings/backup-runner.js";
 export * from "./settings/credentials.js";

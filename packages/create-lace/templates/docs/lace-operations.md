@@ -301,6 +301,97 @@ Settings → Site status → **CMS version** identifies the running API platform
 | Media upload followed by its public URL and a downloaded-byte checksum            | Confirms object write/read at the configured origin. SQL rows alone do not prove that referenced bytes exist. Test using a disposable installation or unreferenced sample.                                                                                                                                                                                          |
 | Builds latest record plus actual served HTML                                      | Distinguish pending/running/accepted from proven succeeded. Hook acceptance is not deployment success. A failed build keeps the previous complete release served. Correct the cause, then Retry build.                                                                                                                                                              |
 
+### Create a backup from Admin
+
+An operator must configure the runner before **Settings → Backups** can
+start a backup. The CMS and API-served media can be temporarily unavailable.
+Keep backup archives and runner state in separate private directories. Keep
+other writers, deployments, migrations and manual backups out of that
+maintenance window. Only the runner needs Docker access or the credentials
+for D1 export and R2 capture.
+
+On Node/Compose, create three owner-only directories for state, archives, and
+the runner socket. Keep state and archives outside Compose bind mounts,
+including the builder source. Set `LACE_BACKUP_SOCKET_DIRECTORY` to the socket
+directory in the deployment environment. Use both Compose files when starting
+or recreating the installation.
+
+```bash
+docker compose --project-name lace -f docker-compose.yml -f docker-compose.backup.yml up -d
+pnpm exec lace backup runner --config /var/lib/lace-backup/backup-runner.json
+```
+
+The runner configuration is a regular JSON file with mode `0600`. This example
+uses a Compose project named `lace`. Start Compose with the same project name
+through `--project-name lace` or its deployment configuration.
+
+```json
+{
+  "target": "node",
+  "project": "lace",
+  "composeFile": "/srv/lace/docker-compose.yml",
+  "overlayFile": "/srv/lace/docker-compose.backup.yml",
+  "environmentFile": "/srv/lace/.env",
+  "socketDirectory": "/var/lib/lace-backup/backup-socket",
+  "stateDirectory": "/var/lib/lace-backup/backup-state",
+  "archiveDirectory": "/var/lib/lace-backup/archives"
+}
+```
+
+Run the command as an independently supervised service on the same host as
+the Compose project. Its account must control that Compose project and own
+the private directories. The API container must be able to connect to the
+owner-only socket through the read-only bind mount. The deployment and runner
+must use the same Docker Compose version so the runner can verify service
+configuration fingerprints.
+
+On Cloudflare, add a `durable_objects.bindings` entry with name
+`BACKUP_COORDINATOR` and class `LaceBackupCoordinator`. Add a new migration
+tag with `new_sqlite_classes: ["LaceBackupCoordinator"]` and a
+`version_metadata` binding named `CF_VERSION_METADATA`. Set
+`LACE_BACKUP_ENABLED` to `"true"` and upload a dedicated
+`LACE_BACKUP_RUNNER_SECRET` (at least 32 random bytes encoded as base64url)
+using Wrangler. Deploy one active version for this installation. Keep the
+selected D1 and R2 resources exclusive to writers covered by the maintenance
+window.
+
+Use the following private runner configuration on its independent host.
+Set `LACE_WRANGLER_CONFIG` in the operator file to an absolute path and use
+the usual capture-only Cloudflare credentials there. The runner credential,
+D1/R2 credentials, and scoped Workers Scripts Read token serve different
+purposes. Replace the example values privately.
+
+```json
+{
+  "target": "cloudflare-remote",
+  "worker": "lace",
+  "origin": "https://cms.example.com",
+  "operatorEnv": "/var/lib/lace-backup/backup.env",
+  "runnerSecret": "<same secret as the Worker binding>",
+  "workerReadToken": "<scoped Workers Scripts Read token>",
+  "stateDirectory": "/var/lib/lace-backup/backup-state",
+  "archiveDirectory": "/var/lib/lace-backup/archives"
+}
+```
+
+Use the same runner command as for Compose. The managed export uses the D1
+API and records its bookmark privately. Keep the journal with the runner
+across restarts. If the first D1 request lost its acknowledgement, confirm
+termination for the selected database with Cloudflare before recovering the
+run. The host logs identify the latest run. If automatic recovery cannot
+prove it is safe to resume, first verify that the recorded capture and its
+provider work have stopped. Stop the supervisor and run:
+
+```bash
+run_id='00000000-0000-4000-8000-000000000000' # Replace with the logged run ID.
+pnpm exec lace backup runner --config /var/lib/lace-backup/backup-runner.json \
+  --recover-run "$run_id" --confirm-stopped
+```
+
+Restart the supervisor after recovery. Keep a verified archive even if CMS
+recovery failed. Use the existing CLI restore plan and apply only to fresh,
+isolated resources as described below.
+
 ### Coordinated SQLite and object storage backup
 
 Use the CLI and API image from the fully migrated release running the
