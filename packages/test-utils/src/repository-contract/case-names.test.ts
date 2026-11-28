@@ -182,5 +182,11 @@ test("preserves every repository contract case in order", () => {
     "a route-less public list keeps its membership, payload and cursor coherent",
     "a public global read stays complete across republication",
     "maximum public list pages keep fixed statement and binding counts",
+    "publication group admission is atomic, replayable, paged and fenced",
+    "publication group members fence snapshots, previews, authority and revision outcomes",
+    "publication group schedules selected dependencies and terminates blocked rows",
+    "publication group retries transient failures after checking durable state",
+    "publication group closure fences one build and preserves its receipt across lost responses",
+    "publication group advances route-less rows in bounded portions",
   ]);
 });

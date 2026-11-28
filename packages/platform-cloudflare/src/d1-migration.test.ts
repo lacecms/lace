@@ -23,6 +23,11 @@ test("entry-reference migration preserves populated D1 URL rows and public work"
     const publicState = await rows("select * from published_state");
     const outbox = await rows("select * from outbox_events");
     await batch(await migrationStatements((name) => name.startsWith("0006_")));
+    await batch(await migrationStatements((name) => name.startsWith("0007_")));
+    await batch([
+      "insert into publication_groups (id,actor_id,model_key,request_key,fingerprint,created_at,due_at) values ('g','admin','posts','key','digest',1,1)",
+      "insert into publication_group_items (group_id,entry_id,ordinal,label,revision) values ('g','post',0,'Target',1)",
+    ]);
     expect(await rows(usages)).toEqual([{ ...before, purpose: "url" }]);
     expect(await rows("select * from published_state")).toEqual(publicState);
     expect(await rows("select * from outbox_events")).toEqual(outbox);
@@ -43,6 +48,10 @@ test("entry-reference migration preserves populated D1 URL rows and public work"
         ),
       ),
     ).toContain("content_entry_link_references_target_idx");
+    await batch(["delete from content_entries where id='post'"]);
+    expect(await rows("select entry_id,state from publication_group_items")).toEqual([
+      { entry_id: "post", state: "pending" },
+    ]);
     expect(await rows("pragma foreign_key_check")).toEqual([]);
   } finally {
     await dispose();

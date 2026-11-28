@@ -50,6 +50,13 @@
       "when": 1795303322861,
       "tag": "0006_entry_reference_purpose",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795891922822,
+      "tag": "0007_publication_groups",
+      "breakpoints": true
     }
   ]
 }

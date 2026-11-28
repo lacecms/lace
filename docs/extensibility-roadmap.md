@@ -57,6 +57,18 @@ The conventions of the archived
 
 Status values: `planned`, `proposed`, `in progress`, `done` (archived).
 
+### BP1 — Collection bulk publication
+
+[BP1 tasks](../openspec/changes/add-collection-bulk-publication/tasks.md) share a
+single change across four session gates.
+
+| Session | Verification gate |
+| --- | --- |
+| BP1A | SQLite and D1 admit, fence and resume confirmed members, preserve row outcomes and atomically close with one covering build request when needed. |
+| BP1B | Authorized admin REST admission and result reads work with bounded Node development and VPS processing across restarts. |
+| BP1C | Queue delivery, indexed cron recovery and deployment configuration pass measured local D1 limits. |
+| BP1D | Administrators select loaded rows, recover results and retry reviewed failures through the collection table on both deployments. |
+
 ## 3. Baseline (commit `5bb4cba5`, 2026-11-14)
 
 Already settled by the audit changes and not repeated here: idempotency
@@ -547,6 +559,7 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
+| 2026-11-28 | BP1A | [Collection publication groups](../openspec/changes/add-collection-bulk-publication/tasks.md) | Verified migration 0007, fenced item publication, dependency recovery and atomic build closure on file-backed SQLite, in-memory SQLite and local D1. BP1B–BP1D remain open. |
 | 2026-11-28 | EX8B | [Admin backup creation](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) | done. Five specs synchronized. [Local verification](verification.md#admin-initiated-backup) passed. The [real-account Cloudflare drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources) remains pending until after the next CMS release. |
 | 2026-11-25 | EX8A | [Backup and restore CLI](../openspec/changes/archive/2026-11-25-ex08a-backup-restore-cli/proposal.md) | done. Archived with its operational CLI spec synchronized. [Verification](verification.md#backup-cli) distinguishes Compose, controlled Cloudflare and real-account coverage. |
 | 2026-11-24 | MP1 | [Admin media performance](../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/verification.md) | done. Chromium verified five 24-item batches on Node and local Worker. The first batch transferred 0.54 MiB, and a fresh runtime read persisted derivatives without reopening originals. The isolated real Images binding produced static WebP for all seven representative inputs. |

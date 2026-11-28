@@ -126,3 +126,11 @@ export * from "./preview/maintenance.js";
 export * from "./preview/manifest.js";
 export * from "./preview/artifacts.js";
 export * from "./preview/delivery-maintenance.js";
+
+export type * from "./ports/publication-groups.js";
+export {
+  preparePublicationGroupAdmission,
+  MAX_PUBLICATION_SELECTION,
+} from "./content/publication-selection.js";
+export { processPublicationMember, advancePublicationGroup } from "./content/publication-member.js";
+export { PublicationPrerequisiteError } from "./content/publication-prerequisite.js";

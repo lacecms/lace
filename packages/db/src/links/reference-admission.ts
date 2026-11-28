@@ -1,4 +1,4 @@
-import { internalLinkIssuePath } from "@lacecms/application";
+import { internalLinkIssuePath, PublicationPrerequisiteError } from "@lacecms/application";
 import { ContentValidationError } from "@lacecms/content";
 import type { ContentValidationIssue, SnapshotEntryReference } from "@lacecms/content";
 import { DomainError, ReferenceGraphChangedError } from "@lacecms/domain";
@@ -20,7 +20,11 @@ export interface ReferenceAdmission {
 }
 
 export type ReferenceMiss =
-  | { readonly kind: "reference-issues"; readonly issues: readonly ContentValidationIssue[] }
+  | {
+      readonly kind: "reference-issues";
+      readonly issues: readonly ContentValidationIssue[];
+      readonly blocker?: string;
+    }
   | { readonly kind: "reference-config" | "reference-conflict" };
 
 const targetMessages = {
@@ -119,19 +123,24 @@ export function guardEntryReferences<Miss>(
       const invalid = rows.referenceTargets as readonly InvalidReferenceRow[] | undefined;
       const graphRow = rows.referenceGraph?.[0] as ReferenceGraphRow | undefined;
       const graphIssue = graphRow && referenceGraphIssue(graphRow, candidate.entryId);
-      const targetIssues = (invalid ?? [])
-        .filter(
-          (row) =>
-            !graphIssue ||
-            graphIssue.kind !== "cycle" ||
-            refs[row.index]!.targetId !== candidate.entryId,
-        )
-        .map((row) => ({
+      const invalidTargets = (invalid ?? []).filter(
+        (row) => graphIssue?.kind !== "cycle" || refs[row.index]!.targetId !== candidate.entryId,
+      );
+      const first = invalidTargets[0];
+      if (first) {
+        const targetIssues = invalidTargets.map((row) => ({
           code: row.code,
           message: targetMessages[row.code],
           path: internalLinkIssuePath(refs[row.index]!, candidate.blockKeys),
         }));
-      if (targetIssues.length) return { kind: "reference-issues", issues: targetIssues };
+        return {
+          kind: "reference-issues",
+          issues: targetIssues,
+          ...(first.code === "reference_target_unpublished"
+            ? { blocker: refs[first.index]!.targetId }
+            : {}),
+        };
+      }
       if (graphIssue) {
         const occurrence = refs.find((ref) => ref.targetId === graphIssue.targetId)!;
         const issue = {
@@ -162,7 +171,10 @@ export function guardEntryReferences<Miss>(
 
 /** Preserve portable write failures through adapter error handling. */
 export function rejectReferenceWrite(miss: ReferenceMiss): never {
-  if (miss.kind === "reference-issues") throw new ContentValidationError(miss.issues);
+  if (miss.kind === "reference-issues") {
+    if (miss.blocker) throw new PublicationPrerequisiteError(miss.issues, miss.blocker);
+    throw new ContentValidationError(miss.issues);
+  }
   if (miss.kind === "reference-conflict") throw new ReferenceGraphChangedError();
   throw new DomainError(
     "CONTENT_REVISION_CONFLICT",

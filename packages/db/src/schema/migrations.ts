@@ -10,6 +10,7 @@ export const checkedInMigrations = Object.freeze([
   { createdAt: 1794935620563, name: "0004_protected_draft_preview.sql" },
   { createdAt: 1794936220439, name: "0005_preview_capture_fence.sql" },
   { createdAt: 1795303322861, name: "0006_entry_reference_purpose.sql" },
+  { createdAt: 1795891922822, name: "0007_publication_groups.sql" },
 ]);
 
 export interface AppliedMigration {

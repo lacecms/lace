@@ -177,7 +177,7 @@ when selected and do not yet have an implementation order or new CE numbers.
   `openspec/changes/archive/2026-10-25-add-configurable-collection-queries`.
 
 Further candidates, not yet ordered: scheduled publication (C2, an MVP
-exclusion), bulk list actions, media folders (tags are selected as SM3),
+exclusion), bulk list actions (collection publication selected as [BP1](docs/extensibility-roadmap.md#bp1--collection-bulk-publication)), media folders (tags are selected as SM3),
 trash for deleted entries, and an early
 decision on whether localized content will ever be supported, because locales
 would affect snapshot and route keys.

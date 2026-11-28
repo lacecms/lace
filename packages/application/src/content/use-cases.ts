@@ -337,6 +337,21 @@ export class ContentUseCases {
   public async publish(
     input: PublishContentEntryUseCaseInput,
   ): Promise<PublishContentEntryUseCaseResult> {
+    const { command } = await this.preparePublication(input);
+    const result = await this.dependencies.content.publish(command);
+    return {
+      build:
+        result.outcome === "replayed"
+          ? { status: "not-dispatched" }
+          : { status: "queued", targetVersion: result.targetVersion },
+      entry: detached(result.entry),
+      publication: result.outcome,
+    };
+  }
+
+  public async preparePublication(
+    input: PublishContentEntryUseCaseInput,
+  ): Promise<import("../ports/publication-groups.js").PreparedPublication> {
     authorizeContentOperation(input.actor, "publish");
     const entry = await this.entry(input.entryId);
     const model = this.model(entry.model.key);
@@ -361,7 +376,7 @@ export class ContentUseCases {
       );
     const publishedAt = this.dependencies.clock.now();
     const publishedSnapshotId = contentSnapshotId(this.dependencies.idGenerator.next());
-    const result = await this.dependencies.content.publish({
+    const command = {
       events: [
         siteBuildEvent({
           reason: "publication",
@@ -380,14 +395,12 @@ export class ContentUseCases {
       publishedAt,
       publishedBy: auditActor(input.actor),
       publishedSnapshotId,
-    });
+    };
     return {
-      build:
-        result.outcome === "replayed"
-          ? { status: "not-dispatched" }
-          : { status: "queued", targetVersion: result.targetVersion },
-      entry: detached(result.entry),
-      publication: result.outcome,
+      command,
+      entry,
+      structureHash: model.structureHash,
+      projectionHash: model.projectionHash,
     };
   }
 

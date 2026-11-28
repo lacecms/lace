@@ -1,3 +1,4 @@
+import { cases as publicationGroups } from "./entries/publication-groups.js";
 import { cases as run0 } from "./builds/dispatch.js";
 import { cases as run1 } from "./sync/apply.js";
 import { cases as run2 } from "./entries/publication.js";
@@ -85,4 +86,5 @@ export const contentRepositoryContractCases: readonly RepositoryContractCase[] =
   ...previewBudgets,
   ...publishedReads,
   ...publishedBudget,
+  ...publicationGroups,
 ]);
