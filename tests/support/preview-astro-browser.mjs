@@ -115,6 +115,13 @@ export async function verifyPreviewBrowser(packages) {
         );
         await browserExpect(published).toHaveAttribute("target", "_blank");
         await browserExpect(published).toHaveAttribute("rel", "nofollow noopener noreferrer");
+        const pressRelease = page.getByRole("link", { name: "Press release" });
+        await browserExpect(pressRelease).toHaveAttribute(
+          "href",
+          "https://published.example/journal/p/press-release?from=preview#summary",
+        );
+        await browserExpect(pressRelease).toHaveAttribute("target", "_blank");
+        await browserExpect(pressRelease).toHaveAttribute("rel", "nofollow noopener noreferrer");
         expect(resources.every((path) => path.startsWith(`/p/${id}/`))).toBe(true);
         expect(failures).toEqual([]);
         expect(pageErrors).toEqual([]);

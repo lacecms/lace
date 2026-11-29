@@ -235,12 +235,14 @@ up its entry by URL. Preview renders one site HTML page, while compilation
 and route enumeration can visit other site code.
 
 Use Astro imports for styles, fonts, images and JavaScript. Literal local
-resources must exist in the preview package. For URLs assembled by browser
-code or emitted in custom data attributes, account for `import.meta.env.BASE_URL`,
-which points to the generation prefix during preview. Check dynamic imports,
-CSS backgrounds, downloads and original images. A fragment-only link stays
-in the page. Site-page links open the public site in a new tab, including its
-configured base path, such as `/journal/`.
+resources must exist in the current generation's preview package. For URLs
+assembled by browser code or emitted in custom data attributes, account for
+`import.meta.env.BASE_URL`, which points to the generation prefix during
+preview. Check dynamic imports, CSS backgrounds, downloads and original images.
+
+A fragment-only link stays in the page. Site-page links open the public site
+in a new tab. With `/journal/` as the public base, `/p/press-release` opens
+`/journal/p/press-release` on the public site.
 
 The preview site view overlays the selected saved draft on captured
 publications. Both `site.reference(id)` and the block's `reference(id)` read
