@@ -116,6 +116,22 @@ Every account endpoint acts on the signed-in user and needs a session of any rol
 | POST   | `/api/v1/admin/reference-targets/resolve`          | Resolve the publication status of up to 200 distinct selected IDs.                                                   | Browser session with `content:read`                                 |
 | GET    | `/api/v1/admin/entries/{entryId}/reference-impact` | Find direct sources and exact reference locations before delete or unpublish.                                        | Browser session with `content:read`                                 |
 
+### Collection bulk publication
+
+These endpoints require an administrator's browser session with `content:publish`.
+
+| Method | Path                                                                | Purpose                                                                                                                          |
+| ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/admin/publication-groups/config`                           | Read whether bulk submission is available and the current selection limit.                                                       |
+| POST   | `/api/v1/admin/collections/{modelKey}/publication-groups`           | Submit confirmed draft revisions for one collection. Returns `202` with `groupId` after durable admission.                       |
+| GET    | `/api/v1/admin/collections/{modelKey}/publication-groups/{groupId}` | Read the submitting administrator's group counts and a page of entry results, including the covering build receipt when present. |
+
+Send `Idempotency-Key` with a JSON body such as
+`{ "selection": [{ "entryId": "entry-123", "revision": 4 }] }`. Replay the same key
+with the same collection and revisions to recover the original group ID.
+For more results, pass the returned `nextCursor` as `after`. Pending groups
+continue processing after the browser closes. See [Editing content](../../editing-content/).
+
 ### Typed entry references
 
 `reference-targets` requires `modelKey` and accepts a literal title prefix

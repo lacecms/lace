@@ -425,6 +425,14 @@ erDiagram
     text id PK
     text published_snapshot_id FK
   }
+  %% publication-groups.ts
+  publication_groups {
+    text id PK
+  }
+  publication_group_items {
+    text group_id PK, FK
+    text entry_id PK
+  }
   %% operations.ts
   mutation_guards {
     text token PK
@@ -576,6 +584,7 @@ erDiagram
   content_media_references }o--|| media : "media_id"
   content_entry_link_references }o--|| content_snapshots : "snapshot_id"
   site_builds }o--o| content_snapshots : "published_snapshot_id"
+  publication_group_items }o--|| publication_groups : "group_id"
   password_reset_tokens }o--|| user : "user_id"
   session }o--|| user : "user_id"
   account }o--|| user : "user_id"

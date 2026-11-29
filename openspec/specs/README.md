@@ -44,8 +44,9 @@ use cases → `content-use-cases`; media use cases → `media-use-cases`; ports
 and in-memory behavior → `application-ports-and-commands`; behavior every
 repository must pass → `content-repository-contracts`, with runtime-specific
 behavior in `node-content-repositories` and `d1-content-repositories`;
-relational schema and migrations → `sqlite-schema-and-migrations`; durable
-background work → `outbox-dispatch`.
+relational schema and migrations → `sqlite-schema-and-migrations`; grouped
+collection publication → `collection-bulk-publication`; durable background
+work → `outbox-dispatch`.
 
 - [content-domain-rules](content-domain-rules/spec.md)
 - [content-use-cases](content-use-cases/spec.md)
@@ -55,6 +56,7 @@ background work → `outbox-dispatch`.
 - [node-content-repositories](node-content-repositories/spec.md)
 - [d1-content-repositories](d1-content-repositories/spec.md)
 - [sqlite-schema-and-migrations](sqlite-schema-and-migrations/spec.md)
+- [collection-bulk-publication](collection-bulk-publication/spec.md)
 - [outbox-dispatch](outbox-dispatch/spec.md)
 
 ## Blocks

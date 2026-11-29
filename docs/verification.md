@@ -200,12 +200,12 @@ original scope and does not establish later candidates' readiness.
 | --- | --- | --- | --- |
 | One installation per website | `tests/cross-runtime-product.acceptance.mjs`; `scripts/build-site-acceptance.mjs` selected-site isolation | Architecture §4.1; generated operations | Covered / owner scenarios 1–3 |
 | Pages and collections | `scripts/cross-runtime-api.mjs` home/article creation and route/export comparisons | Architecture §8; configuration-synchronization.md | Covered / owner scenario 4 |
-| Code-first definitions | `packages/config/src/index.test.ts`; CLI sync tests; `scripts/cross-runtime-api.mjs` | configuration-synchronization.md | Covered / owner scenarios 2–3 |
+| Code-first definitions | `packages/config/src/configuration/define-config.test.ts`; CLI sync tests; `scripts/cross-runtime-api.mjs` | configuration-synchronization.md | Covered / owner scenarios 2–3 |
 | Draft and published snapshots | `scripts/cross-runtime-api.mjs`; `scripts/publication-visibility-acceptance.mjs` | Architecture §4.4; generated publication guidance | Covered / owner scenario 4 |
 | Ordered block content | `scripts/block-order-acceptance.mjs`; cross-runtime API/Astro ordered-block comparison | Architecture §9.5; [Astro integration](../apps/docs/src/content/docs/en/latest/astro-integration/index.md) | Covered / owner scenario 4 |
 | Tiptap rich text | Admin editor tests; `packages/content/src/fields/rich-text.test.ts`; render tests | Architecture §11; [Style your site](../apps/docs/src/content/docs/en/latest/astro-integration/styling.md) | Covered / owner scenario 4 |
 | R2 or S3 media | `tests/operations.acceptance.mjs` object API backup, hashes, negatives and download; platform storage tests | [Operations and restore](#commands) | Covered locally / owner scenario 7 |
-| Better Auth email/password | `packages/auth/src/index.test.ts`; both generated browser onboarding journeys; operations fresh sign-in | auth-operations.md | Covered / owner scenarios 2–5 |
+| Better Auth email/password | `tests/security-boundary.test.mjs` sign-in cases; both generated browser onboarding journeys; operations fresh sign-in | auth-operations.md | Covered / owner scenarios 2–5 |
 | Admin/editor/viewer roles | `scripts/cross-runtime-api.mjs` role denials; `packages/server/src/routes/content.test.ts` role-denial boundary | Architecture §14; auth-operations.md | Covered / owner scenarios 4–5 |
 | Optional OAuth MCP content assistance | `packages/mcp/src/index.test.ts`; auth security and repository contracts; `scripts/journeys/list-settings-mcp-proxy.mjs` | [Connect an AI assistant](../apps/docs/src/content/docs/en/latest/operations/mcp.md); ADR 0015 | Local contracts; owner scenarios 4–5 cover consent, scope, publication and revocation |
 | Optional transactional email | `packages/platform-node/src/smtp-email.test.ts`; `packages/platform-cloudflare/src/email.test.ts`; auth/account tests | [Authentication operations](auth-operations.md) | Local provider behavior; real configured delivery requires owner scenarios 2–5 |
@@ -219,7 +219,7 @@ original scope and does not establish later candidates' readiness.
 
 | Architecture §14 requirement | Named local evidence | Documentation | Coverage / owner check |
 | --- | --- | --- | --- |
-| Secure HTTP-only production cookies | `packages/auth/src/index.test.ts`; Node production smoke | auth-operations.md; generated production guide | Covered locally / owner scenario 5 |
+| Secure HTTP-only production cookies | `tests/security-boundary.test.mjs` cookie attribute checks; Node production smoke | auth-operations.md; generated production guide | Covered locally / owner scenario 5 |
 | CSRF and origin protection | `tests/security-boundary.test.mjs`; `scripts/journeys/consumer-security-probes.mjs` foreign/null/cross-site denials | [Security and resilience](#commands) | Covered / owner scenario 5 |
 | Explicit trusted origins | Auth/server security tests; generated origin settings | auth-operations.md | Covered / owner scenario 5 |
 | Auth/upload rate limiting | Node/Worker security-contract tests; security acceptance actor/proxy identity probes | [Security and resilience](#commands) | Covered / owner scenario 5 |

@@ -7,6 +7,7 @@ const codes: Readonly<Record<string, string>> = {
   FieldConfigurationError: "FIELD_CONFIGURATION_INVALID",
   ContractValidationError: "VALIDATION_FAILED",
   ContentValidationError: "VALIDATION_FAILED",
+  PublicationPrerequisiteError: "VALIDATION_FAILED",
   BlockConfigurationError: "BLOCK_CONFIGURATION_INVALID",
   BlockMigrationError: "missing_step",
   ConfigurationError: "CONFIGURATION_INVALID",
@@ -24,6 +25,11 @@ const codes: Readonly<Record<string, string>> = {
   LaceError: "INTERNAL_PRIVATE",
 };
 
+const inheritedNames: Readonly<Record<string, string>> = {
+  CollectionQueryValidationError: "DomainError",
+  PublicationPrerequisiteError: "ContentValidationError",
+};
+
 test.each(
   errorMatrixCases.filter(
     ({ errorClass }) => errorClass === LaceError || errorClass.prototype instanceof LaceError,
@@ -32,9 +38,7 @@ test.each(
   const error = create();
   expect(error).toBeInstanceOf(LaceError);
   expect((error as LaceError).code).toBe(codes[name] ?? name.split(":")[1]);
-  expect(error.name).toBe(
-    name === "CollectionQueryValidationError" ? "DomainError" : name.split(":")[0],
-  );
+  expect(error.name).toBe(inheritedNames[name] ?? name.split(":")[0]);
 });
 
 test("invariant errors retain the cause without changing their message", () => {
