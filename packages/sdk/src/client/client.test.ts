@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createLaceClient, packageName, userAgent } from "./client.js";
+import { createLaceClient, userAgent } from "./client.js";
 import {
   LaceContractError,
   LaceHttpError,
@@ -60,8 +60,6 @@ function abortingFetch(_url: URL, init: RequestInit) {
     init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
   });
 }
-
-test("exports its package identity", () => expect(packageName).toBe("@lacecms/sdk"));
 
 test("reads public resources with normalized base paths and encoded inputs", async () => {
   const mock = queuedFetch([

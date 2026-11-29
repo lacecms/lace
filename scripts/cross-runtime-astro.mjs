@@ -1,12 +1,32 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { assertSecretFree, scanTree } from "./consumer-security.mjs";
 import { expected } from "./cross-runtime-api.mjs";
 const exec = promisify(execFile);
+const { parseHTML } = createRequire(new URL("../apps/docs/package.json", import.meta.url))(
+  "linkedom",
+);
+
+export function assertPublishedNavigation(html, path) {
+  const { document } = parseHTML(html);
+  const nav = document.querySelector(
+    'header nav.navigation[data-lace-block="navigation"][data-lace-block-key="navigation-one"]',
+  );
+  assert.equal(nav?.getAttribute("aria-label"), "Main", `${path} published navigation global`);
+
+  const blog = [...nav.querySelectorAll('details[data-lace-part="submenu"]')].find(
+    (submenu) =>
+      submenu.querySelector('summary[data-lace-part="toggle"]')?.textContent.trim() === "Blog",
+  );
+  const alpha = blog?.querySelector('ul[data-lace-part="children"] a[href="/blog/alpha"]');
+  assert.equal(alpha?.textContent.trim(), "Alpha", `${path} published Blog submenu link`);
+}
+
 export async function astroJourney(f, seed) {
   console.info(`Cross-runtime ${f.kind} Astro: build actual authenticated export`);
   const directory = await mkdtemp(join(tmpdir(), `lace-cross-runtime-astro-${f.kind}-`));
@@ -53,7 +73,6 @@ export async function astroJourney(f, seed) {
       assert.ok(html.includes(entry.title), `${path} published title absent`);
       // Entry blocks live in the entry scope; the header holds the navigation global.
       const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-      const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
       const keys = [...main.matchAll(/data-lace-block-key="([^"]+)"/gu)].map((m) => m[1]);
       assert.deepEqual(
         keys,
@@ -67,14 +86,7 @@ export async function astroJourney(f, seed) {
         assert.equal(match[1], seed.cover, "unexpected media reference");
         manifest.media.push("<cover>");
       }
-      assert.ok(
-        header.includes(
-          '<nav aria-label="Main" class="navigation" data-lace-block="navigation" data-lace-block-key="navigation-one">',
-        ) &&
-          header.includes('<summary data-lace-part="toggle">Blog</summary>') &&
-          header.includes('href="/blog/alpha">Alpha</a>'),
-        `${path} published navigation global`,
-      );
+      assertPublishedNavigation(html, path);
       // Effective alt text (block or item alt, else the cover's empty alt) and 1×1 dimensions.
       const alts = [];
       for (const [tag] of main.matchAll(/<img\b[^>]*>/gu)) {

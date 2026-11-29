@@ -15,7 +15,6 @@ import {
   NoopNodeBuildTrigger,
   NoopNodeCache,
   nodePublicMediaUrl,
-  packageName,
   parseNodeRuntimeSettings,
   createNodeRuntime,
 } from "./index.js";
@@ -31,8 +30,6 @@ const minioEnvironment = Object.freeze({
   LACE_MINIO_SECRET_KEY: "test-secret-key",
   LACE_MINIO_TIMEOUT_MS: "1000",
 });
-
-test("exports its package identity", () => expect(packageName).toBe("@lacecms/platform-node"));
 
 test.each([undefined, { engineVersion: "2.3.4-custom", openApiTitle: "Embedded" }])(
   "Node metadata identifies the platform release and preserves explicit overrides: %j",

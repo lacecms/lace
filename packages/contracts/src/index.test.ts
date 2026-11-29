@@ -14,7 +14,6 @@ import {
   mediaListSchema,
   mediaMetadataSchema,
   mediaUrl,
-  packageName,
   publishContentEntryResultSchema,
   siteBuildSchema,
   toBuildExportDto,
@@ -30,7 +29,6 @@ import {
 import { timestamp, actor, published, entry } from "./test-support/rest-fixtures.js";
 
 describe("shared REST contract DTOs", () => {
-  test("exports its package identity", () => expect(packageName).toBe("@lacecms/contracts"));
   test("round-trips portable entries, exports, media, builds, and timestamps", () => {
     const entryDto = toContentEntryDto(entry);
     expect(v.parse(contentEntrySchema, entryDto)).toEqual(entryDto);
