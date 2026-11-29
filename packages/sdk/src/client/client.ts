@@ -43,6 +43,7 @@ export type LaceFetch = (input: URL, init: RequestInit) => Promise<Response>;
 export interface LaceClientOptions {
   readonly baseUrl: string;
   readonly fetch?: LaceFetch;
+  /** Timeout in milliseconds for each HTTP request, including reading its response body. */
   readonly timeoutMs?: number;
   readonly token?: string;
 }
@@ -151,6 +152,7 @@ interface RequestContext {
 interface CombinedSignal {
   readonly cleanup: () => void;
   readonly signal?: AbortSignal;
+  readonly timeoutError?: LaceTimeoutError | undefined;
 }
 
 function assertIdentifier(value: string, name: string): string {
@@ -217,13 +219,21 @@ function combineSignal(
   if (signal?.aborted) abortFromCaller();
   else signal?.addEventListener("abort", abortFromCaller, { once: true });
 
-  const timeout = setTimeout(() => controller.abort(new LaceTimeoutError(timeoutMs)), timeoutMs);
+  let timeoutError: LaceTimeoutError | undefined;
+  const timeout = setTimeout(() => {
+    if (controller.signal.aborted) return;
+    timeoutError = new LaceTimeoutError(timeoutMs);
+    controller.abort(timeoutError);
+  }, timeoutMs);
   return {
     cleanup: () => {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", abortFromCaller);
     },
     signal: controller.signal,
+    get timeoutError() {
+      return timeoutError;
+    },
   };
 }
 
@@ -304,9 +314,38 @@ function isVersionChanged(error: unknown): boolean {
   );
 }
 
-async function parseJson(response: Response): Promise<unknown> {
+async function readJsonBody(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const reader = body.getReader();
+  const cancel = () => {
+    void reader.cancel(signal.reason).catch(() => {});
+  };
+  signal.addEventListener("abort", cancel, { once: true });
   try {
-    return await response.json();
+    signal.throwIfAborted();
+    const decoder = new TextDecoder();
+    let json = "";
+    let chunk = await reader.read();
+    while (!chunk.done) {
+      json += decoder.decode(chunk.value, { stream: true });
+      chunk = await reader.read();
+    }
+    signal.throwIfAborted();
+    return JSON.parse(json + decoder.decode()) as unknown;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    cancel();
+    reader.releaseLock();
+  }
+}
+
+async function parseJson(response: Response, signal?: AbortSignal): Promise<unknown> {
+  try {
+    const body = response.body;
+    if (signal === undefined || body === null || response.bodyUsed) return await response.json();
+    return await readJsonBody(body, signal);
   } catch (cause) {
     throw new LaceContractError("The Lace response did not contain valid JSON.", { cause });
   }
@@ -325,8 +364,8 @@ function parseSchema<Schema extends v.BaseSchema<unknown, unknown, v.BaseIssue<u
   return parsed.output;
 }
 
-async function parseFailure(response: Response): Promise<never> {
-  const value = await parseJson(response);
+async function parseFailure(response: Response, signal?: AbortSignal): Promise<never> {
+  const value = await parseJson(response, signal);
   const envelope = v.safeParse(tolerantPublicSchemas.errorEnvelope, value);
   if (!envelope.success) {
     throw new LaceContractError("The failed Lace response violated the error contract.");
@@ -344,27 +383,42 @@ export function createLaceClient(options: LaceClientOptions): LaceClientWithBuil
   const token = options.token;
   if (token !== undefined && token.length === 0) throw new TypeError("token must not be empty.");
 
-  async function send(url: URL, context: RequestContext = {}): Promise<Response> {
+  async function request<Result>(
+    url: URL,
+    readResponse: (response: Response, signal?: AbortSignal) => Promise<Result>,
+    context: RequestContext = {},
+  ): Promise<Result> {
     const headers = jsonHeaders();
     if (context.buildExport && token !== undefined) headers.set("authorization", `Bearer ${token}`);
     if (context.etag !== undefined) headers.set("if-none-match", context.etag);
     const combined = combineSignal(context.signal, timeoutMs);
+    const signal = combined.signal;
+    let response: Response | undefined;
     try {
-      return await fetchImplementation(url, {
-        headers,
-        ...(combined.signal === undefined ? {} : { signal: combined.signal }),
-      });
-    } catch (cause) {
-      if (combined.signal?.aborted) {
-        const reason = combined.signal.reason;
-        if (reason instanceof LaceTimeoutError) throw reason;
-        throw new LaceTransportError("The Lace request was aborted.", { cause: reason ?? cause });
+      signal?.throwIfAborted();
+      try {
+        response = await fetchImplementation(url, {
+          headers,
+          ...(signal === undefined ? {} : { signal }),
+        });
+      } catch (cause) {
+        throw new LaceTransportError("The Lace request failed before receiving a response.", {
+          cause,
+        });
       }
-      throw new LaceTransportError("The Lace request failed before receiving a response.", {
-        cause,
-      });
+      signal?.throwIfAborted();
+      return await readResponse(response, signal);
+    } catch (cause) {
+      if (signal?.aborted) {
+        throw (
+          combined.timeoutError ??
+          new LaceTransportError("The Lace request was aborted.", { cause: signal.reason })
+        );
+      }
+      throw cause;
     } finally {
       combined.cleanup();
+      if (response && !response.bodyUsed) void response.body?.cancel().catch(() => {});
     }
   }
 
@@ -373,9 +427,14 @@ export function createLaceClient(options: LaceClientOptions): LaceClientWithBuil
     schema: Schema,
     context?: RequestContext,
   ): Promise<v.InferOutput<Schema>> {
-    const response = await send(url, context);
-    if (!response.ok) return parseFailure(response);
-    return parseSchema(schema, await parseJson(response));
+    return request(
+      url,
+      async (response, signal) => {
+        if (!response.ok) return parseFailure(response, signal);
+        return parseSchema(schema, await parseJson(response, signal));
+      },
+      context,
+    );
   }
 
   async function readBuildExportPage(
@@ -390,16 +449,29 @@ export function createLaceClient(options: LaceClientOptions): LaceClientWithBuil
     }
     if (requestOptions.limit !== undefined)
       url.searchParams.set("limit", String(assertLimit(requestOptions.limit)));
-    const response = await send(url, {
+    const context = {
       buildExport: true,
       ...(etag === undefined ? {} : { etag }),
       ...(requestOptions.signal === undefined ? {} : { signal: requestOptions.signal }),
-    });
-    if (response.status !== 304 && !response.ok) return parseFailure(response);
+    };
+    return request(
+      url,
+      (response, signal) => readBuildExportResponse(response, requestOptions.after, etag, signal),
+      context,
+    );
+  }
+
+  async function readBuildExportResponse(
+    response: Response,
+    after: string | undefined,
+    etag: EntityTag | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<BuildExportPageResult> {
+    if (response.status !== 304 && !response.ok) return parseFailure(response, signal);
     const responseEtag = parseResponseEtag(response, token);
     const responseVersion = versionFromEntityTag(responseEtag);
     if (response.status === 304) {
-      if (requestOptions.after !== undefined)
+      if (after !== undefined)
         throw new LaceContractError(
           "The Lace API answered a build-export continuation page with 304. Upgrade the Lace API and SDK to compatible versions and check the proxy conditional-response configuration.",
         );
@@ -409,9 +481,9 @@ export function createLaceClient(options: LaceClientOptions): LaceClientWithBuil
         );
       return { changed: false, etag: responseEtag };
     }
-    const body = await parseJson(response);
+    const body = await parseJson(response, signal);
     let page: BuildExportPage;
-    if (requestOptions.after === undefined) {
+    if (after === undefined) {
       page = parseSchema(tolerantPublicSchemas.buildExportFirstPage, body);
     } else {
       // The tolerant schema would strip these keys; a continuation must not carry them.
