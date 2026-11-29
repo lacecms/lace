@@ -542,6 +542,14 @@ runtime applied zero steps. Real staging and publication are owner actions.
 [Verification](../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/verification.md) ·
 [Release handoff](../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/handoff.md).
 
+1.1.0 was published from `c09ada63`. [Publication evidence](../release/published-1.1.0.json).
+
+## CMS 1.2.0 release preparation
+
+After EX8A, EX8B and BP1, select 1.2.0 and template 0.54.0. The direct
+upgrade from 1.1.0 applies 0007 on SQLite and D1. The owner qualifies the
+saved artifacts before publication. [Release change](../openspec/changes/prepare-cms-1-2-0/proposal.md).
+
 ## Step EX8 — Coordinated backup and recovery
 
 EX8A delivered the CLI for private, verified capture and isolated restore on

@@ -21,14 +21,25 @@ async function useReceipt(work) {
 
 test("version 2 accepts the exact catalog in any order and preserves release-specific coverage", () =>
   useReceipt(({ report, validate }) => {
-    expect(report.acceptance.journeys).toHaveLength(34);
-    expect(requiredReleaseJourneys("1.2.0")).toHaveLength(32);
+    expect(report.acceptance.journeys).toHaveLength(32);
+    expect(requiredReleaseJourneys("1.1.0")).toHaveLength(34);
     expect(validate(report)).toEqual(report);
     report.acceptance.journeys.reverse();
     expect(validate(report)).toEqual(report);
 
+    for (const changes of [
+      { migrationsApplied: 0 },
+      { appliedMigration: "0006_entry_reference_purpose" },
+      { repeatMigrationsApplied: 1 },
+      { sourceRevision: "0".repeat(40) },
+      { restoredOutput: "0".repeat(64) },
+    ]) {
+      const changed = structuredClone(report);
+      Object.assign(changed.acceptance.stableUpgrades.cloudflareLocal, changes);
+      expect(() => validate(changed)).toThrow("Incomplete 1.1.0 upgrade and restore evidence");
+    }
     delete report.acceptance.stableUpgrades.node;
-    expect(() => validate(report)).toThrow("Incomplete 1.0.0 upgrade and restore evidence");
+    expect(() => validate(report)).toThrow("Incomplete 1.1.0 upgrade and restore evidence");
   }));
 
 test("version 2 diagnoses incomplete, duplicated, unknown and malformed journey IDs", () =>

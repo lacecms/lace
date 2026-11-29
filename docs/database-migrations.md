@@ -63,7 +63,7 @@ are no longer checked in. It is refused, not upgraded:
   in their ledger.
 
 Such installations are unsupported. The current public upgrade guidance starts
-with 1.0.0 for the 1.1.0 release. A contributor's engine-repository state from before the baseline is
+with 1.1.0 for the 1.2.0 release. Migration `0007_publication_groups.sql` adds the bulk publication tables and indexes. A contributor's engine-repository state from before the baseline is
 discarded and recreated: `pnpm dev:reset -- --confirm` for the Node stack, or
 delete `packages/platform-node/lace.sqlite` and the `dev-data/cloudflare/`
 state, then migrate, synchronize and bootstrap again.

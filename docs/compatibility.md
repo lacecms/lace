@@ -1,7 +1,8 @@
 # Compatibility baseline
 
-Lace 1.1 supports a direct upgrade from fully migrated and synchronized
-`1.0.0` (ownership template `0.52.0`). RC5 operators first follow the
+Lace 1.2 supports a direct upgrade from fully migrated and synchronized
+`1.1.0` (ownership template `0.53.0`). 1.0.0 installations first follow the
+[published 1.1.0 procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100). RC5 operators first follow the
 [published 1.0.0 upgrade](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md#upgrading-from-rc5).
 
 The [historical baseline and dependency audit](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md)
@@ -38,7 +39,8 @@ mixing artifacts from different versions is unsupported.
 
 | Release | Template | Status |
 | --- | --- | --- |
-| `1.1.0` | `0.53.0` | Selected candidate |
+| `1.2.0` | `0.54.0` | Selected candidate |
+| `1.1.0` | `0.53.0` | Published direct upgrade origin for 1.2.0 |
 | `1.0.0` | `0.52.0` | Published direct upgrade origin for 1.1.0 |
 | `0.1.0-rc5` | `0.50.0` | Published direct upgrade origin for 1.0.0 |
 | `0.1.0-rc4` | `0.49.0` | Published release |
@@ -139,13 +141,13 @@ plan's 128 MB memory and 50 D1 queries per invocation; staying within its
 10 ms CPU limit is best effort, because one maximal entry can exceed it on
 its own page.
 
+## Upgrading from 1.1.0
+
+Back up the 1.1.0 database, private media, configuration, project files and served output together. Adopt template `0.54.0` and the matching packages and images. Apply `0007_publication_groups.sql` once on SQLite or D1. A second migration adds zero entries. For Cloudflare, provision the publication queue and copy the producer and consumer settings into the operator-owned Wrangler file. Deploy the CMS before updating the site's SDK and Astro adapter. Rebuild and verify the site. On failure, restore the coordinated 1.1.0 backup and matching runtime. [Operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
+
 ## Upgrading from 1.0.0
 
-The normal forward migration check applies zero steps to a fully migrated
-SQLite or D1 store. Upgrade matching packages and images, adopt template
-`0.53.0`, verify data, and rebuild the site. Recovery restores the coordinated
-1.0.0 database, object storage, configuration, runtime and output. Follow the
-[operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
+Use the [published 1.1.0 procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100) before proceeding to 1.2.0.
 
 ## Upgrading from RC5
 

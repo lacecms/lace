@@ -2441,7 +2441,7 @@ async function main() {
     context.shipping = shipping;
     context.sdkTarball = basename(artifacts.tarballs.get("@lacecms/sdk"));
     const stableUpgrades = {};
-    if (phase === "release" && artifacts.inventory.release.version === "1.1.0") {
+    if (phase === "release" && artifacts.inventory.release.version === "1.2.0") {
       for (const kind of ["node", "cloudflare"]) {
         const proofKind = kind === "node" ? "node" : "cloudflareLocal";
         stableUpgrades[proofKind] = await stableUpgrade(parent, kind, {
@@ -2455,7 +2455,6 @@ async function main() {
           cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
           installPackedConsumer: (dir) => installPackedConsumer(dir, artifacts.tarballs),
         });
-        record("stable-upgrade-and-restore-" + proofKind);
       }
     }
     const session = await nodeJourney(context);
@@ -2646,7 +2645,7 @@ async function main() {
       installPackedConsumer: (dir) => installPackedConsumer(dir, tarballs),
     });
     console.info(
-      `Published 1.0.0 ${kind} upgrade and restore passed (${proof.migrationsApplied} migrations applied)`,
+      `Published 1.1.0 ${kind} upgrade and restore passed (${proof.migrationsApplied} migrations applied)`,
     );
     return;
   }

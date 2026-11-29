@@ -1,3 +1,4 @@
+import release from "../../release/alpha.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { access, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
@@ -266,7 +267,7 @@ export async function backupComposeJourney(parent, ops) {
       let published;
       if (probe) {
         await probe.seed(token);
-        await probe.verify("1.1.0");
+        await probe.verify(release.version);
         if (ops.managed) {
           const path = join(source.cwd, ".env");
           await writeFile(
@@ -319,7 +320,7 @@ export async function backupComposeJourney(parent, ops) {
             }));
         archive = await managedBackup(source, backups, call, run, supervisor, ops.sanitize);
         if (probe) {
-          await probe.verify("1.1.0");
+          await probe.verify(release.version);
           assert.equal(await waitForServedRelease(source.base), published);
           const active = (
             await source.compose("resumed-writers", "ps", "--services", "--status", "running")
@@ -352,7 +353,7 @@ export async function backupComposeJourney(parent, ops) {
       await target.start();
       if (probe) {
         probe.connect(target.base);
-        await probe.verify("1.1.0");
+        await probe.verify(release.version);
         await probe.rebuild(target.cwd, run, stage("restored-astro"));
       } else {
         await login(target.base, email, password, secretValues);

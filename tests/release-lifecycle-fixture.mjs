@@ -20,6 +20,7 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     release.version = release.generatorVersion = historicalVersion;
     release.channel = releaseChannel(historicalVersion);
     if (historicalVersion === "1.0.0") release.templateVersion = "0.52.0";
+    if (historicalVersion === "1.1.0") release.templateVersion = "0.53.0";
     release.publishedVersions = release.publishedVersions.filter(
       (version) => version !== historicalVersion,
     );
@@ -85,9 +86,11 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     };
     result.rc5Cutovers = { node: proof, cloudflareLocal: { ...proof } };
   }
-  if (release.version === "1.1.0") {
+  if (["1.1.0", "1.2.0"].includes(release.version)) {
+    const addsGroups = release.version === "1.2.0";
+    const originVersion = addsGroups ? "1.1.0" : "1.0.0";
     const origin = JSON.parse(
-      await readFile(new URL("../release/published-1.0.0.json", import.meta.url)),
+      await readFile(new URL(`../release/published-${originVersion}.json`, import.meta.url)),
     );
     const proof = {
       sourceRevision: origin.sourceRevision,
@@ -101,12 +104,15 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
       stableOutput: "c".repeat(64),
       originalMediaSha256: "d".repeat(64),
       newMediaSha256: "e".repeat(64),
-      migrationsApplied: 0,
+      migrationsApplied: addsGroups ? 1 : 0,
+      ...(addsGroups
+        ? { appliedMigration: "0007_publication_groups", repeatMigrationsApplied: 0 }
+        : {}),
       ledgerFingerprint: "f".repeat(64),
-      upgradedLedgerFingerprint: "f".repeat(64),
+      upgradedLedgerFingerprint: (addsGroups ? "2" : "f").repeat(64),
       restoredLedgerFingerprint: "f".repeat(64),
       schemaFingerprint: "1".repeat(64),
-      upgradedSchemaFingerprint: "1".repeat(64),
+      upgradedSchemaFingerprint: (addsGroups ? "3" : "1").repeat(64),
       restoredSchemaFingerprint: "1".repeat(64),
       oldSdkReads: true,
       thumbnailChecks: true,
