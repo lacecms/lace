@@ -13,6 +13,7 @@ import { buildsClient } from "./admin-client/builds.js";
 import { accountsClient } from "./admin-client/accounts.js";
 import { settingsClient } from "./admin-client/settings.js";
 import { mediaClient } from "./admin-client/media.js";
+import { publicationClient } from "./admin-client/publication.js";
 import { contentClient } from "./admin-client/content.js";
 import {
   type AdminClient,
@@ -47,6 +48,7 @@ export const adminQueryKeys = Object.freeze({
   currentBuilds: ["admin", "builds", "current"] as const,
   buildDetail: (buildId: string) => ["admin", "builds", "detail", buildId] as const,
   settingsStatus: ["admin", "settings", "status"] as const,
+  backupStatus: ["admin", "settings", "backups"] as const,
   tokens: ["admin", "tokens"] as const,
   importTokens: ["admin", "import-tokens"] as const,
   users: ["admin", "users"] as const,
@@ -132,6 +134,7 @@ export function createAdminClient(injected?: Fetcher, uploader?: MediaUploader):
     ...previewClient(fetcher),
     ...accountsClient(fetcher),
     ...settingsClient(fetcher),
+    ...publicationClient(fetcher),
     ...contentClient(fetcher),
     ...mediaClient(fetcher, upload),
   });

@@ -62,6 +62,7 @@ export default defineConfig({
             "tests/media-thumbnail-storage.acceptance.mjs",
             "tests/media-thumbnail-generators.acceptance.mjs",
             "tests/build-thumbnail.acceptance.mjs",
+            "tests/collection-publication.acceptance.mjs",
           ],
           fileParallelism: false,
           maxWorkers: 1,

@@ -1,7 +1,7 @@
 {
-  "generator": "create-lace@1.0.0",
-  "templateVersion": "0.52.0",
-  "sourceRevision": "357ebbbc8d2eb73acf164ae62db40647dce2a046",
-  "registryIntegrity": "sha512-TYu5Pt2NOAOPLSzwVNVNLA80y0PG9fUOSTkmucsnyy9yGxLbv2nwaagr67OwY63ICMAFUeJgCMgCeteMPyOi1Q==",
-  "archiveSha256": "0b36902f81891a05c80955a4f90faf616d3067f4ed1739489f615d2d193bd85a"
+  "generator": "create-lace@1.1.0",
+  "templateVersion": "0.53.0",
+  "sourceRevision": "c09ada632dd3db5002f0287b58c53a0bae46b108",
+  "registryIntegrity": "sha512-0tFvJszma/mox8nRWePlZZVYssKZ75Rpv6/5B+Rl3Q/A6/QEeBDrCvk9RfRFQyWkQ/csKiuVyj1YiGnPbDdyHg==",
+  "archiveSha256": "f90d31c98742de3aa53591c24c3c6af0e44624e612bec76b183a323ef16d4215"
 }

@@ -22,6 +22,7 @@ import {
   MediaCreateError,
   MediaThumbnailUnavailableError,
   ObjectStorageError,
+  PublicationPrerequisiteError,
   RateLimitExceededError,
   RuntimeConfigurationError,
 } from "@lacecms/application";
@@ -493,6 +494,39 @@ export const errorMatrixCases: readonly ErrorMatrixCase[] = [
           message: "The request did not satisfy the API contract.",
           details: {
             issues: [{ code: "required", message: "Value is required.", path: "/fields/title" }],
+          },
+        },
+      },
+      status: 422,
+    },
+  },
+  {
+    name: "PublicationPrerequisiteError",
+    errorClass: PublicationPrerequisiteError,
+    create: () =>
+      new PublicationPrerequisiteError(
+        [
+          {
+            code: "internal_link_unavailable",
+            message: "must target an entry with a published route.",
+            path: ["fields", "link"],
+          },
+        ],
+        "unpublished-target-id",
+      ),
+    expected: {
+      body: {
+        error: {
+          code: "VALIDATION_FAILED",
+          message: "The request did not satisfy the API contract.",
+          details: {
+            issues: [
+              {
+                code: "internal_link_unavailable",
+                message: "must target an entry with a published route.",
+                path: "/fields/link",
+              },
+            ],
           },
         },
       },

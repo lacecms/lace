@@ -1,7 +1,13 @@
 import { createReadStream } from "node:fs";
-import { join } from "node:path";
-import { lstat } from "node:fs/promises";
-import { extractPackage, inspectPackage, verifyInventory, walk } from "./release-artifacts.mjs";
+import { basename, dirname, join } from "node:path";
+import { copyFile, lstat, mkdir } from "node:fs/promises";
+import {
+  checksum,
+  extractPackage,
+  inspectPackage,
+  verifyInventoryWithDigest,
+  walk,
+} from "./release-artifacts.mjs";
 
 export function requireReleaseInventory(inventory, platform) {
   if (!inventory.complete || !inventory.publicationEligible || inventory.source.preview)
@@ -72,17 +78,19 @@ export async function scanTree(root, secrets, surface) {
 }
 
 export async function loadConsumerArtifacts(directory, destination, platform) {
-  const inventory = await verifyInventory(directory);
+  const { inventory, inventorySha256 } = await verifyInventoryWithDigest(directory);
   const images = requireReleaseInventory(inventory, platform);
   const tarballs = new Map();
   const extracted = [];
   let generator;
   for (const record of inventory.packages) {
-    const archive = join(directory, record.file);
-    const root = await extractPackage(
-      archive,
-      join(destination, record.name.replace("@lacecms/", "")),
-    );
+    const packageDirectory = record.name.replace("@lacecms/", "");
+    const archive = join(destination, "archives", packageDirectory, basename(record.file));
+    await mkdir(dirname(archive), { recursive: true });
+    await copyFile(join(directory, record.file), archive);
+    if ((await checksum(archive)) !== record.sha256)
+      throw new Error(`Consumer package checksum mismatch: ${record.name}`);
+    const root = await extractPackage(archive, join(destination, packageDirectory));
     const manifest = await inspectPackage(root, inventory.release);
     if (manifest.name !== record.name || manifest.version !== record.version)
       throw new Error("Consumer package identity mismatch");
@@ -91,5 +99,5 @@ export async function loadConsumerArtifacts(directory, destination, platform) {
     if (record.name === "create-lace") generator = join(root, "dist/bin.js");
   }
   if (!generator) throw new Error("Missing packed generator");
-  return { inventory, images, tarballs, extracted, generator };
+  return { inventory, inventorySha256, images, tarballs, extracted, generator };
 }

@@ -3,6 +3,7 @@ import { appliedMigrationQuery, uncheckedNodeMigrations } from "@lacecms/db";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +28,19 @@ export function openNodeDatabase(databasePath: string): NodeDatabase {
 
 const migrationFolder = fileURLToPath(new URL("../drizzle", import.meta.resolve("@lacecms/db")));
 
+export function openReadOnlyNodeDatabase(databasePath: string): Database.Database {
+  return new Database(databasePath, { fileMustExist: true, readonly: true });
+}
+
+export function expectedNodeMigrations(): readonly AppliedMigration[] {
+  return readMigrationFiles({ migrationsFolder: migrationFolder }).map(
+    ({ folderMillis, hash }) => ({
+      createdAt: folderMillis,
+      hash,
+    }),
+  );
+}
+
 export function listAppliedMigrations(connection: Database.Database): readonly AppliedMigration[] {
   const records = connection.prepare(appliedMigrationQuery).all() as readonly {
     readonly created_at: number;
@@ -48,7 +62,7 @@ export class UnsupportedDatabaseError extends RuntimeConfigurationError {
 /** Refuses a pre-baseline ledger through a read-only connection, before any write. */
 function assertBaselineLedger(databasePath: string): void {
   if (databasePath === ":memory:" || !existsSync(databasePath)) return;
-  const probe = new Database(databasePath, { fileMustExist: true, readonly: true });
+  const probe = openReadOnlyNodeDatabase(databasePath);
   try {
     const ledger = probe
       .prepare("select 1 from sqlite_master where type = 'table' and name = '__drizzle_migrations'")

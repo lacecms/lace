@@ -1,3 +1,4 @@
+import release from "../release/alpha.json" with { type: "json" };
 import { expect, test, vi } from "vitest";
 import { openProductRuntime } from "./support/cross-runtime-fixture.mjs";
 import { createHash } from "node:crypto";
@@ -143,7 +144,7 @@ for (const kind of ["node", "worker"]) {
       expect(ready.status).toBe(200);
       expect(await ready.json()).toEqual({ status: "ready" });
       const status = await f.call("/api/v1/admin/settings/status", { cookie: f.cookies.admin });
-      expect(await status.json()).toMatchObject({ engineVersion: "1.1.0", ready: true });
+      expect(await status.json()).toMatchObject({ engineVersion: release.version, ready: true });
       const record = logs.find((entry) => entry.requestId === status.headers.get("x-request-id"));
       expect(record).toMatchObject({
         method: "GET",

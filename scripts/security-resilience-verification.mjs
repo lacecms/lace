@@ -142,7 +142,7 @@ export async function main() {
           "packages/platform-node/src/sqlite.test.ts",
         ),
         packageRun("packages/platform-cloudflare/src/image-inspector.test.ts"),
-        packageRun("packages/test-utils/src/index.test.ts"),
+        packageRun("packages/test-utils/src/errors/error-matrix.test.ts"),
         packageRun("packages/render/src"),
         packageRun("apps/builder/src/runner/runner.test.ts"),
       ],

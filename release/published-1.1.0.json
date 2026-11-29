@@ -1,0 +1,38 @@
+{
+  "sourceRevision": "c09ada632dd3db5002f0287b58c53a0bae46b108",
+  "npm": {
+    "@lacecms/content": "sha512-mcp4IuMRZIMprA1feNt6gI9TwGsjDk/xq4zkOMLhzTE1LbzC/nFSsqAIOFHREAR1zTpJT4gRBlOkJTo5Lv4gPQ==",
+    "@lacecms/config": "sha512-lQptWaIVe78es/jct8LRKlSE0w4BmLQoH3YiPJXEI28pCVxkPuWhSWjORHKUi6DjGvfz58wYVCHnA7te7SBS0w==",
+    "@lacecms/domain": "sha512-iSFHHo/hgF/RfF0wHrrNogt4DcImeVKcgp+3DHRk/iCtoFR9joIbIxbawcBqwN5NbH1pZjct2+xY+1P4LJgcgQ==",
+    "@lacecms/contracts": "sha512-Xoykji1ePvKNR/zLZ84GALRZnfy+chyGADVh0nRqnDsF0RUGq+wQF6zDfiFIcFlaaXi1wjc8WL5JbekuMilVRw==",
+    "@lacecms/application": "sha512-CnnL1972IrJeMJ4tVnWDNuB1Gaf0zhaAns6w/dqtSyqjIq+zbMIq9bsg6tPGIPW1JoGXahARNLbzSocOcZfC4A==",
+    "@lacecms/render": "sha512-utFAGRasazpAMkpykuPhUE+bzyl7Y9uxq/gyEu+0by3Tbg0RYGrNvQAaRXisUg+OpY1hmJk5gdnrar1F1YriCA==",
+    "@lacecms/sdk": "sha512-CikWZ4Nz7QV4jmzq64S3Mk20be0eZVAjZPY/SQz7KgJ4rPheTghfjVk2pgihXBjCmU3zMy/FSheGITXIfd38tA==",
+    "@lacecms/astro": "sha512-xYCMXzWPD3fGdzEjEUx9MpiFWtSVqbR0sS0pgM3tbo9wyTMAD9lALSqF6xjwJr98DxbAyQ5JoJZujM59bnAkXA==",
+    "@lacecms/auth": "sha512-xO4kxHvsRDoBx7YF+EmpTX6bjonSQb0Cv6s235OsXzVaWMQtPIV5ZUjTzpGMcN/LnPpOIVFvBieGK+9hzKqxWQ==",
+    "@lacecms/db": "sha512-yDGQzn8JAkkJdFyPRNZ5RmMCCIB/8vZLlvaFE1BBoRplFzERp0MZDAC7qv5nvaGCAM9mJ40l6cJI8u/1GkFnZw==",
+    "@lacecms/mcp": "sha512-3TkGuIzQzui1k9VUCZwq4w3H+CKuEyK2IJ47EOutjnpkyUxzvwtriuoWGObdIPfA2sb0D2Z6fLzTYG/s+JgPyw==",
+    "@lacecms/server": "sha512-W8lCsL4e3wtGcNfsqelFigPZZWhP1bd5rL5g6ynyGcXEX7vsQ6RLuXGt6tF79y8RCTNzE9K6yjnJ7lRG4IX6sA==",
+    "@lacecms/platform-cloudflare": "sha512-8rGD3LJqOoZmUV1nbHk6I2IUCCzzswMH/w5hDbSSYvWHK2SwMFDo2GJjqzkfZjRW1yOoxqJCW6oiTMUBajPKfA==",
+    "@lacecms/platform-node": "sha512-RDznfZ7F6CSlb7jqdq2UlKWovD/VmTOd6jqWLEWc2OpRyvKKpYPGB25JRkaaPYdvtxzec/ILUf1GkX++Ww3Siw==",
+    "@lacecms/cli": "sha512-0DFqLQV85fvHpGVmoZEWWO/zXVUMgxTQ+687yV/5vequ3ZRA0HRvw174Lhk3TRz/OhqC/PAimdNbppvWWXzSPw==",
+    "create-lace": "sha512-0tFvJszma/mox8nRWePlZZVYssKZ75Rpv6/5B+Rl3Q/A6/QEeBDrCvk9RfRFQyWkQ/csKiuVyj1YiGnPbDdyHg=="
+  },
+  "images": {
+    "api": {
+      "index": "sha256:63be5a5e507ac85285a28c4266cb467ea0121717b2f26c5608169c79ca1702a1",
+      "platforms": {
+        "amd64": "sha256:b72123312a8e993f9f446b93df7d8da994bfe7fda69271ee5bb93cf38559912f",
+        "arm64": "sha256:ca883be29f66efe30b4e5c8ce262d8db849511e32860f638b0f50ec69135bf9a"
+      }
+    },
+    "builder": {
+      "index": "sha256:a07da3ecdd64af13baaa1afc478f6dc0f751264b14276ff3f1cfd2de4f2c0306",
+      "platforms": {
+        "amd64": "sha256:3b268f07e3bc4e70b11e4c6f5ae417bdcf3eafe09800299461cd86e1c8883961",
+        "arm64": "sha256:b026ada1103ad6a3fac1ab5f25cae5cfb78d063a6f5a443ba7de1ccc9f4cf252"
+      }
+    }
+  },
+  "generatorSha256": "f90d31c98742de3aa53591c24c3c6af0e44624e612bec76b183a323ef16d4215"
+}

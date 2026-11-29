@@ -172,6 +172,23 @@ Operationally important admin information: active engine version, database
 migration version, content-configuration hash/sync state, object-storage
 connectivity and latest site build status.
 
+Coordinated data recovery pairs the database with its original media. The
+operator holds a maintenance window across both captures. The backup CLI
+restores into isolated empty stores on the same release and checks both before
+the operator starts the recovered installation. Retain matching project
+source, configuration and credentials separately.
+[Backup and restore](../../apps/docs/src/content/docs/en/latest/operations/index.md#back-up-and-restore)
+
+An operator can configure an independent runner for Admin-initiated backup
+creation. It verifies and holds the maintenance window across capture, then
+verifies service resumption. On Compose the host runner drains and stops the
+selected writers using private coordination with the API. On Cloudflare a
+Durable Object coordinates admission across writer invocations, independently
+of D1 and R2. Both use the existing backup format and keep job state outside the
+captured stores. The operator selects the private archive destination and keeps
+other maintenance and independent writers out of the window.
+[ADR 0036](../adr/0036-managed-backup-coordination.md)
+
 `pnpm verify:operations` verifies local health, coordinated restore, credential
 rotation and forward migration
 ([local-operations-verification](../../openspec/specs/local-operations-verification/spec.md));

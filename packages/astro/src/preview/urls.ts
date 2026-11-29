@@ -28,10 +28,6 @@ export function previewUrls(
 
   function localPath(url: URL): string | undefined {
     if (url.origin === renderOrigin) {
-      if (url.pathname.startsWith("/p/") && !url.pathname.startsWith(prefix))
-        throw new Error(
-          "PREVIEW_RENDER_FAILED: a resource points outside this preview generation.",
-        );
       if (url.pathname.startsWith(prefix)) return url.pathname.slice(prefix.length);
       return stripBase(url.pathname, site.pathname).slice(1);
     }
@@ -47,6 +43,12 @@ export function previewUrls(
     const url = parse(raw);
     if (url === undefined || url.username !== "" || url.password !== "")
       throw new Error("PREVIEW_RENDER_FAILED: an asset URL is invalid.");
+    if (
+      url.origin === renderOrigin &&
+      url.pathname.startsWith("/p/") &&
+      !url.pathname.startsWith(prefix)
+    )
+      throw new Error("PREVIEW_RENDER_FAILED: a resource points outside this preview generation.");
     const path = localPath(url);
     if (path === undefined) return value;
     if (originals.has(path)) usedOriginals.add(path);

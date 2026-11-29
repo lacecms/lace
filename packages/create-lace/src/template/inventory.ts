@@ -16,7 +16,7 @@ export interface TemplateFile {
   readonly metadata?: true;
 }
 
-export const TEMPLATE_VERSION = "0.53.0";
+export const TEMPLATE_VERSION = "0.54.0";
 
 const STARTER = ["starter"] as const;
 const SITE = ["starter", "existing"] as const;
@@ -37,6 +37,7 @@ export const TEMPLATE_FILES: readonly TemplateFile[] = [
   { path: ".github/workflows/lace-preview.yml", owner: "managed", cloudflare: true, modes: SITE },
   { path: ".github/scripts/lace-preview.mjs", owner: "managed", cloudflare: true, modes: SITE },
   { path: "docker-compose.yml", owner: "managed", render: "markers" },
+  { path: "docker-compose.backup.yml", owner: "managed" },
   { path: "docker-compose.dev.yml", owner: "managed", render: "markers" },
   { path: "docker-compose.dev.preview.yml", owner: "managed", modes: SITE, render: "markers" },
   { path: "deploy/nginx.conf", owner: "managed" },

@@ -65,7 +65,7 @@ function resolveTarget(root, document, target) {
     : resolve(dirname(document), decoded);
 }
 
-function indexRows(root, index, statuses) {
+function indexRows(root, index, fileColumn, statuses) {
   const files = new Set();
   for (const line of readFileSync(join(root, index), "utf8").split("\n")) {
     if (!line.startsWith("|")) continue;
@@ -73,12 +73,11 @@ function indexRows(root, index, statuses) {
       .split("|")
       .slice(1, -1)
       .map((cell) => cell.trim());
-    const status = cells.find((cell) => statuses.includes(cell));
-    if (!status) continue;
-    for (const target of linkTargets(line)) {
-      const file = resolveTarget(root, join(root, index), target);
-      if (file) files.add(file);
-    }
+    if (!statuses.includes(cells[fileColumn + 1])) continue;
+    const [target] = linkTargets(cells[fileColumn]);
+    if (!target) continue;
+    const file = resolveTarget(root, join(root, index), target);
+    if (file) files.add(file);
   }
   return files;
 }
@@ -93,14 +92,16 @@ function documentationErrors(root) {
         errors.push(`${relative(root, document)}: missing target ${target}`);
     }
   }
-  const indexed = indexRows(root, indexes[0], ["authoritative", "internal note", "historical"]);
-  const adrIndexed = indexRows(root, indexes[1], ["accepted", "amended", "superseded"]);
+  const indexed = indexRows(root, indexes[0], 0, ["authoritative", "internal note", "historical"]);
+  const adrIndexed = indexRows(root, indexes[1], 1, ["accepted", "amended", "superseded"]);
   for (const document of documents) {
     const name = relative(root, document);
-    if (!indexes.includes(name) && !indexed.has(document))
+    if (indexes.includes(name)) continue;
+    if (dirname(name) === "docs/adr") {
+      if (!adrIndexed.has(document)) errors.push(`${name}: absent from ${indexes[1]}`);
+    } else if (!indexed.has(document)) {
       errors.push(`${name}: absent from ${indexes[0]}`);
-    if (dirname(name) === "docs/adr" && name !== indexes[1] && !adrIndexed.has(document))
-      errors.push(`${name}: absent from ${indexes[1]}`);
+    }
   }
   return errors;
 }
@@ -148,15 +149,16 @@ test("the guard rejects dangling links and unindexed documents and ADRs in a scr
     rmSync(note);
     const adr = "docs/adr/0099-temp.md";
     writeFileSync(join(scratch, adr), "# Unindexed ADR\n");
-    expect(documentationErrors(scratch)).toContain(`${adr}: absent from docs/README.md`);
-    expect(documentationErrors(scratch)).toContain(`${adr}: absent from docs/adr/README.md`);
-    // Listing the ADR only in the general index must still fail the ADR index.
-    const index = join(scratch, indexes[0]);
-    writeFileSync(
-      index,
-      `${readFileSync(index, "utf8")}\n| [0099](adr/0099-temp.md) | authoritative | Test |\n`,
-    );
     expect(documentationErrors(scratch)).toEqual([`${adr}: absent from docs/adr/README.md`]);
+    const index = join(scratch, indexes[1]);
+    const withSuccessor = readFileSync(index, "utf8").replace(
+      "(0001-package-dependency-boundaries.md) | accepted | — |",
+      "(0001-package-dependency-boundaries.md) | superseded | [0099](0099-temp.md) |",
+    );
+    writeFileSync(index, withSuccessor);
+    expect(documentationErrors(scratch)).toEqual([`${adr}: absent from docs/adr/README.md`]);
+    writeFileSync(index, `${withSuccessor}\n| 0099 | [Test](0099-temp.md) | accepted | — |\n`);
+    expect(documentationErrors(scratch)).toEqual([]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

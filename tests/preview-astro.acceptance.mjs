@@ -93,6 +93,10 @@ test("renders desktop and narrow previews with working assets under two prefixes
     const pack = await packagePreview(inputFile, {
       forbiddenValues: ["fixture-serialized-claim-secret"],
     });
+    expect(pack.manifest.html).toBe("notes/photos/index.html");
+    expect(pack.manifest.files.filter(({ path }) => path.endsWith(".html"))).toEqual([
+      expect.objectContaining({ path: pack.manifest.html }),
+    ]);
     expect(pack.mediaIds).toEqual(["draft-cover"]);
     expect(pack.manifest.files.some((file) => file.path.includes("unused.png"))).toBe(false);
     expect(html + stdout + stderr).not.toMatch(

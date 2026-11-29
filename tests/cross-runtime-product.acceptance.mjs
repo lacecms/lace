@@ -2,8 +2,23 @@ import { expect, test } from "vitest";
 import { resolve } from "node:path";
 import { openProductRuntime, png } from "./support/cross-runtime-fixture.mjs";
 import { apiJourney } from "../scripts/cross-runtime-api.mjs";
-import { astroJourney } from "../scripts/cross-runtime-astro.mjs";
+import { assertPublishedNavigation, astroJourney } from "../scripts/cross-runtime-astro.mjs";
 import { browserJourney } from "../scripts/cross-runtime-browser.mjs";
+
+test("published navigation tolerates attribute order and requires Alpha in the Blog submenu", () => {
+  const start =
+    '<header><nav data-lace-block-key="navigation-one" aria-label="Main" ' +
+    'data-lace-block="navigation" class="navigation"><details data-lace-part="submenu">' +
+    '<summary data-lace-part="toggle">Blog</summary><ul data-lace-part="children">';
+  const alpha = '<li><a href="/blog/alpha" data-lace-part="link">Alpha</a></li>';
+  const end = "</ul></details>";
+  expect(() =>
+    assertPublishedNavigation(start + alpha + end + "</nav></header>", "/"),
+  ).not.toThrow();
+  expect(() => assertPublishedNavigation(start + end + alpha + "</nav></header>", "/")).toThrow(
+    "published Blog submenu link",
+  );
+});
 
 test("Cross-runtime both real compositions satisfy shared API, Astro and browser expectations", async () => {
   const results = [];

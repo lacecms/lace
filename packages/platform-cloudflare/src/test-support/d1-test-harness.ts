@@ -41,6 +41,7 @@ export interface LocalCloudflare {
 /** Starts isolated in-memory local D1 (migrated), R2, and KV bindings. */
 export async function openLocalCloudflare(
   options: {
+    readonly publicationQueue?: { name: string; maxBatchSize: number; maxBatchTimeout: number };
     readonly migrate?: boolean;
     readonly persistTo?: string;
     readonly script?: string;
@@ -53,6 +54,15 @@ export async function openLocalCloudflare(
       compatibilityDate: "2026-09-01",
       compatibilityFlags: ["nodejs_compat"],
       ...(options.bindings && { bindings: options.bindings }),
+      ...(options.publicationQueue && {
+        queueProducers: { PUBLICATION_QUEUE: options.publicationQueue.name },
+        queueConsumers: {
+          [options.publicationQueue.name]: {
+            maxBatchSize: options.publicationQueue.maxBatchSize,
+            maxBatchTimeout: options.publicationQueue.maxBatchTimeout,
+          },
+        },
+      }),
       d1Databases: ["DB"],
       ...(options.persistTo ? { resourcePersistencePath: options.persistTo } : {}),
       kvNamespaces: ["CACHE"],

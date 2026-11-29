@@ -62,7 +62,7 @@ record exists for the supplied scope and key, and any candidate route is
 unowned or already owned by the entry. The plan SHALL insert the publication
 with an `INSERT ... SELECT` from the guarded draft. Block, media and link
 projections, route replacement, published pointer update, published-state
-increment, build enqueue or coalescing, optional idempotency record and
+increment, standalone build enqueue or coalescing (group row completion for a group member), optional idempotency record and
 removal of every other non-draft snapshot of the entry SHALL depend on
 successful admission and insertion of the new snapshot.
 
@@ -84,6 +84,10 @@ protect stored data.
   fingerprint run concurrently
 - **THEN** one commits a single snapshot and build event, and the other returns
   the replayed result without another snapshot, version increment, or event
+
+#### Scenario: An interrupted grouped batch recovers
+- **WHEN** a group row result cannot be recorded after the guarded snapshot insert, or an expired claimant races its successor
+- **THEN** the unsuccessful batch leaves no partial publication, and only the current claimant can commit the snapshot and row result
 
 ### Requirement: D1 draft writes respect statement and invocation budgets
 The D1 adapter SHALL bind at most 100 parameters in any statement and SHALL

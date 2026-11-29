@@ -1,6 +1,6 @@
 {
   "name": "@lacecms/cli",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -38,6 +38,7 @@
     "test:packaged": "vitest run --config vitest.packaged.config.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "catalog:",
     "@lacecms/application": "workspace:*",
     "@lacecms/config": "workspace:*",
     "@lacecms/contracts": "workspace:*",

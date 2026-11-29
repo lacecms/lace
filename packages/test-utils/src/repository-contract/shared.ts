@@ -65,6 +65,7 @@ export type ContractRepository = ContentLinkReadPort &
   SiteBuildCommandPort &
   SiteBuildDispatchPort &
   SiteBuildReadPort & {
+    readonly publicationGroups: import("@lacecms/application").PublicationGroupPort;
     readonly preview: PreviewReadPort & PreviewCommandPort & PreviewMaintenancePort;
   };
 

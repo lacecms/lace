@@ -2,7 +2,7 @@
 title: Edit and publish content
 description: Create entries, edit fields and blocks, publish drafts, and search collection lists in Admin.
 kind: guide
-verifiedAgainst: 1.1.0
+verifiedAgainst: 1.2.0
 ---
 
 Admin edits the content that `lace.config.ts` defines: one draft for each page
@@ -214,6 +214,37 @@ in its original position. Replace or clear it before publishing that source.
 
 Published content has no unlimited history: do not rely on recovering every
 earlier publication.
+
+## Publish selected collection entries
+
+As an administrator, open a collection and check the entries you want to
+publish. **Select all loaded entries** checks the rows currently on screen,
+including any pages you have already loaded. **Load more entries** leaves the
+new rows unchecked. Changing the search, filter, sort or collection clears
+an unsubmitted selection. Collections with and without public routes work
+the same way.
+
+Choose **Review publication** and check each title and saved draft revision.
+If the selection exceeds the displayed limit, uncheck rows before reviewing.
+**Cancel** returns to the table. **Confirm publication** starts work on the
+reviewed revisions. You can close the tab and return to this collection in
+the same browser and account. You can also bookmark the results URL. If the
+connection drops during confirmation, choose **Recover confirmed submission**
+to retrieve the original attempt.
+
+**Publication results** shows the published, already current, failed and
+pending counts. Results remain available for seven days after completion,
+including entries hidden by a filter or removed since submission. Successful
+and already-current rows leave the selection. For a failed row, follow its
+diagnostic, edit and save the draft, then return to the collection. Deselect any
+failures you want to skip and choose **Review publication** to check the latest
+revisions before confirming a new attempt.
+
+Published entries become available to the API as they finish. When the group
+closes, Lace requests one covering site build if it published any new revision.
+Follow **View builds** for deployment progress. A provider acknowledgement
+means the provider received the request. A successful covering build confirms
+deployment.
 
 ## Resolve conflicts and check builds
 

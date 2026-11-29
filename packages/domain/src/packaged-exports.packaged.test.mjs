@@ -43,6 +43,7 @@ test("packaged entry point keeps its public exports", async () => {
     "assertPublicPathAvailable",
     "attenuateActor",
     "auditActor",
+    "backupFailureReasons",
     "blockKey",
     "cloneEntrySeo",
     "contentEntryId",

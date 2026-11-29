@@ -267,6 +267,15 @@ export async function templateUpgradeJourney(temporary, operations) {
       if (!changed.some((decision) => decision.path === path && decision.action === "add"))
         throw new Error(`New managed guide was not delivered: ${path}`);
     }
+    if (variant.name === "cloudflare") {
+      const guide = await readFile(join(project, "docs/lace-cloudflare.md"), "utf8");
+      for (const step of [
+        "wrangler queues create",
+        "PUBLICATION_QUEUE",
+        "LACE_PUBLICATION_ADMISSION",
+      ])
+        if (!guide.includes(step)) throw new Error(`Cloudflare upgrade guide is missing ${step}`);
+    }
     const userAfter = Object.fromEntries(Object.entries(after).filter(([path]) => isUser(path)));
     if (JSON.stringify(userAfter) !== JSON.stringify(user))
       throw new Error(

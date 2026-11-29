@@ -9,6 +9,7 @@ import {
   withArtifactLock,
 } from "../scripts/release-lock.mjs";
 import { verifyPublishedInventory } from "../scripts/release-verify-published.mjs";
+import { cleanRelease } from "../scripts/release-clean.mjs";
 import {
   importAcceptance,
   persistAcceptance,
@@ -18,12 +19,13 @@ import {
   releaseBody,
   finalizeGithub,
   parseLifecycleArguments,
+  publicAssets,
   githubClient,
   tool,
 } from "../scripts/release-github.mjs";
 
-const use = async (work) => {
-  const f = await lifecycleFixture();
+const use = async (work, options) => {
+  const f = await lifecycleFixture(options);
   try {
     await work(f);
   } finally {
@@ -84,10 +86,15 @@ test("complete public verification ignores next but rejects subsets, missing ver
     );
   }));
 
-test("acceptance persists only on complete success and legacy import preserves bytes", () =>
-  use(async (f) => {
+test("acceptance persists only on complete success and legacy import preserves bytes", async () => {
+  const f = await lifecycleFixture({ historicalVersion: "0.1.0-rc5" });
+  try {
     const receipt = join(f.root, "receipt.json");
     const original = await readFile(join(f.directory, "acceptance.json"));
+    expect(JSON.parse(original)).toMatchObject({
+      schemaVersion: 1,
+      acceptance: { journeys: ["node", "cloudflare"] },
+    });
     await writeFile(receipt, original);
     await rm(join(f.directory, "acceptance.json"));
     expect(await importAcceptance({ directory: f.directory, receipt })).toMatchObject({
@@ -107,48 +114,52 @@ test("acceptance persists only on complete success and legacy import preserves b
     ).rejects.toThrow("identity");
     await rm(join(f.directory, "acceptance.json"));
     await expect(
-      persistAcceptance(f.directory, f.inventory, f.result, "c".repeat(40), false),
-    ).rejects.toThrow("cleanup failed");
-    await expect(
-      persistAcceptance(
-        f.directory,
-        f.inventory,
-        { ...f.result, result: "failed" },
-        "c".repeat(40),
-      ),
+      persistAcceptance(f.directory, {
+        inventorySha256: f.inventorySha256,
+        harnessRevision: f.harnessRevision,
+        result: { ...f.result, result: "failed" },
+      }),
     ).rejects.toThrow("Acceptance");
     await expect(readFile(join(f.directory, "acceptance.json"))).rejects.toThrow();
     report.acceptance.source = f.inventory.source;
     report.password = "private";
     expect(() => validateAcceptance(report, f.inventory, report.inventorySha256)).toThrow();
-  }));
+  } finally {
+    await f.cleanup();
+  }
+});
 
-test("stable evidence requires both exact 1.0.0 upgrades and matching restores", () =>
-  use(async (f) => {
-    const original = JSON.parse(await readFile(join(f.directory, "acceptance.json")));
-    const invalid = [
-      (report) => delete report.acceptance.stableUpgrades.cloudflareLocal,
-      (report) => (report.acceptance.stableUpgrades.node.sourceRevision = "0".repeat(40)),
-      (report) => (report.acceptance.stableUpgrades.node.migrationsApplied = 1),
-      (report) =>
-        (report.acceptance.stableUpgrades.node.upgradedLedgerFingerprint = "0".repeat(64)),
-      (report) =>
-        (report.acceptance.stableUpgrades.node.restoredSchemaFingerprint = "0".repeat(64)),
-      (report) =>
-        (report.acceptance.stableUpgrades.cloudflareLocal.restoredOutput = "0".repeat(64)),
-      (report) => (report.acceptance.stableUpgrades.node.originalMediaSha256 = "e".repeat(64)),
-    ];
-    for (const mutate of invalid) {
-      const report = structuredClone(original);
-      mutate(report);
-      expect(() => validateAcceptance(report, f.inventory, original.inventorySha256)).toThrow(
-        "Incomplete 1.0.0 upgrade and restore evidence",
-      );
-    }
-  }));
+test("version 1 stable evidence requires both exact 1.0.0 upgrades and matching restores", () =>
+  use(
+    async (f) => {
+      const original = JSON.parse(await readFile(join(f.directory, "acceptance.json")));
+      expect(original.schemaVersion).toBe(1);
+      expect(validateAcceptance(original, f.inventory, original.inventorySha256)).toEqual(original);
+      const invalid = [
+        (report) => delete report.acceptance.stableUpgrades.cloudflareLocal,
+        (report) => (report.acceptance.stableUpgrades.node.sourceRevision = "0".repeat(40)),
+        (report) => (report.acceptance.stableUpgrades.node.migrationsApplied = 1),
+        (report) =>
+          (report.acceptance.stableUpgrades.node.upgradedLedgerFingerprint = "0".repeat(64)),
+        (report) =>
+          (report.acceptance.stableUpgrades.node.restoredSchemaFingerprint = "0".repeat(64)),
+        (report) =>
+          (report.acceptance.stableUpgrades.cloudflareLocal.restoredOutput = "0".repeat(64)),
+        (report) => (report.acceptance.stableUpgrades.node.originalMediaSha256 = "e".repeat(64)),
+      ];
+      for (const mutate of invalid) {
+        const report = structuredClone(original);
+        mutate(report);
+        expect(() => validateAcceptance(report, f.inventory, original.inventorySha256)).toThrow(
+          "Incomplete 1.0.0 upgrade and restore evidence",
+        );
+      }
+    },
+    { historicalVersion: "1.1.0" },
+  ));
 
 test("the historical 1.0.0 receipt still requires both RC5 restores", async () => {
-  const f = await lifecycleFixture({ historical: true });
+  const f = await lifecycleFixture({ historicalVersion: "1.0.0" });
   try {
     const report = JSON.parse(await readFile(join(f.directory, "acceptance.json")));
     expect(validateAcceptance(report, f.inventory, report.inventorySha256)).toEqual(report);
@@ -158,6 +169,74 @@ test("the historical 1.0.0 receipt still requires both RC5 restores", async () =
     await f.cleanup();
   }
 });
+
+test("a published version 1 receipt survives verification and interrupted cleanup", async () => {
+  const f = await lifecycleFixture({ historicalVersion: "1.0.0" });
+  try {
+    const original = await readFile(join(f.directory, "acceptance.json"));
+    const publication = await ops(f).published(f.inventory, f.directory);
+    const assets = await publicAssets(f.directory, f.inventory, publication);
+    expect(assets["acceptance.json"]).toEqual(original);
+    const release = await f.github.create("v1.0.0", f.inventory.source.revision, f.body, false);
+    for (const [name, bytes] of Object.entries(assets)) await f.github.upload(release, name, bytes);
+    await f.github.publish();
+    const mutations = [...f.mutations];
+    const options = { directory: f.directory, root: f.root };
+    await expect(finalizeGithub(options, ops(f))).resolves.toMatchObject({
+      action: "would-finalize",
+    });
+    expect(f.mutations).toEqual(mutations);
+    const cleanup = { github: f.github, registry: f.operations };
+    const receiptAsset = release.assets.find(({ name }) => name === "acceptance.json");
+    f.assetBytes.set(receiptAsset.id, Buffer.concat([original, Buffer.from(" ")]));
+    await expect(cleanRelease({ ...options, apply: true }, cleanup)).rejects.toThrow(
+      "bytes conflict",
+    );
+    f.assetBytes.set(receiptAsset.id, original);
+    let removals = 0;
+    await expect(
+      cleanRelease(
+        { ...options, apply: true },
+        {
+          ...cleanup,
+          remove: async (path) => {
+            if (++removals === 2) throw new Error("interrupted after the first archive");
+            await rm(path, { recursive: true, force: true });
+          },
+        },
+      ),
+    ).rejects.toThrow("Cleanup interrupted");
+    await expect(cleanRelease({ ...options, apply: true }, cleanup)).resolves.toMatchObject({
+      action: "cleaned",
+    });
+    expect(await f.github.download(receiptAsset)).toEqual(original);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("a new or draft release requires version 2 before any GitHub writes", () =>
+  use(
+    async (f) => {
+      const options = { directory: f.directory, root: f.root };
+      const diagnostic = "New releases require acceptance receipt version 2";
+      const checkGate = async () => {
+        await expect(finalizeGithub(options, ops(f))).resolves.toMatchObject({
+          action: "blocked",
+          unmetPrerequisites: [diagnostic],
+        });
+        await expect(finalizeGithub({ ...options, apply: true }, ops(f))).rejects.toThrow(
+          diagnostic,
+        );
+      };
+      await checkGate();
+      expect(f.mutations).toEqual([]);
+      await f.github.create("v1.1.0", f.inventory.source.revision, f.body, false);
+      await checkGate();
+      expect(f.mutations).toEqual(["create"]);
+    },
+    { historicalVersion: "1.1.0" },
+  ));
 
 test("notes select one entry, normalize links and command arguments default to preview", () => {
   const text = "## 1.0.0-alpha.1\n\n- Change [guide](docs/guide.md).\n\n## 0.9.0\n\n- Old.\n";

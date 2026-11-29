@@ -91,7 +91,10 @@ export async function openProductRuntime(kind, options = {}) {
       }
     };
     let dispatchPending = async () => {};
-    const buildTrigger = { trigger: async () => ({ status: "failed", reason: "build_failed" }) };
+    let deliverPublication;
+    const buildTrigger = options.buildTrigger ?? {
+      trigger: async () => ({ status: "failed", reason: "build_failed" }),
+    };
     if (kind === "node") {
       const composeFile = new URL("../../docker-compose.yml", import.meta.url);
       const storageImage = (await readFile(composeFile, "utf8")).match(
@@ -323,6 +326,7 @@ export async function openProductRuntime(kind, options = {}) {
       let env = {
         DB: options.instrumentD1 ? options.instrumentD1(local.database) : local.database,
         MEDIA: local.bucket,
+        ...(options.publicationQueue && { PUBLICATION_QUEUE: options.publicationQueue }),
         ...(options.workerImages && { IMAGES: options.workerImages }),
         LACE_ENVIRONMENT: "development",
         LACE_AUTH_SECRET: "cross-runtime-local-auth-secret-cross-runtime-long-enough",
@@ -337,6 +341,7 @@ export async function openProductRuntime(kind, options = {}) {
       };
       if (options.authSecret) env.LACE_AUTH_SECRET = options.authSecret;
       runtime = worker.runtime(env);
+      deliverPublication = (message) => worker.queue({ messages: [message] }, env, ctx);
       const recompose = () => {
         worker = createCloudflareWorker({
           config,
@@ -465,6 +470,7 @@ export async function openProductRuntime(kind, options = {}) {
       backup,
       restart,
       rotateStorageCredentials,
+      deliverPublication,
       call,
       cookies,
       login,

@@ -94,6 +94,7 @@ export function presentResult(
     readonly message: string;
     readonly data?: unknown;
     readonly operation?: string;
+    readonly phase?: string;
     readonly reason?: string;
     readonly nextAction?: string;
   },
@@ -103,5 +104,5 @@ export function presentResult(
     ? JSON.stringify(result)
     : result.operation === undefined
       ? result.message
-      : `${result.message}\nOperation: ${result.operation}\nReason: ${result.reason}\nRecovery: ${result.nextAction}`;
+      : `${result.message}\nOperation: ${result.operation}${result.phase ? `\nPhase: ${result.phase}` : ""}\nReason: ${result.reason}\nRecovery: ${result.nextAction}`;
 }

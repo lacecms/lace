@@ -35,12 +35,12 @@ The generated root `README.md` is a short index of requirements, layout and thes
 
 ## Prerequisites and generation
 
-Use Node `>=24.12.0`, pnpm `>=12` and Docker Compose. See [tested versions](https://github.com/lacecms/lace/blob/main/docs/compatibility.md#minimum-requirements-and-tested-versions) for verified toolchains. Obtain compatible Lace packages, generator and API/builder image tags from the same release. This project uses ownership template `0.53.0` and Lace `1.1.0` packages and images. Follow the [1.0.0 upgrade procedure](#upgrade-the-cms). The stable npm channel is `latest`. These coordinates become downloadable only after owner publication. Before publication, repository verification uses the exact locally prepared artifacts; ordinary consumers must wait for publication rather than patch dependency references.
+Use Node `>=24.12.0`, pnpm `>=12` and Docker Compose. See [tested versions](https://github.com/lacecms/lace/blob/main/docs/compatibility.md#minimum-requirements-and-tested-versions) for verified toolchains. Obtain compatible Lace packages, generator and API/builder image tags from the same release. This project uses ownership template `0.54.0` and Lace `1.2.0` packages and images. Follow the [1.1.0 upgrade procedure](#upgrade-the-cms). The stable npm channel is `latest`. These coordinates become downloadable only after owner publication. Before publication, repository verification uses the exact locally prepared artifacts; ordinary consumers must wait for publication rather than patch dependency references.
 
 After the owner publishes the complete compatible release set, generate and install:
 
 ```bash
-pnpm create lace@1.1.0 my-site
+pnpm create lace@1.2.0 my-site
 cd my-site
 pnpm install
 pnpm env:prepare
@@ -301,27 +301,247 @@ Settings → Site status → **CMS version** identifies the running API platform
 | Media upload followed by its public URL and a downloaded-byte checksum            | Confirms object write/read at the configured origin. SQL rows alone do not prove that referenced bytes exist. Test using a disposable installation or unreferenced sample.                                                                                                                                                                                          |
 | Builds latest record plus actual served HTML                                      | Distinguish pending/running/accepted from proven succeeded. Hook acceptance is not deployment success. A failed build keeps the previous complete release served. Correct the cause, then Retry build.                                                                                                                                                              |
 
+### Create a backup from Admin
+
+An operator must configure the runner before **Settings → Backups** can
+start a backup. The CMS and API-served media can be temporarily unavailable.
+Keep backup archives and runner state in separate private directories. Keep
+other writers, deployments, migrations and manual backups out of that
+maintenance window. Only the runner needs Docker access or the credentials
+for D1 export and R2 capture.
+
+On Node/Compose, create three owner-only directories for state, archives, and
+the runner socket. Keep state and archives outside Compose bind mounts,
+including the builder source. Set `LACE_BACKUP_SOCKET_DIRECTORY` to the socket
+directory in the deployment environment. Use both Compose files when starting
+or recreating the installation.
+
+```bash
+docker compose --project-name lace -f docker-compose.yml -f docker-compose.backup.yml up -d
+pnpm exec lace backup runner --config /var/lib/lace-backup/backup-runner.json
+```
+
+The runner configuration is a regular JSON file with mode `0600`. This example
+uses a Compose project named `lace`. Start Compose with the same project name
+through `--project-name lace` or its deployment configuration.
+
+```json
+{
+  "target": "node",
+  "project": "lace",
+  "composeFile": "/srv/lace/docker-compose.yml",
+  "overlayFile": "/srv/lace/docker-compose.backup.yml",
+  "environmentFile": "/srv/lace/.env",
+  "socketDirectory": "/var/lib/lace-backup/backup-socket",
+  "stateDirectory": "/var/lib/lace-backup/backup-state",
+  "archiveDirectory": "/var/lib/lace-backup/archives"
+}
+```
+
+Run the command as an independently supervised service on the same host as
+the Compose project. Its account must control that Compose project and own
+the private directories. The API container must be able to connect to the
+owner-only socket through the read-only bind mount. The deployment and runner
+must use the same Docker Compose version so the runner can verify service
+configuration fingerprints.
+
+On Cloudflare, add a `durable_objects.bindings` entry with name
+`BACKUP_COORDINATOR` and class `LaceBackupCoordinator`. Add a new migration
+tag with `new_sqlite_classes: ["LaceBackupCoordinator"]` and a
+`version_metadata` binding named `CF_VERSION_METADATA`. Set
+`LACE_BACKUP_ENABLED` to `"true"` and upload a dedicated
+`LACE_BACKUP_RUNNER_SECRET` (at least 32 random bytes encoded as base64url)
+using Wrangler. Deploy one active version for this installation. Keep the
+selected D1 and R2 resources exclusive to writers covered by the maintenance
+window.
+
+Use the following private runner configuration on its independent host.
+Set `LACE_WRANGLER_CONFIG` in the operator file to an absolute path and use
+the usual capture-only Cloudflare credentials there. The runner credential,
+D1/R2 credentials, and scoped Workers Scripts Read token serve different
+purposes. Replace the example values privately.
+
+```json
+{
+  "target": "cloudflare-remote",
+  "worker": "lace",
+  "origin": "https://cms.example.com",
+  "operatorEnv": "/var/lib/lace-backup/backup.env",
+  "runnerSecret": "<same secret as the Worker binding>",
+  "workerReadToken": "<scoped Workers Scripts Read token>",
+  "stateDirectory": "/var/lib/lace-backup/backup-state",
+  "archiveDirectory": "/var/lib/lace-backup/archives"
+}
+```
+
+Use the same runner command as for Compose. The managed export uses the D1
+API and records its bookmark privately. Keep the journal with the runner
+across restarts. If the first D1 request lost its acknowledgement, confirm
+termination for the selected database with Cloudflare before recovering the
+run. The host logs identify the latest run. If automatic recovery cannot
+prove it is safe to resume, first verify that the recorded capture and its
+provider work have stopped. Stop the supervisor and run:
+
+```bash
+run_id='00000000-0000-4000-8000-000000000000' # Replace with the logged run ID.
+pnpm exec lace backup runner --config /var/lib/lace-backup/backup-runner.json \
+  --recover-run "$run_id" --confirm-stopped
+```
+
+Restart the supervisor after recovery. Keep a verified archive even if CMS
+recovery failed. Use the existing CLI restore plan and apply only to fresh,
+isolated resources as described below.
+
 ### Coordinated SQLite and object storage backup
 
-Schedule downtime, prevent editor writes, stop API/dispatcher and any builder, hook receiver or scheduled process, and wait for in-flight work to settle. Keep the previous static release available separately. `docker compose stop api dispatcher builder` applies to a configured site; omit `builder` in no-site mode. Never use `down -v` for backup or rotation.
+Use the CLI and API image from the fully migrated release running the
+installation. Pause edits and uploads, stop the API, dispatcher, builders and
+any other database or media writers, and wait for in-flight work to settle.
+Keep serving the last static release separately when possible.
+<!-- lace-site: starter existing -->
 
-Create a private directory outside the application and repository, restrict permissions and record the consistency point, release inventory, tool versions, object count/checksums and capture time. Use SQLite's backup API (or the SQLite CLI `.backup` operation) against the stopped database. A raw main-file copy can omit committed WAL data. If archiving filesystem state instead, preserve the entire stopped `.lace/data` directory including SQLite journals. Copy **all original media objects through the storage server’s S3 API** with an operator S3 client and the configured bucket. Preserve object keys, bytes and metadata. Record checksums for each referenced object and detect missing or altered bytes.
+Stop the managed writers with `docker compose stop api dispatcher builder`.
+<!-- lace-site: end -->
+<!-- lace-site: none -->
 
-Admin thumbnail WebPs are derived from the original objects and metadata.
-Original-only S3 or R2 backups can omit `media-thumbnails/`. On the restored
-installation, open Media to regenerate missing derivatives. On Cloudflare,
-enable the optional `IMAGES` binding in `worker/wrangler.jsonc` to generate
-new derivatives.
+Stop the managed writers with `docker compose stop api dispatcher`.
+<!-- lace-site: end -->
 
-Capture `lace.config.ts`, `package.json`, `pnpm-lock.yaml`, `.lace/manifest.json`, the user-owned site source and deployment configuration at the same point. Store `.env`, auth credentials and backups separately in private storage; SQL backups contain password/token hashes and sessions. Encrypt and restrict access according to your operating policy. Resume the original services only after the coordinated capture completes; verify sign-in, readiness, media and the served release.
+Leave private SILO running. Run the one-shot command from the Compose project.
 
-Restore into a **new database, bucket, origin, Compose project and build output**. Never test against production data or the original hook/site. Disable external dispatch and provider hooks before starting, supply replacement local credentials and a new auth secret, then restore database and objects together. Compare roles, draft and published revisions, ordered blocks, routes, references, config hashes and object checksums. Sign in freshly, open media and build Astro with a replacement read-only build token. A SQL-only restore, missing object or changed-byte checksum fails the restore even when readiness is green. Keep the original installation unchanged until the complete restore is verified.
+```bash
+backup_root="$HOME/lace-private-backups"
+install -d -m 0700 "$backup_root"
+docker compose up -d --wait minio
+docker compose run --rm --no-deps -T --workdir /data \
+  --volume "$backup_root:/backup" api \
+  node /opt/lace/workspace/packages/cli/dist/bin.js backup create \
+  --target node --output /backup/cms-snapshot --quiesced
+```
+
+Choose a new output name for each capture. The CLI uses SQLite's backup API to
+include committed WAL data, then verifies original objects against the saved
+catalog. The one-shot command uses the existing data mount and backend
+network. SILO stays private and Compose publishes no extra ports.
+
+Restore from a **separate Compose project** with its own `.lace/data`
+directory, SILO volume and origin. Use the matching release and set
+`LACE_MINIO_BUCKET` to a fresh bucket name distinct from the source. Keep API,
+dispatcher and any builder stopped. Start SILO and initialize only the empty
+bucket. Leave SQLite and all its journals absent.
+
+```bash
+backup_root="$HOME/lace-private-backups"
+docker compose up -d --wait minio
+docker compose run --rm --no-deps -T minio-init
+docker compose run --rm --no-deps -T --workdir /data \
+  --volume "$backup_root:/backup:ro" api \
+  node /opt/lace/workspace/packages/cli/dist/bin.js backup restore \
+  /backup/cms-snapshot --target node
+
+# Enter the confirmation fingerprint shown by the plan.
+read -r fingerprint
+docker compose run --rm --no-deps -T --workdir /data \
+  --volume "$backup_root:/backup:ro" api \
+  node /opt/lace/workspace/packages/cli/dist/bin.js backup restore \
+  /backup/cms-snapshot --target node --apply --confirm-target "$fingerprint"
+```
+
+On native Node, supply the stopped installation's `LACE_DATABASE_PATH` and
+private endpoint, bucket, region, timeout and credentials through
+`LACE_MINIO_ENDPOINT`, `LACE_MINIO_BUCKET`, `LACE_MINIO_REGION`,
+`LACE_MINIO_TIMEOUT_MS`, `LACE_MINIO_ACCESS_KEY` and `LACE_MINIO_SECRET_KEY`.
+Use the matching CLI, for example `node --env-file=.env
+node_modules/@lacecms/cli/dist/bin.js backup create --target node --output
+"$backup_root/cms-snapshot" --quiesced`. For recovery, load the isolated
+destination's settings and run the same `backup restore` plan and confirmed
+apply against the host archive path.
+
+### Verify the restored installation
+
+Keep a separate private copy of the matching source revision, site, project
+configuration, manifests, lockfiles, deployment settings and secrets. Treat
+the backup directory as sensitive data because the database can contain
+password hashes, tokens and sessions. Use trusted backups created by the
+operator. Checksums detect damage and identify the restore input.
+
+Only `BACKUP_CREATED` with a completed `manifest.json` is eligible for restore.
+If capture is interrupted, use a new output directory. Restore previews check
+the archive, compatible release, resource identities and emptiness. `--apply`
+requires the confirmation from the selected destination's current plan. Hold
+exclusive access throughout. Apply locks cover the local workspace
+(`/data/.lace/backup-locks` for the Compose invocation above). On a partial
+failure, keep the target offline, preserve it for inspection and retry with
+fresh empty resources. If a killed process left a lock, verify that its owner
+has stopped before removing the stale empty lock directory.
+
+After `RESTORE_VERIFIED`, configure a separate origin, fresh auth and storage
+credentials and disabled external hooks and schedules. Sign in again. Compare
+roles, draft and published content, links, pending work and original media
+checksums. Open Media to regenerate thumbnails from the restored originals.
+<!-- lace-site: starter existing -->
+
+Issue a fresh build token and rebuild Astro against the restored CMS. Verify
+the static output shows the published values and loads the original media.
+<!-- lace-site: end -->
+<!-- lace-site: none -->
+
+Verify content and media in Admin for this CMS-only project.
+<!-- lace-site: end -->
+
+Resume or switch traffic only after the applicable checks pass.
+
+<!-- lace-cloudflare: on -->
 
 ### Local D1/R2 snapshot and remote owner procedure
 
-Stop `cf:dev`, settle scheduled/waitUntil work and copy the **complete** `.lace/data/cloudflare` persistence tree with its journals and object backing files into private storage. Restore only into a new persistence directory with identical Worker binding IDs and the same pinned Wrangler/Miniflare version. Preserve config/site/ownership metadata separately. Restart at a separate loopback port, use replacement secrets and disabled hooks, then perform the same metadata, media-byte, sign-in and Astro checks. This stopped simulator snapshot is a local development procedure; copying it to Cloudflare is not supported evidence of remote restore.
+Stop `cf:dev`, settle scheduled and `waitUntil` work and copy the complete
+`.lace/data/cloudflare` persistence tree, including its journals and object
+backing files. Restore to another persistence directory with the same binding
+IDs and pinned Wrangler and Miniflare. Use a separate loopback origin and
+check the restored installation. This procedure applies to the local simulator.
 
-Remote backup/restore is owner-operated and remains unverified locally. Quiesce all writers and deletion/dispatch first. With the chosen account and `worker/wrangler.jsonc`, export remote D1 SQL using `pnpm exec wrangler d1 export <database-name> --remote --config worker/wrangler.jsonc --output <private-backup.sql>`. This blocks database requests during export. Restore into a separate empty target with `pnpm exec wrangler d1 execute <restore-database-name> --remote --config <restore-config> --file <private-backup.sql>`; review target IDs before mutation. Copy remote R2 objects separately through the account's S3-compatible endpoint and verify every referenced byte. Time Travel is an in-place D1 recovery tool, not a cross-store backup or isolated clone. Follow the current official [D1 export/import](https://developers.cloudflare.com/d1/best-practices/import-export-data/), [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) and [R2 S3 client](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) instructions. Verify permissions, limits, downtime, pagination and retention on the real account before relying on this procedure.
+For remote capture, use the matching CLI and pinned Wrangler. Confirm the
+deployed release and pause all writers, including alternate Worker hostnames,
+service bindings, Cron Triggers and independent processes. Allow schedule
+changes to propagate and settle in-flight requests, queued invocations and
+`waitUntil` work. Hold this maintenance window through export and media capture.
+[Cloudflare Cron Trigger updates](https://developers.cloudflare.com/workers/configuration/cron-triggers/#update-configuration)
+
+Prepare two owner-only operator files, such as `.lace/.env.backup.local`
+and `.lace/.env.restore.local`. Each selects
+`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `LACE_D1_DATABASE_ID` and
+`LACE_WRANGLER_CONFIG`. The standalone JSON/JSONC config must identify the
+matching top-level `DB` and the dedicated `MEDIA` bucket. Add
+`LACE_R2_ACCESS_KEY_ID`, `LACE_R2_SECRET_ACCESS_KEY` and, for temporary R2
+credentials, `LACE_R2_SESSION_TOKEN`. Use bucket-scoped list/read credentials
+for capture and list/read/write for restore. Existing process values override
+the selected file. Use a different empty D1 database and private R2 bucket for
+recovery and keep their Worker disconnected from both stores.
+
+```bash
+backup_root="$HOME/lace-private-backups"
+install -d -m 0700 "$backup_root"
+pnpm exec lace backup create --target cloudflare-remote \
+  --operator-env .lace/.env.backup.local \
+  --output "$backup_root/cloudflare-snapshot" --quiesced
+pnpm exec lace backup restore "$backup_root/cloudflare-snapshot" \
+  --target cloudflare-remote --operator-env .lace/.env.restore.local
+
+# Enter the confirmation fingerprint shown by the plan.
+read -r fingerprint
+pnpm exec lace backup restore "$backup_root/cloudflare-snapshot" \
+  --target cloudflare-remote --operator-env .lace/.env.restore.local \
+  --apply --confirm-target "$fingerprint"
+```
+
+Use disposable resources for the owner rehearsal. Check representative data
+against the D1 export and import limits, then follow the verification steps
+above. Real-account qualification requires a successful staged restore,
+fresh sign-in and site build when applicable.
+[Cloudflare owner drill](https://github.com/lacecms/lace/blob/main/docs/cloudflare-deployment-handoff.md#rehearse-the-backup-cli-on-disposable-d1-and-r2) ·
+[D1 import and export](https://developers.cloudflare.com/d1/best-practices/import-export-data/)
+<!-- lace-cloudflare: end -->
 
 ### Rotate credentials and upgrade safely
 
@@ -537,7 +757,7 @@ Choose one of these management workflows:
 | Split credentials | D1-scoped API token in `.lace/cloudflare-operator.env`, loaded with `--operator-env` | OAuth from a one-time `pnpm exec wrangler login`; no API token in shell, `.env` or `.env.local` |
 | Single token      | One sufficiently scoped token in the same private file                               | Explicitly load that file only for the intended Wrangler invocation                             |
 
-An operator token needs **Account · D1 · Edit** for remote D1 operations. The single-token choice additionally needs **Account · Workers Scripts · Edit** (current equivalent Workers Editor for an existing Worker; creating one may need Workers product Admin), **Account · Account Settings · Read** for account resolution, **Account · Workers R2 Storage · Edit** for bucket creation, **Account · Cloudflare Pages · Edit** for Pages operations, and **Account · Workers KV Storage · Edit** only for optional KV. Custom domain/route provisioning may also need **Zone · Workers Routes · Edit** and **DNS · Edit**. Scope the token to the intended account/resources. Check current provider permissions for each operation; a successful read-only probe does not prove write permissions. A D1-only token is insufficient for Worker deploy or secrets.
+An operator token needs **Account · D1 · Edit** for remote D1 operations. The single-token choice additionally needs **Account · Workers Scripts · Edit** (current equivalent Workers Editor for an existing Worker; creating one may need Workers product Admin), **Account · Account Settings · Read** for account resolution, **Account · Workers R2 Storage · Edit** for bucket creation, Queue write access for provisioning the publication Queue, **Account · Cloudflare Pages · Edit** for Pages operations, and **Account · Workers KV Storage · Edit** only for optional KV. Custom domain/route provisioning may also need **Zone · Workers Routes · Edit** and **DNS · Edit**. Scope the token to the intended account/resources. Check current provider permissions for each operation; a successful read-only probe does not prove write permissions. A D1-only token is insufficient for Worker deploy or secrets.
 
 | Credential             | Purpose and location                                                                                                                           |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -583,7 +803,7 @@ Use that explicit Wrangler invocation also for provisioning and `secret put` in 
 
 Every provisioning/deployment command here is an explicit mutation of your Cloudflare account; generation, installation and the local `cf:*` scripts never perform them. Preflight and `whoami` are diagnostic steps. You need Workers, D1 and R2. First choose the credential workflow above; the commands below show split credentials, while the single-token choice uses its explicit Node env-file Wrangler invocation.
 
-1. Provision: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`. Optionally create a KV namespace for `CACHE`.
+1. Provision: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`. Create the installation's [publication Queue](lace-cloudflare.md#enable-bulk-publication) for the generated Worker. Optionally create a KV namespace for `CACHE`.
 2. Configure: put the returned D1 ID into `worker/wrangler.jsonc`, local `LACE_D1_DATABASE_ID` in `.env` and remote `LACE_D1_DATABASE_ID` in the private operator file; align the account ID and public HTTPS origin. Configure `vars` with a trailing-slash `LACE_PUBLIC_BASE_URL`. Changing the D1 ID selects different local simulated data.
 3. Preflight: `pnpm exec lace cloudflare preflight --target cloudflare-remote --wrangler-auth oauth --operator-env .lace/cloudflare-operator.env`, then `pnpm exec wrangler whoami --account <account-id> --config worker/wrangler.jsonc` and review operation permissions.
 4. Secrets: `pnpm exec wrangler secret put LACE_AUTH_SECRET --config worker/wrangler.jsonc` with at least 32 random bytes, optionally `LACE_DEPLOY_HOOK_URL` and the separate `LACE_PAGES_API_TOKEN`. Secret changes can create/deploy a Worker version; they are explicit account mutations.
@@ -755,32 +975,34 @@ spaces trimmed; tags-only edits request no build.
 
 ## Upgrade the CMS
 
-Start with a fully migrated and synchronized `1.0.0` installation on template
-`0.52.0`. RC5 operators first follow the
-[published 1.0.0 upgrade procedure](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md#upgrading-from-rc5).
+Start with a fully migrated and synchronized `1.1.0` installation on template
+`0.53.0`. 1.0.0 operators first follow the
+[published 1.1.0 upgrade procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100).
 
 1. Pause writers, builders and scheduled work. Back up the database, objects,
    configuration, source, lockfiles, managed manifest and last served static
    output together. Verify a private recovery copy.
-2. Generate a pristine 1.1.0 target with the same project name, mode and
-   Cloudflare choice. Run `pnpm dlx @lacecms/cli@1.1.0 upgrade --template <target>`,
+2. Generate a pristine 1.2.0 target with the same project name, mode and
+   Cloudflare choice. Run `pnpm dlx @lacecms/cli@1.2.0 upgrade --template <target>`,
    review conflicts, then rerun with `--apply`. Preserve the existing storage
    and operator configuration. Install the matching CMS packages and image
    overrides.
 3. With conflicting services stopped, run `pnpm db:migrate` on Node and
    `pnpm cf:db:migrate` for local D1. For remote D1 use
    `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`.
-   A fully migrated 1.0.0 database has zero pending migrations. Check the
+   Only `0007_publication_groups.sql` is pending on a fully migrated 1.1.0 database. A repeat adds zero entries. Check the
    existing configuration with the matching content sync command.
 4. Start or redeploy the CMS. Check original sign-in, roles, draft and published
    values, gallery, links and media bytes. Existing images acquire thumbnails on
    request.
 5. Update SDK and Astro packages together after the CMS is ready, rebuild the
    site and verify the served output. On failure, restore the coordinated
-   1.0.0 runtime, database, media, configuration, project files and static
+   1.1.0 runtime, database, media, configuration, project files and static
    output. Verify the recovery before reopening traffic.
 
 <!-- lace-cloudflare: on -->
+
+For an existing Worker, provision the publication queue and merge the generated producer and consumer settings into your own `worker/wrangler.jsonc` before deploying. Preserve existing bindings. Administrative backups are opt-in.
 
 [Enable media thumbnails](lace-cloudflare.md#enable-media-thumbnails) by
 adding the optional Images binding to your Worker configuration.

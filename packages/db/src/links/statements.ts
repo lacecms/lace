@@ -1,12 +1,11 @@
 import { URL_LINK_MODEL_KINDS_SQL } from "../shared/model-kind-sql.js";
 import type { InternalLinkReference, JsonValue, SnapshotEntryReference } from "@lacecms/content";
 import {
-  ContentValidationError,
   canonicalJsonByteLength,
   MAX_INTERNAL_LINK_REFERENCES,
   isInternalLinkTargetId,
 } from "@lacecms/content";
-import { internalLinkIssuePath } from "@lacecms/application";
+import { internalLinkIssuePath, PublicationPrerequisiteError } from "@lacecms/application";
 import { DomainError } from "@lacecms/domain";
 
 export interface LinkSqlStatement {
@@ -145,7 +144,7 @@ export function assertPublishedInternalLinkTargets(
   blockKeys: readonly string[],
 ): void {
   if (rows.length === 0) return;
-  throw new ContentValidationError(
+  throw new PublicationPrerequisiteError(
     rows.map((row) => ({
       code: "internal_link_unavailable",
       message: "must target an entry with a published route.",
@@ -154,6 +153,7 @@ export function assertPublishedInternalLinkTargets(
         blockKeys,
       ),
     })),
+    rows[0]!.target_entry_id,
   );
 }
 

@@ -3,6 +3,7 @@
     "shared": [],
     "ports": ["shared"],
     "accounts": ["ports", "shared"],
+    "backup": ["ports", "shared"],
     "builds": ["ports", "shared"],
     "configuration": ["ports", "shared"],
     "content": ["ports", "shared"],
@@ -34,7 +35,7 @@
     "shared": [],
     "accounts": ["shared"],
     "builds": ["shared"],
-    "content": ["shared"],
+    "content": ["builds", "shared"],
     "errors": ["shared"],
     "openapi": ["shared"],
     "settings": ["accounts", "shared"],
@@ -44,6 +45,7 @@
   },
   "packages/domain": {
     "shared": [],
+    "backup": [],
     "access": ["shared"],
     "media": ["shared"],
     "builds": ["shared"],
@@ -56,7 +58,7 @@
     "schema": ["shared"],
     "security": ["shared"],
     "links": ["shared", "write-plan"],
-    "publication": ["builds", "content", "links", "shared", "write-plan"],
+    "publication": ["builds", "content", "links", "reads", "shared", "write-plan"],
     "sync": ["content", "links", "shared", "write-plan"],
     "content": ["links", "shared", "write-plan"],
     "media": ["content", "shared", "write-plan"],
@@ -120,7 +122,7 @@
   "apps/api": {
     "config": [],
     "dispatch": [],
-    "server": []
+    "server": ["dispatch"]
   },
   "apps/builder": {
     "runner": [],
@@ -148,6 +150,7 @@
     "blocks": ["diagnostics", "shared", "upgrade"],
     "import": ["shared", "upgrade"],
     "doctor": ["blocks", "shared", "upgrade"],
-    "operator": ["diagnostics", "shared"]
+    "operator": ["diagnostics", "shared"],
+    "backup": ["diagnostics", "doctor", "operator", "shared"]
   }
 }

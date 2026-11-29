@@ -1,5 +1,7 @@
 import type {
   AccountUseCases,
+  BackupCoordinator,
+  PublicationGroupAccess,
   ApiTokenUseCases,
   ContentUseCases,
   ContentLinkUseCases,
@@ -100,6 +102,8 @@ export interface LaceAppInput {
   readonly accounts?: AccountUseCases;
   readonly apiTokens?: ApiTokenUseCases;
   readonly settings?: SettingsUseCases;
+  readonly publicationGroups?: PublicationGroupAccess;
+  readonly backupCoordinator?: BackupCoordinator;
   /** Opt-in browser reference; machine-readable OpenAPI remains available. */
   readonly apiDocsEnabled?: boolean;
   readonly buildSite?: BuildSiteIdentityDto | null;

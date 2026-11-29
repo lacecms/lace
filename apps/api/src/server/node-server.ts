@@ -1,3 +1,4 @@
+import { startDispatchLoop } from "../dispatch/dispatcher-loop.js";
 import { getRequestListener } from "@hono/node-server";
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -5,6 +6,7 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import type { NodeRuntime, NodeRuntimeSettings } from "@lacecms/platform-node";
 import { previewHostname } from "@lacecms/server";
+import type { RequestDrain } from "./request-drain.js";
 
 const mcpLocalPaths = [
   "/mcp",
@@ -185,6 +187,7 @@ export async function startNodeServer(input: {
   readonly dispatchMediaDeletions?: boolean;
   readonly runtime: NodeRuntime;
   readonly settings: NodeRuntimeSettings;
+  readonly drain?: RequestDrain;
 }): Promise<NodeServer> {
   await input.runtime.maintainOAuth();
   await input.runtime.maintainOperations();
@@ -192,9 +195,11 @@ export async function startNodeServer(input: {
   const fetch = input.developmentGateway
     ? createNodeDevelopmentGateway(input.runtime.app.fetch, input.settings)
     : input.runtime.app.fetch;
+  let closing = false;
   const server = createServer(
     getRequestListener(
       (request, bindings) => {
+        if (closing) return gatewayResponse(503, "The CMS is temporarily unavailable.");
         // Materialize the Node adapter's lazy Request before body-limit can
         // consume and replace it using the native Request constructor.
         const body = request.body;
@@ -209,7 +214,8 @@ export async function startNodeServer(input: {
           bindings.incoming.socket.remoteAddress,
           bindings.incoming.url,
         );
-        return fetch(nativeRequest);
+        const response = fetch(nativeRequest);
+        return input.drain ? input.drain.track(Promise.resolve(response)) : response;
       },
       { overrideGlobalObjects: false },
     ),
@@ -236,28 +242,26 @@ export async function startNodeServer(input: {
     server.close();
     throw new Error("Node server did not expose a TCP address.");
   }
-  let stopped = false;
-  let scheduled: ReturnType<typeof setTimeout> | undefined;
-  let current = Promise.resolve();
-  const dispatch = () => {
-    current = input.runtime.deletionDispatcher
-      .runOnce()
-      .catch(() => undefined)
-      .then(() => input.runtime.maintainThumbnails());
-    void current.finally(() => {
-      if (!stopped) scheduled = setTimeout(dispatch, 1_000);
-    });
-  };
-  if (input.dispatchMediaDeletions !== false) dispatch();
+  const loop =
+    input.dispatchMediaDeletions === false
+      ? undefined
+      : startDispatchLoop({
+          duties: [
+            () => input.runtime.deletionDispatcher.runOnce(),
+            input.runtime.advancePublicationGroups,
+            input.runtime.maintainThumbnails,
+          ],
+          onError: () => console.error("Lace development maintenance cycle failed."),
+        });
   return Object.freeze({
     close: async () => {
-      stopped = true;
-      if (scheduled !== undefined) clearTimeout(scheduled);
-      await current;
-      for (const socket of connections) socket.destroy();
+      closing = true;
+      await loop?.close();
+      if (input.drain === undefined) for (const socket of connections) socket.destroy();
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error === undefined ? resolve() : reject(error))),
       );
+      await input.drain?.settle();
     },
     server,
     url: new URL(`http://${input.settings.host}:${address.port}`),

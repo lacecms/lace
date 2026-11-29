@@ -10,7 +10,7 @@ import { verifyLegacySdk } from "./sdk-upgrade-compatibility.mjs";
 export function siteProbe(base, secretValues, png) {
   const password = randomBytes(24).toString("hex");
   const email = "upgrade-owner@lace.test";
-  const origin = new URL(base).origin;
+  let origin = new URL(base).origin;
   const publishedTitle = "Published upgrade gallery";
   const draftTitle = "Unpublished upgrade changes";
   const slug = "stable-upgrade";
@@ -18,7 +18,7 @@ export function siteProbe(base, secretValues, png) {
   let cookie, token, entryId, original;
   secretValues.add(password);
   const call = (path, options) =>
-    json(base, "api/v1/" + path, { ...options, headers: { cookie, origin } });
+    json(base, "api/v1/" + path, { ...options, headers: { ...options?.headers, cookie, origin } });
   async function upload(name, bytes) {
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: "image/png" }), name + ".png");
@@ -157,9 +157,15 @@ export function siteProbe(base, secretValues, png) {
     }
   }
   return {
+    connect(destination) {
+      base = destination;
+      origin = new URL(base).origin;
+    },
     seed,
+    call,
     verify,
     rebuild,
+    buildToken: () => token,
     served,
     upload,
     mediaRead,

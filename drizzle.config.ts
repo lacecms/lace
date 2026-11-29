@@ -14,6 +14,7 @@ const tableModules = [
   "auth",
   "oauth",
   "preview",
+  "publication-groups",
 ];
 
 export default defineConfig({

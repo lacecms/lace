@@ -1,3 +1,4 @@
+import origin from "../../release/upgrade-origin.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -82,7 +83,7 @@ export async function verifySdkDeclarations(original, target, { run, workspace }
 export async function verifyLegacySdk(project, baseUrl, token, publishedPath, entryId) {
   const path = join(project, "site/node_modules/@lacecms/sdk");
   const manifest = JSON.parse(await readFile(join(path, "package.json"), "utf8"));
-  assert.equal(manifest.version, "1.0.0");
+  assert.equal("create-lace@" + manifest.version, origin.generator);
   const { createLaceClient } = await import(pathToFileURL(join(path, "dist/index.js")));
   const requests = [];
   const client = createLaceClient({

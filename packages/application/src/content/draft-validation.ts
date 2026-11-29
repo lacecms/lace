@@ -1,3 +1,4 @@
+import { PublicationPrerequisiteError } from "./publication-prerequisite.js";
 import type { NormalizedContentModel } from "@lacecms/config";
 import { ContentValidationError, MAX_DRAFT_MEDIA_REFERENCES } from "@lacecms/content";
 import { DomainError, mediaId, resolveModelKind } from "@lacecms/domain";
@@ -74,7 +75,9 @@ export async function validateDraft(
       routeLessModelKeys(dependencies.config.content),
     );
     const routable = resolveModelKind(model).routing !== "none";
-    const issues = internalLinks.flatMap((reference) => {
+    let firstBlocker: string | undefined;
+    const issues = [];
+    for (const reference of internalLinks) {
       const status = statuses[reference.targetId];
       const self = publishingEntryId === reference.targetId && routable;
       const nonRoutable = status?.state === "non-routable";
@@ -82,20 +85,20 @@ export async function validateDraft(
         !nonRoutable &&
         (mode === "draft" || !reference.delivered || self || status?.state === "published")
       )
-        return [];
-      return [
-        {
-          code: nonRoutable ? "internal_link_non_routable" : "internal_link_unavailable",
-          message: nonRoutable
-            ? "must target a page or an entry of a collection with a route."
-            : "must target an entry with a published route.",
-          path: internalLinkIssuePath(
-            reference,
-            normalized.blocks.map((block) => block.key),
-          ),
-        },
-      ];
-    });
+        continue;
+      if (issues.length === 0 && !nonRoutable) firstBlocker = reference.targetId;
+      issues.push({
+        code: nonRoutable ? "internal_link_non_routable" : "internal_link_unavailable",
+        message: nonRoutable
+          ? "must target a page or an entry of a collection with a route."
+          : "must target an entry with a published route.",
+        path: internalLinkIssuePath(
+          reference,
+          normalized.blocks.map((block) => block.key),
+        ),
+      });
+    }
+    if (firstBlocker) throw new PublicationPrerequisiteError(issues, firstBlocker);
     if (issues.length > 0) throw new ContentValidationError(issues);
   }
   return {

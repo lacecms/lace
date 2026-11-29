@@ -141,6 +141,15 @@ export const mediaItem = {
 /** An admin client whose every call succeeds with neutral data unless overridden. */
 export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
   return {
+    loadPublicationGroupConfig: async () => ({ available: true, selectionLimit: 100 }),
+    submitPublicationGroup: async () => ({ groupId: "group-1" }),
+    loadPublicationGroup: async (_modelKey, groupId) => ({
+      groupId,
+      closedAt: null,
+      counts: { pending: 0, current: 0, published: 0, failed: 0 },
+      receipt: null,
+      items: [],
+    }),
     loadSetupState: async () => ({ setupComplete: true }),
     setupAdmin: async () => undefined,
     loadBuildSite: async () => ({ site: null }),
@@ -172,6 +181,8 @@ export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
     listSessions: async () => ({ items: [] }),
     deleteSession: async () => undefined,
     revokeOtherSessions: async () => ({ revoked: 0 }),
+    loadBackupStatus: async () => ({ availability: "disabled", canStart: false, latestRun: null }),
+    createBackup: async () => ({ runId: "019acccc-29c0-7000-8000-000000000001" }),
     loadSettingsStatus: async () => ({
       configuredModels: 0,
       mcp: { enabled: false, endpoint: "https://lace.test/mcp" },

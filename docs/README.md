@@ -43,22 +43,6 @@ the two indexes describe themselves and are excluded from the row count.
 | [extensibility-roadmap.md](extensibility-roadmap.md) | authoritative | Extensibility and pre-1.0 priorities, session boundaries and owner decisions | — |
 | [verification.md](verification.md) | internal note | §3/§14/§20/§21; commands, limits, coverage, D1 budgets and owner checks | — |
 
-### Promoted and deleted
-
-These notes held user guidance only; it now lives on the public pages below.
-Git history keeps the originals.
-
-| Deleted file | Public page |
-| --- | --- |
-| `composite-fields.md` | [Groups and lists](../apps/docs/src/content/docs/en/latest/content-modeling/composites.md) |
-| `field-guidance.md` | [Content modeling](../apps/docs/src/content/docs/en/latest/content-modeling/index.md), [Configuration](../apps/docs/src/content/docs/en/latest/reference/configuration.md) |
-| `form-organization.md` | [Groups and lists](../apps/docs/src/content/docs/en/latest/content-modeling/composites.md), [Editing content](../apps/docs/src/content/docs/en/latest/editing-content/index.md) |
-| `mcp.md` | [Connect an AI assistant](../apps/docs/src/content/docs/en/latest/operations/mcp.md), [MCP reference](../apps/docs/src/content/docs/en/latest/reference/mcp.md) |
-| `media-tags.md` | [Rich text and media](../apps/docs/src/content/docs/en/latest/editing-content/rich-text-media.md), [API](../apps/docs/src/content/docs/en/latest/reference/api.md) |
-| `personal-site-guide.md` | [Getting started](../apps/docs/src/content/docs/en/latest/getting-started/index.md), [Astro integration](../apps/docs/src/content/docs/en/latest/astro-integration/index.md), [Deployment](../apps/docs/src/content/docs/en/latest/deployment/index.md) |
-| `rich-text-authoring.md` | [Rich text and media](../apps/docs/src/content/docs/en/latest/editing-content/rich-text-media.md), [Astro integration](../apps/docs/src/content/docs/en/latest/astro-integration/index.md) |
-| `site-styling.md` | [Style your site](../apps/docs/src/content/docs/en/latest/astro-integration/styling.md) |
-
 ## docs/architecture/
 
 | File | Status | Details |
@@ -79,43 +63,8 @@ Git history keeps the originals.
 
 ## docs/adr/
 
-| File | Status | Details |
-| --- | --- | --- |
-| [0001-package-dependency-boundaries.md](adr/0001-package-dependency-boundaries.md) | authoritative | ADR 0001: Preserve package dependency boundaries |
-| [0002-d1-batches-and-node-transactions.md](adr/0002-d1-batches-and-node-transactions.md) | authoritative | ADR 0002: Use guarded D1 batches and interactive Node transactions |
-| [0003-media-reference-projection-and-deletion.md](adr/0003-media-reference-projection-and-deletion.md) | authoritative | ADR 0003: Project media references and delete objects asynchronously |
-| [0004-fixed-command-vps-builder.md](adr/0004-fixed-command-vps-builder.md) | authoritative | ADR 0004: Use a private fixed-command VPS builder |
-| [0005-admin-owned-component-source.md](adr/0005-admin-owned-component-source.md) | authoritative | ADR 0005: Generate admin components as Lace-owned source |
-| [0006-shared-rendering-core-and-installed-block-source.md](adr/0006-shared-rendering-core-and-installed-block-source.md) | authoritative | ADR 0006: Share rendering logic as packages and install block markup as source |
-| [0007-schema-evolution-during-sync.md](adr/0007-schema-evolution-during-sync.md) | authoritative | ADR 0007: Evolve populated content models during configuration sync |
-| [0008-entry-lifecycle-commands.md](adr/0008-entry-lifecycle-commands.md) | authoritative | ADR 0008: Entry lifecycle commands |
-| [0009-media-metadata.md](adr/0009-media-metadata.md) | authoritative | ADR 0009: Media metadata |
-| [0010-global-models.md](adr/0010-global-models.md) | authoritative | ADR 0010: Global models |
-| [0011-seo-system-group.md](adr/0011-seo-system-group.md) | authoritative | ADR 0011: SEO system group |
-| [0012-block-envelope.md](adr/0012-block-envelope.md) | authoritative | ADR 0012: Block envelope |
-| [0013-bounded-composite-fields.md](adr/0013-bounded-composite-fields.md) | authoritative | ADR 0013: Bounded composite fields |
-| [0014-expanded-rich-text-format.md](adr/0014-expanded-rich-text-format.md) | authoritative | ADR 0014: Expanded shared rich-text format |
-| [0015-mcp-publication-scope.md](adr/0015-mcp-publication-scope.md) | authoritative | ADR 0015: MCP publication scope |
-| [0016-import-credentials.md](adr/0016-import-credentials.md) | authoritative | ADR 0016: Import credentials |
-| [0017-content-import-client.md](adr/0017-content-import-client.md) | authoritative | ADR 0017: Content import client |
-| [0018-conditional-fields.md](adr/0018-conditional-fields.md) | authoritative | ADR 0018: Conditional fields |
-| [0019-error-model.md](adr/0019-error-model.md) | authoritative | ADR 0019: One portable error model and classifier |
-| [0020-source-layout.md](adr/0020-source-layout.md) | authoritative | ADR 0020: Domain source layout and shrinking size baseline |
-| [0021-single-site-static-architecture.md](adr/0021-single-site-static-architecture.md) | authoritative | ADR 0021: Single-site installation with a static Astro site |
-| [0022-hono-rest-valibot-schemas.md](adr/0022-hono-rest-valibot-schemas.md) | authoritative | ADR 0022: Hono REST API with Valibot schemas |
-| [0023-admin-spa-stack.md](adr/0023-admin-spa-stack.md) | authoritative | ADR 0023: Admin single-page application stack |
-| [0024-sqlite-dialect-capability-adapters.md](adr/0024-sqlite-dialect-capability-adapters.md) | authoritative | ADR 0024: One SQLite dialect with capability adapters |
-| [0025-better-auth-role-permissions.md](adr/0025-better-auth-role-permissions.md) | authoritative | ADR 0025: Better Auth with role-mapped permissions |
-| [0026-code-defined-models-two-snapshots.md](adr/0026-code-defined-models-two-snapshots.md) | authoritative | ADR 0026: Code-defined models with draft and published snapshots |
-| [0027-outbox-triggered-rebuild.md](adr/0027-outbox-triggered-rebuild.md) | authoritative | ADR 0027: Publication through an outbox-triggered rebuild |
-| [0028-spec-driven-delivery-toolchain.md](adr/0028-spec-driven-delivery-toolchain.md) | authoritative | ADR 0028: Spec-driven delivery and workspace toolchain |
-| [0029-rc1-baseline.md](adr/0029-rc1-baseline.md) | authoritative | ADR 0029: rc1 is the oldest supported state |
-| [0030-rc2-oldest-supported.md](adr/0030-rc2-oldest-supported.md) | authoritative | ADR 0030: rc2 is the oldest supported release |
-| [0031-route-less-collections.md](adr/0031-route-less-collections.md) | authoritative | ADR 0031: Route-less collections |
-| [0032-outbox-contract-boundary.md](adr/0032-outbox-contract-boundary.md) | authoritative | ADR 0032: Share durable outbox contracts through a dedicated subpath |
-| [0033-protected-static-draft-preview.md](adr/0033-protected-static-draft-preview.md) | authoritative | ADR 0033: Protected single-page draft preview |
-| [0034-acyclic-entry-reference-fields.md](adr/0034-acyclic-entry-reference-fields.md) | authoritative | ADR 0034: Acyclic entry reference fields |
-| [0035-stable-rc5-upgrade-origin.md](adr/0035-stable-rc5-upgrade-origin.md) | authoritative | ADR 0035: RC5 is the upgrade origin for Lace 1.0 |
+The [ADR index](adr/README.md) lists each decision, its current status and any
+successor.
 
 ## docs/archive/
 

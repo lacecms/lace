@@ -21,6 +21,7 @@ export * from "./builds/builder-trigger.js";
 export * from "./runtime/runtime.js";
 export { parseNodePreviewSettings } from "./runtime/preview-settings.js";
 export * from "./runtime/client-address.js";
+export { nodeBackupCoordinator } from "./runtime/backup-coordinator.js";
 export * from "./database/host-database-safety.js";
 export * from "./security/service.js";
 export * from "./runtime/smtp-email.js";

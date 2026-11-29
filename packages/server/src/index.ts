@@ -3,6 +3,7 @@
 export const packageName = "@lacecms/server";
 
 // Runtime
+export { parsePublicationGroupDelivery, type PublicationGroupDelivery } from "@lacecms/contracts";
 export { parseBuildSiteIdentity } from "./runtime/build-site.js";
 export { previewHostname, reservedPreviewHostname } from "./runtime/preview-host.js";
 export * from "./runtime/email.js";
@@ -47,3 +48,9 @@ export {
 // Application
 export { createLaceApp } from "./app/create-app.js";
 export { createPreviewRunner } from "./preview/runner.js";
+export {
+  backupRunnerPath,
+  parseBackupCoordinatorCommand,
+  parseWorkerBackupCommand,
+  type BackupCoordinatorCommand,
+} from "@lacecms/contracts";

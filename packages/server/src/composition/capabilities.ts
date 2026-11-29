@@ -1,5 +1,7 @@
 import {
   AccountUseCases,
+  BackupUseCases,
+  PublicationGroupUseCases,
   ApiTokenUseCases,
   SiteBuildUseCases,
   readBuildSite,
@@ -162,6 +164,8 @@ export function createCapabilities(input: LaceAppInput) {
     adminPreview: input.adminPreview,
     apiDocsEnabled: input.apiDocsEnabled ?? false,
     auth: input.auth,
+    publicationGroups: new PublicationGroupUseCases(systemClock, input.publicationGroups),
+    backup: new BackupUseCases(input.backupCoordinator),
     buildTokenVerifier:
       input.buildTokenVerifier ??
       (typeof legacyVerifier === "function" ? legacyVerifier.bind(security) : undefined),

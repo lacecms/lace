@@ -27,11 +27,19 @@ const envText = (values) =>
 
 export async function generatedNodePreview({ project, cleanups, vps, tlsDirectory }) {
   const name = `lace-preview-${randomBytes(5).toString("hex")}`;
+  const apiImage = process.env.LACE_TEST_PREVIEW_API_IMAGE;
+  const builderImage = process.env.LACE_TEST_PREVIEW_BUILDER_IMAGE;
+  const requireImageIds = process.env.LACE_TEST_PREVIEW_REQUIRE_IMAGE_IDS === "1";
   const command = (tool, args, extra = {}) =>
     exec(tool, args, {
       cwd: project,
       timeout: 180_000,
-      env: { ...process.env, COMPOSE_PROJECT_NAME: name, ...extra },
+      env: {
+        ...process.env,
+        COMPOSE_PROJECT_NAME: name,
+        ...(requireImageIds && { LACE_API_IMAGE: apiImage, LACE_BUILDER_IMAGE: builderImage }),
+        ...extra,
+      },
     });
   const pnpm = (...args) => command("pnpm", args);
   const compose = (...args) => command("docker", ["compose", ...args]);
@@ -48,8 +56,8 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
   const base = await readFile(envFile, "utf8");
   cleanups.push(() => rm(envFile, { force: true }));
   const initialSettings = {
-    LACE_API_IMAGE: process.env.LACE_TEST_PREVIEW_API_IMAGE,
-    LACE_BUILDER_IMAGE: process.env.LACE_TEST_PREVIEW_BUILDER_IMAGE,
+    LACE_API_IMAGE: apiImage,
+    LACE_BUILDER_IMAGE: builderImage,
     LACE_API_PORT: apiPort,
     LACE_HTTP_PORT: webPort,
     LACE_DEV_HTTPS_PORT: tlsPort,
@@ -64,6 +72,12 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
   let buildToken = "";
   let started = false;
   cleanups.push(() => compose("down", "--volumes", "--remove-orphans"));
+  const checkImage = async (files, service, expected) => {
+    const id = (await compose(...files, "ps", "-q", service)).stdout.trim();
+    expect(id, service).toBeTruthy();
+    const identity = await command("docker", ["inspect", "--format", "{{.Image}}", id]);
+    expect(identity.stdout.trim(), service).toBe(expected);
+  };
   const configure = async (mode) => {
     const localTls = mode !== undefined;
     const origin = vps || localTls ? adminOrigin : plainOrigin;
@@ -88,6 +102,10 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
       if (started) {
         if (buildToken) await pnpm("prod:start");
         else await compose("up", "-d", "--wait", "web");
+        if (requireImageIds) {
+          await checkImage([], "api", apiImage);
+          if (buildToken) await checkImage([], "builder", builderImage);
+        }
       }
     } else {
       const files = ["-f", "docker-compose.yml", "-f", "docker-compose.dev.yml"];
@@ -104,7 +122,13 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
         expect(resolved.services["preview-builder"]).toBeUndefined();
         expect(resolved.services["preview-web"]).toBeUndefined();
       }
-      if (started) await pnpm(localTls ? "dev:api:preview" : "dev:api");
+      if (started) {
+        await pnpm(localTls ? "dev:api:preview" : "dev:api");
+        if (requireImageIds) {
+          await checkImage(files, "api", apiImage);
+          if (localTls) await checkImage(files, "preview-builder", builderImage);
+        }
+      }
     }
     return origin;
   };

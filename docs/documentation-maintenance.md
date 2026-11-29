@@ -18,15 +18,17 @@ remain authoritative; public prose does not replace them.
 | Reference | CLI help, generated configuration files, configuration input types, `apps/api/openapi/api-v1.json`, contracts MCP tool schemas; guarded by `tests/docs-reference.test.mjs` |
 
 Protected draft preview spans Editing content, Astro integration, Deployment,
-Operations and Reference. The behavior and setup sources are ADR 0033 and the
-draft-preview, draft-preview-delivery and astro-draft-preview specifications
-in the PV1 change until synchronization. Check the generated Astro and
-deployment guides and the doctor preview check when revising those pages.
+Operations and Reference. Use [ADR 0033](adr/0033-protected-static-draft-preview.md)
+and the accepted [draft preview](../openspec/specs/draft-preview/spec.md),
+[preview delivery](../openspec/specs/draft-preview-delivery/spec.md) and
+[Astro preview](../openspec/specs/astro-draft-preview/spec.md) specifications.
+Check the generated Astro and deployment guides and the doctor preview check
+when revising those pages.
 
 Each user-facing topic has one owner. User procedures, settings and examples
 live on public pages; a remaining internal note keeps engineering content and
-links to its public owner (named in the [index](README.md)). A note left with
-nothing engineering is deleted and recorded under "Promoted and deleted".
+links to its public owner (named in the [index](README.md)). Update incoming links
+to the public owner when removing an internal note that only duplicated user guidance.
 
 When behavior changes, review the public guide, the related internal documents and
 generated guides separately. Keep run evidence in its result directory and release readiness in archived changes; update the index and incoming links when consolidating or deleting internal documents.
@@ -59,7 +61,7 @@ Add the row when you add the item.
 ## Locale/version catalog
 
 `apps/docs/src/catalog.json` declares default/supported locales and versions.
-English/latest targets `1.1.0` and follows main; it does not assert npm
+English/latest targets `1.2.0` and follows main; it does not assert npm
 publication or actual deployment verification. Author under `en/latest/`. Future
 variants use `<locale>/<version>/` and stable page slugs; do not rename existing
 routes. The validation/build fixture proves another locale and version without

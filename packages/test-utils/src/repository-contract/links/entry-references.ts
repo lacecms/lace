@@ -49,8 +49,9 @@ async function setup(runtime: RepositoryContractRuntime) {
   await seedModels(harness.sql, "posts", "testimonials");
   for (const model of models.values())
     await harness.sql.run(
-      "update content_models set structure_hash=? where key=?",
+      "update content_models set structure_hash=?,projection_hash=? where key=?",
       model.structureHash,
+      model.projectionHash,
       model.key,
     );
   const id = sequence("references");
@@ -94,6 +95,8 @@ async function setup(runtime: RepositoryContractRuntime) {
     );
   return { ...harness, block, config, create, save, publish, rows, service, use };
 }
+
+export { setup as openReferenceFixture };
 
 contract(
   "writes typed references across independent draft and publication phases",

@@ -2,7 +2,7 @@
 title: API reference
 description: Every REST endpoint of the versioned API with its audience and required credential, the OpenAPI contract and the query grammar.
 kind: reference
-verifiedAgainst: 1.1.0
+verifiedAgainst: 1.2.0
 ---
 
 The REST contract is versioned under `/api/v1`. Admin and account operations require a signed-in browser session with the listed permission; public build export and build thumbnail reads require a build token. Runtime validation, revisions and concurrency checks apply to direct requests too. The [MCP content server](../mcp/) is a separate OAuth endpoint.
@@ -115,6 +115,22 @@ Every account endpoint acts on the signed-in user and needs a session of any rol
 | GET    | `/api/v1/admin/reference-targets`                  | Find eligible page and collection entries, including route-less records.                                             | Browser session with `content:read`                                 |
 | POST   | `/api/v1/admin/reference-targets/resolve`          | Resolve the publication status of up to 200 distinct selected IDs.                                                   | Browser session with `content:read`                                 |
 | GET    | `/api/v1/admin/entries/{entryId}/reference-impact` | Find direct sources and exact reference locations before delete or unpublish.                                        | Browser session with `content:read`                                 |
+
+### Collection bulk publication
+
+These endpoints require an administrator's browser session with `content:publish`.
+
+| Method | Path                                                                | Purpose                                                                                                                          |
+| ------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/admin/publication-groups/config`                           | Read whether bulk submission is available and the current selection limit.                                                       |
+| POST   | `/api/v1/admin/collections/{modelKey}/publication-groups`           | Submit confirmed draft revisions for one collection. Returns `202` with `groupId` after durable admission.                       |
+| GET    | `/api/v1/admin/collections/{modelKey}/publication-groups/{groupId}` | Read the submitting administrator's group counts and a page of entry results, including the covering build receipt when present. |
+
+Send `Idempotency-Key` with a JSON body such as
+`{ "selection": [{ "entryId": "entry-123", "revision": 4 }] }`. Replay the same key
+with the same collection and revisions to recover the original group ID.
+For more results, pass the returned `nextCursor` as `after`. Pending groups
+continue processing after the browser closes. See [Editing content](../../editing-content/).
 
 ### Typed entry references
 
@@ -264,19 +280,21 @@ write permission returns `403 AUTHORIZATION_DENIED`.
 
 ### Users and settings
 
-| Method | Path                                              | Purpose                                                          | Credential        |
-| ------ | ------------------------------------------------- | ---------------------------------------------------------------- | ----------------- |
-| GET    | `/api/v1/admin/users`                             | Page through users and return total and disabled account counts. | `users:manage`    |
-| POST   | `/api/v1/admin/users`                             | Create an active user with an email address and role.            | `users:manage`    |
-| PATCH  | `/api/v1/admin/users/{userId}`                    | Change a user's role or disable or enable the account.           | `users:manage`    |
-| POST   | `/api/v1/admin/users/{userId}/password-reset`     | Send a password reset to a user.                                 | `users:manage`    |
-| POST   | `/api/v1/admin/users/{userId}/sessions/revoke`    | Sign a user out everywhere.                                      | `users:manage`    |
-| GET    | `/api/v1/admin/invitations`                       | Page through pending and expired invitations.                    | `users:manage`    |
-| POST   | `/api/v1/admin/invitations`                       | Invite an email address with a role.                             | `users:manage`    |
-| POST   | `/api/v1/admin/invitations/{invitationId}/resend` | Resend an invitation with a new link.                            | `users:manage`    |
-| DELETE | `/api/v1/admin/invitations/{invitationId}`        | Revoke an invitation.                                            | `users:manage`    |
-| GET    | `/api/v1/admin/settings/status`                   | Read engine version, readiness, email and MCP status.            | `settings:manage` |
-| POST   | `/api/v1/admin/settings/email-test`               | Send a test email to the signed-in administrator.                | `settings:manage` |
+| Method | Path                                              | Purpose                                                              | Credential        |
+| ------ | ------------------------------------------------- | -------------------------------------------------------------------- | ----------------- |
+| GET    | `/api/v1/admin/users`                             | Page through users and return total and disabled account counts.     | `users:manage`    |
+| POST   | `/api/v1/admin/users`                             | Create an active user with an email address and role.                | `users:manage`    |
+| PATCH  | `/api/v1/admin/users/{userId}`                    | Change a user's role or disable or enable the account.               | `users:manage`    |
+| POST   | `/api/v1/admin/users/{userId}/password-reset`     | Send a password reset to a user.                                     | `users:manage`    |
+| POST   | `/api/v1/admin/users/{userId}/sessions/revoke`    | Sign a user out everywhere.                                          | `users:manage`    |
+| GET    | `/api/v1/admin/invitations`                       | Page through pending and expired invitations.                        | `users:manage`    |
+| POST   | `/api/v1/admin/invitations`                       | Invite an email address with a role.                                 | `users:manage`    |
+| POST   | `/api/v1/admin/invitations/{invitationId}/resend` | Resend an invitation with a new link.                                | `users:manage`    |
+| DELETE | `/api/v1/admin/invitations/{invitationId}`        | Revoke an invitation.                                                | `users:manage`    |
+| GET    | `/api/v1/admin/settings/status`                   | Read engine version, readiness, email and MCP status.                | `settings:manage` |
+| GET    | `/api/v1/admin/backups/status`                    | Read backup availability and the latest confirmed run.               | `settings:manage` |
+| POST   | `/api/v1/admin/backups`                           | Request a backup using the last observed run and an idempotency key. | `settings:manage` |
+| POST   | `/api/v1/admin/settings/email-test`               | Send a test email to the signed-in administrator.                    | `settings:manage` |
 
 Direct creation takes a JSON body containing `email` and `role`, with a role of
 `admin`, `editor` or `viewer`. It returns `201` with the enabled `user` and the

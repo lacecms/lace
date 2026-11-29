@@ -16,6 +16,9 @@ Usage: lace import <dir> [--url <origin>] [--publish] [--dry-run] [--overwrite] 
        lace import <dir> --validate-only [--publish] [--json]
 Loads a format-v1 import package into a running installation through the admin API. Run it from the CMS project root that contains lace.config.ts. The token is read only from LACE_IMPORT_TOKEN; the API origin from --url or LACE_API_BASE_URL. --validate-only checks the package offline.
 Usage: lace cloudflare preflight --target cloudflare-remote --wrangler-auth token|oauth [--operator-env <path>] [--json]
+Usage: lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
+Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ",
 }
 `;
@@ -36,6 +39,9 @@ Usage: lace import <dir> [--url <origin>] [--publish] [--dry-run] [--overwrite] 
        lace import <dir> --validate-only [--publish] [--json]
 Loads a format-v1 import package into a running installation through the admin API. Run it from the CMS project root that contains lace.config.ts. The token is read only from LACE_IMPORT_TOKEN; the API origin from --url or LACE_API_BASE_URL. --validate-only checks the package offline.
 Usage: lace cloudflare preflight --target cloudflare-remote --wrangler-auth token|oauth [--operator-env <path>] [--json]
+Usage: lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
+Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ",
 }
 `;
@@ -83,6 +89,60 @@ Reason: Command arguments or target selection are invalid.
 Recovery: Run lace --help (or lace upgrade --help), correct the arguments and select a supported target explicitly.
 ",
   "stdout": "",
+}
+`;
+
+exports[`help contract: backup 1`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
+",
+}
+`;
+
+exports[`help contract: backup 2`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
+",
+}
+`;
+
+exports[`help contract: backup 3`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+",
+}
+`;
+
+exports[`help contract: backup 4`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+",
+}
+`;
+
+exports[`help contract: backup 5`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
+",
+}
+`;
+
+exports[`help contract: backup 6`] = `
+{
+  "status": 0,
+  "stderr": "",
+  "stdout": "Usage: lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
+",
 }
 `;
 

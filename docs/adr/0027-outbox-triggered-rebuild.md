@@ -16,11 +16,17 @@ publication request would lose the trigger on a crash or provider outage.
 
 ## Decision
 
-Publishing writes an outbox event in the same atomic mutation as the
+Standalone publication writes an outbox event in the same atomic mutation as the
 publication. A dispatcher claims events with leases and triggers the static
 rebuild through the runtime's build-trigger port (deploy hook on Cloudflare,
 the fixed-command builder on Node, [ADR 0004](0004-fixed-command-vps-builder.md)),
 retrying until it succeeds or the event is exhausted.
+
+Collection bulk publication (BP1) records each new publication's build
+obligation atomically in its group item. The recoverable finalizer closes the
+group and enqueues one ordinary build in a single mutation after all rows
+settle. It uses the submitting actor, closure time and a null snapshot. A
+group consisting entirely of current or failed rows closes without an enqueue.
 
 ## Consequences
 

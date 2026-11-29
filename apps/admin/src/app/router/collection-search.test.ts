@@ -3,6 +3,7 @@ import { parseCollectionSearch } from "./collection-search.js";
 
 test("keeps supported collection-list parameters", () => {
   expect(parseCollectionSearch({ q: "  launch ", sort: "title", status: "changed" })).toEqual({
+    group: undefined,
     filters: undefined,
     q: "launch",
     sort: "title",
@@ -10,7 +11,13 @@ test("keeps supported collection-list parameters", () => {
   });
 });
 
-const none = { filters: undefined, q: undefined, sort: undefined, status: undefined };
+const none = {
+  group: undefined,
+  filters: undefined,
+  q: undefined,
+  sort: undefined,
+  status: undefined,
+};
 
 test("drops unsupported, blank and over-long values but keeps every valid sort", () => {
   expect(parseCollectionSearch({ sort: "author", status: "archived" })).toStrictEqual(none);
@@ -45,4 +52,16 @@ test("shape parsing retains configured sorts until metadata and recovers valid f
   ]);
   expect(parsed).not.toHaveProperty("after");
   expect(parseCollectionSearch({ filters: "{" }).filters).toBeUndefined();
+});
+
+test("restores a valid publication location and drops malformed group parameters", () => {
+  expect(parseCollectionSearch({ group: "receipt", q: "post" })).toMatchObject({
+    group: "receipt",
+    q: "post",
+  });
+  for (const group of [42, {}, "", "x".repeat(256)])
+    expect(parseCollectionSearch({ group, q: "post" })).toMatchObject({
+      group: undefined,
+      q: "post",
+    });
 });

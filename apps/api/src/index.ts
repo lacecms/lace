@@ -1,4 +1,4 @@
-// Directory dependencies: config; dispatch; server.
+// Directory dependencies: config; dispatch ← server.
 export const packageName = "@lacecms/app-api";
 
 export * from "./server/node-server.js";

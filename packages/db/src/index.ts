@@ -1,6 +1,6 @@
 // Directory dependencies: shared ← schema, security, links; links ← content, sync;
 // write-plan ← links, content, media, builds, publication, outbox, sync; content ← sync;
-// content ← media ← delivery ← builds; builds, content, links ← publication;
+// content ← media ← delivery ← builds; builds, content, links, reads ← publication;
 // shared ← outbox; builds, delivery, links ← reads; content, links, media, reads, shared, write-plan ← preview.
 // builds, content, links, media, outbox, publication, reads, shared, sync,
 // preview, write-plan ← node-repository.
@@ -16,6 +16,7 @@ export * from "./schema/migrations.js";
 export * from "./schema/ledger.js";
 export * from "./schema/content.js";
 export * from "./schema/publication.js";
+export * from "./schema/publication-groups.js";
 export * from "./schema/media.js";
 export * from "./schema/links.js";
 export * from "./schema/outbox.js";
@@ -124,3 +125,5 @@ export type {
   WritePlanSql,
   WritePlanStatement,
 } from "./write-plan/plan.js";
+
+export { SqlPublicationGroups } from "./publication/group-repository.js";

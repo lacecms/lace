@@ -67,10 +67,26 @@ const handler = createBuilderHandler({
     },
   }),
 });
+const active = new Set<Promise<void>>();
+let stopping = false;
 const server = createServer((request, response) => {
-  void handler(request, response).catch(() => {
+  if (stopping) {
+    response.writeHead(503).end();
+    return;
+  }
+  const task = handler(request, response).catch(() => {
     if (!response.headersSent) response.writeHead(500, { "content-type": "application/json" });
     response.end('{"status":"failed","reason":"build_failed"}');
   });
+  active.add(task);
+  void task.finally(() => active.delete(task));
 });
 server.listen(8788, "0.0.0.0");
+const stop = async () => {
+  if (stopping) return;
+  stopping = true;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await Promise.allSettled(active);
+};
+process.once("SIGTERM", () => void stop());
+process.once("SIGINT", () => void stop());

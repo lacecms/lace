@@ -7,10 +7,12 @@ import {
   listLayoutSettingsVisibility,
 } from "@lacecms/content";
 import { defineBlockMap } from "@lacecms/render";
+import { strict as assert } from "node:assert";
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
+import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { expect, test } from "vitest";
 // The registry sources exactly as `lace add block` installs them.
 import LinkBlock from "../../../registry/astro/link/LinkBlock.astro";
@@ -104,6 +106,35 @@ const navigation = {
   ],
   name: "Main",
 };
+
+type HtmlElement = DefaultTreeAdapterTypes.Element;
+
+function elements(parent: DefaultTreeAdapterTypes.ParentNode, tag: string): HtmlElement[] {
+  return parent.childNodes
+    .filter(defaultTreeAdapter.isElementNode)
+    .flatMap((element) => [
+      ...(element.tagName === tag ? [element] : []),
+      ...elements(element, tag),
+    ]);
+}
+
+function attribute(element: HtmlElement, name: string): string | undefined {
+  return element.attrs.find((attribute) => attribute.name === name)?.value;
+}
+
+function textContent(element: HtmlElement): string {
+  return element.childNodes
+    .map((node) => {
+      if (defaultTreeAdapter.isTextNode(node)) return node.value;
+      return defaultTreeAdapter.isElementNode(node) ? textContent(node) : "";
+    })
+    .join("")
+    .trim();
+}
+
+function linkDestinations(parent: DefaultTreeAdapterTypes.ParentNode) {
+  return elements(parent, "a").map((link) => [textContent(link), attribute(link, "href")]);
+}
 
 test("gallery items follow the media alt and caption fallbacks", async () => {
   const html = await render([
@@ -339,22 +370,69 @@ test("a gallery without a title carries its anchor and class name", async () => 
 
 test("navigation renders links and one-level submenu disclosures", async () => {
   const html = await render([block("navigation", navigation)]);
-  expect(html).toBe(
+  const navigations = elements(parseFragment(html), "nav");
+  expect(navigations).toHaveLength(1);
+  const [nav] = navigations;
+  assert(nav);
+  expect(attribute(nav, "aria-label")).toBe("Main");
+  expect(attribute(nav, "class")?.split(/\s+/u)).toContain("navigation");
+  expect(attribute(nav, "data-lace-block")).toBe("navigation");
+  expect(attribute(nav, "data-lace-block-key")).toBe("navigation-1");
+  expect(elements(nav, "ul").map((list) => attribute(list, "data-lace-part"))).toEqual([
+    "list",
+    "children",
+    "children",
+  ]);
+  expect(elements(nav, "li").map((item) => attribute(item, "data-lace-part"))).toEqual([
+    "item",
+    "item",
+    "item",
+    "item",
+    "item",
+    "item",
+    "item",
+  ]);
+
+  const links = elements(nav, "a");
+  expect(links.map((link) => attribute(link, "data-lace-part"))).toEqual([
+    "link",
+    "link",
+    "link",
+    "link",
+    "link",
+  ]);
+  expect(linkDestinations(nav)).toEqual([
+    ["Home", "/"],
+    ["Docs", "/docs"],
+    ["Guide", "/guide"],
+    ["API", "https://api.example/"],
+    ["About", "/about"],
+  ]);
+  expect(
+    links.filter((link) => attribute(link, "aria-current") === "page").map(textContent),
+  ).toEqual(["Home"]);
+
+  const submenus = elements(nav, "details");
+  expect(submenus.map((submenu) => attribute(submenu, "data-lace-part"))).toEqual([
+    "submenu",
+    "submenu",
+  ]);
+  expect(submenus.map((submenu) => elements(submenu, "summary").map(textContent))).toEqual([
+    ["Docs"],
+    ["Company"],
+  ]);
+  expect(elements(nav, "summary").map((summary) => attribute(summary, "data-lace-part"))).toEqual([
+    "toggle",
+    "toggle",
+  ]);
+  expect(submenus.map((submenu) => linkDestinations(submenu))).toEqual([
     [
-      '<main><nav aria-label="Main" class="navigation" data-lace-block="navigation" data-lace-block-key="navigation-1">',
-      '<ul data-lace-part="list">',
-      '<li data-lace-part="item"><a aria-current="page" data-lace-part="link" href="/">Home</a></li>',
-      '<li data-lace-part="item"><details data-lace-part="submenu"><summary data-lace-part="toggle">Docs</summary><ul data-lace-part="children">',
-      '<li data-lace-part="item"><a data-lace-part="link" href="/docs">Docs</a></li>',
-      '<li data-lace-part="item"><a data-lace-part="link" href="/guide">Guide</a></li>',
-      '<li data-lace-part="item"><a data-lace-part="link" href="https://api.example/">API</a></li>',
-      "</ul></details></li>",
-      '<li data-lace-part="item"><details data-lace-part="submenu"><summary data-lace-part="toggle">Company</summary><ul data-lace-part="children">',
-      '<li data-lace-part="item"><a data-lace-part="link" href="/about">About</a></li>',
-      "</ul></details></li>",
-      "</ul></nav></main>",
-    ].join(""),
-  );
+      ["Docs", "/docs"],
+      ["Guide", "/guide"],
+      ["API", "https://api.example/"],
+    ],
+    [["About", "/about"]],
+  ]);
 });
 
 test("navigation marks only a root-relative link to the current page", async () => {
@@ -371,18 +449,27 @@ test("navigation marks only a root-relative link to the current page", async () 
     ],
     { path: "/about/" },
   );
-  expect(html.match(/aria-current="page"/gu)).toHaveLength(1);
-  expect(html).toContain('<a aria-current="page" data-lace-part="link" href="/about">About</a>');
+  const current = elements(parseFragment(html), "a").filter(
+    (link) => attribute(link, "aria-current") === "page",
+  );
+  expect(current.map((link) => [textContent(link), attribute(link, "href")])).toEqual([
+    ["About", "/about"],
+  ]);
 });
 
 test("an unnamed navigation has no accessible name and a label-only link is text", async () => {
   const html = await render([
     block("navigation", { links: [{ label: "Sections" }, { children: [], label: "Empty" }] }),
   ]);
-  expect(html).not.toContain("aria-label");
-  expect(html).toContain('<span data-lace-part="label">Sections</span>');
-  expect(html).toContain('<span data-lace-part="label">Empty</span>');
-  expect(html).not.toContain("<details");
+  const [nav] = elements(parseFragment(html), "nav");
+  assert(nav);
+  expect(attribute(nav, "aria-label")).toBeUndefined();
+  const labels = elements(nav, "span").filter(
+    (span) => attribute(span, "data-lace-part") === "label",
+  );
+  expect(labels.map(textContent)).toEqual(["Sections", "Empty"]);
+  expect(linkDestinations(nav)).toEqual([]);
+  expect(elements(nav, "details")).toEqual([]);
 });
 
 test("a layout renders a published global's visible blocks in order", async () => {

@@ -32,8 +32,8 @@ export function ModelPage() {
   ]);
   useEffect(() => {
     if (selectedModel && searchIdentity !== resolvedIdentity)
-      void navigate({ replace: true, search: { ...resolved } });
-  }, [navigate, selectedModel, searchIdentity, resolvedIdentity]);
+      void navigate({ replace: true, search: { ...resolved, group: search.group } });
+  }, [navigate, selectedModel, searchIdentity, resolvedIdentity, search.group]);
   if (models.isPending) return <PageLoading label="Loading content model" />;
   if (models.error !== null) return <PageError error={models.error} />;
   const model = models.data.items.find((item) => item.key === modelKey);
@@ -52,7 +52,13 @@ export function ModelPage() {
     <CollectionEntries
       listQueryLimits={models.data.listQueryLimits}
       model={model}
-      onQueryChange={(query) => navigate({ replace: true, search: query })}
+      group={search.group}
+      onGroupChange={(group) =>
+        void navigate({ replace: true, search: (previous) => ({ ...previous, group }) })
+      }
+      onQueryChange={(query) =>
+        navigate({ replace: true, search: { ...query, group: search.group } })
+      }
       query={resolved}
     />
   );

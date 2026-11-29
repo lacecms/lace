@@ -8,3 +8,4 @@ export {
   type PublicationChange,
 } from "./build-dispatch.js";
 export { PublishEntryDialog } from "./PublishEntryDialog/index.js";
+export { PublicationBuildStatus } from "./PublicationBuildStatus/index.js";

@@ -2,7 +2,7 @@
 title: CLI and environment
 description: Every lace and create-lace command, flag and exit code, and every LACE_* setting with the runtime that reads it.
 kind: reference
-verifiedAgainst: 1.1.0
+verifiedAgainst: 1.2.0
 ---
 
 Run the CLI installed in your generated project with `pnpm exec lace <command>`. The generated `package.json` wraps the common commands in scripts (`pnpm db:migrate`, `pnpm content:sync`, `pnpm auth:bootstrap`, `pnpm env:prepare` and, with Cloudflare, the `cf:*` scripts); those scripts load the root `.env` with `node --env-file=.env`. Engine-checkout commands such as `pnpm dev:node` belong to Lace contributors and are not generated-consumer scripts. `pnpm exec lace --help` and `pnpm exec lace <command> --help` print the usage of the installed release.
@@ -25,6 +25,14 @@ Create a project with `pnpm create lace <dir>`, which runs `create-lace`. The us
 
 Use at most one site-mode flag. Without one, a terminal asks for the mode (default: existing site at `..` when the parent directory is an Astro project, otherwise starter); without a terminal the starter is generated. Exit codes: `0` success, `1` generation failed, `2` usage error, including two mode flags or a missing path. See [Getting started](../../getting-started/).
 
+When initializing an allowed existing directory, `create-lace` adds project files in place and preserves `.git`, `README.md`, and `LICENSE`, including edits made during generation. If the command stops after adding some files, follow the [recovery steps](#recover-an-interrupted-initialization).
+
+### Recover an interrupted initialization
+
+1. Inspect the generated paths listed by the command and compare them with the retained staging files. After an abrupt interruption, look for the sibling `.<target-name>.lace-stage-*` directory.
+2. Preserve later edits and any files whose origin is uncertain. Move aside only the confirmed generated output and remove generated directories only when empty. Leave `.git`, `README.md`, and `LICENSE` in place if they were already present.
+3. Retry once the target contains only the allowed entries, or create the project in a separate empty directory. Inspect leftover staging directories before removing them.
+
 ## lace commands
 
 | Command                     | Purpose                                                                                                                                                                                               | Targets                                                    | Guide                                                                |
@@ -38,6 +46,8 @@ Use at most one site-mode flag. Without one, a terminal asks for the mode (defau
 | `lace add block`            | Install or update registry block components in a site, regenerate its block map and record them in `lace.site.json`. Edited files are never overwritten.                                              | none                                                       | [Create a custom block](../../content-modeling/custom-blocks/)       |
 | `lace import`               | Load an import package into a running installation through the admin API, or check it offline with `--validate-only`.                                                                                 | API origin from `--url` or `LACE_API_BASE_URL`             | [Import content](../../editing-content/import/)                      |
 | `lace cloudflare preflight` | Check remote Cloudflare settings and credential sources with one read-only D1 query before account commands.                                                                                          | `cloudflare-remote` (required)                             | [Cloudflare deployment](../../deployment/cloudflare/)                |
+| `lace backup create`        | Capture and verify a paused installation's database and original media in a private backup directory.                                                                                                 | `node`, `cloudflare-remote` (required)                     | [Back up and restore](../../operations/#back-up-and-restore)         |
+| `lace backup restore`       | Plan recovery into separate empty resources, or apply with an explicit confirmation and verify readback.                                                                                              | `node`, `cloudflare-remote` (required)                     | [Back up and restore](../../operations/#back-up-and-restore)         |
 
 The usage of each command is:
 
@@ -51,33 +61,47 @@ lace add block <type...>|--all [--site <dir>] [--framework astro] [--dry-run] [-
 lace import <dir> [--url <origin>] [--publish] [--dry-run] [--overwrite] [--state <path>] [--json]
 lace import <dir> --validate-only [--publish] [--json]
 lace cloudflare preflight --target cloudflare-remote --wrangler-auth token|oauth [--operator-env <path>] [--json]
+lace backup create --target node|cloudflare-remote --output <directory> --quiesced [--operator-env <path>] [--json]
+lace backup restore <directory> --target node|cloudflare-remote [--operator-env <path>] [--apply --confirm-target <fingerprint>] [--json]
+lace backup runner --config <file> [--recover-run <id> --confirm-stopped]
 ```
+
+`lace backup runner` supervises Admin backup requests using an owner-only
+`--config` file. Use `--recover-run` and `--confirm-stopped` together after
+checking the recorded capture and its provider work have stopped.
+`LACE_BACKUP_SOCKET_DIRECTORY` selects the private Compose socket mount.
+Cloudflare opt-in uses `LACE_BACKUP_ENABLED` and the separately provisioned
+`LACE_BACKUP_RUNNER_SECRET`.
+[Create a backup from Admin](../../operations/#create-a-backup-from-admin)
 
 ## Flags
 
-| Flag                     | Commands                                                                                                 | Purpose                                                                                                                                                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--target <target>`      | `db migrate`, `content sync`, `auth bootstrap`, `env prepare`, `doctor`, `cloudflare preflight`          | Select the installation explicitly. Omitted on maintenance commands, it selects only the local Node database; a remote target is never inferred.                                                               |
-| `--operator-env <path>`  | `db migrate`, `content sync`, `auth bootstrap`, `cloudflare preflight` with `--target cloudflare-remote` | Load remote account settings from a private operator file (for example `.lace/cloudflare-operator.env`). Process values override the file. A missing or unsafe file fails without a fallback.                  |
-| `--check`                | `content sync`                                                                                           | Report the synchronization plan without writing; exit `2` when changes are pending or invalid.                                                                                                                 |
-| `--json`                 | every `lace` command                                                                                     | Print one JSON object (`ok`, `code`, `message`, optional `data`; failures add `operation`, `reason`, `nextAction`) on stdout instead of text.                                                                  |
-| `--stage <stage>`        | `doctor`                                                                                                 | `setup` reports unfinished steps (such as a missing build token) as expected; `ready` fails them.                                                                                                              |
-| `--mode <mode>`          | `doctor` with `--target node`                                                                            | `native` (default) for host processes or `compose` for the Docker Compose deployment.                                                                                                                          |
-| `--template <dir>`       | `upgrade`                                                                                                | The pristine project of the target release, generated by `create-lace` with the same site mode and Cloudflare choice. Required except with `--rollback`.                                                       |
-| `--apply`                | `upgrade`                                                                                                | Apply a conflict-free plan, or resume a matching interrupted upgrade. Without it, upgrade writes nothing.                                                                                                      |
-| `--rollback`             | `upgrade`                                                                                                | Restore the latest recorded filesystem upgrade. Does not undo database migrations or restore media.                                                                                                            |
-| `--project <dir>`        | `upgrade`                                                                                                | The project to upgrade; defaults to the current directory.                                                                                                                                                     |
-| `--all`                  | `add block`                                                                                              | Install every registry block instead of named types. Requires `lace.config.ts` in the working directory.                                                                                                       |
-| `--site <dir>`           | `add block`                                                                                              | The site root, relative to the working directory; defaults to `site`.                                                                                                                                          |
-| `--framework <key>`      | `add block`                                                                                              | The site framework; only `astro` is supported. Defaults to the value in `lace.site.json` or the detected framework.                                                                                            |
-| `--dry-run`              | `add block`, `import`                                                                                    | Print the plan without writing files (`add block`) or content (`import`, which makes only read requests).                                                                                                      |
-| `--write-new`            | `add block`                                                                                              | For each conflicting file, also write the registry version to a `<path>.new` file.                                                                                                                             |
-| `--url <origin>`         | `import`                                                                                                 | The API origin to import into; overrides `LACE_API_BASE_URL`.                                                                                                                                                  |
-| `--publish`              | `import`                                                                                                 | Publish imported entries; needs an import token issued with publishing.                                                                                                                                        |
-| `--overwrite`            | `import`                                                                                                 | Replace drafts that were edited after a previous import instead of reporting a conflict.                                                                                                                       |
-| `--state <path>`         | `import`                                                                                                 | The state file that maps package keys to created IDs; defaults to `<dir>/lace-import.state.json`.                                                                                                              |
-| `--validate-only`        | `import`                                                                                                 | Check the package against `lace.config.ts` offline, with no token or network request. Cannot combine with `--url`, `--dry-run`, `--overwrite` or `--state`.                                                    |
-| `--wrangler-auth <mode>` | `cloudflare preflight`                                                                                   | How Wrangler will authenticate: `token` (a `CLOUDFLARE_API_TOKEN` loaded for the invocation) or `oauth` (Wrangler login; preflight fails if a token in the process, `.env` or `.env.local` would override it). |
+| Flag                                     | Commands                                                                                                           | Purpose                                                                                                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--target <target>`                      | `db migrate`, `content sync`, `auth bootstrap`, `env prepare`, `doctor`, `cloudflare preflight`, `backup`          | Select the installation explicitly. Omitted on maintenance commands, it selects only the local Node database; a remote target is never inferred.                                                               |
+| `--operator-env <path>`                  | `db migrate`, `content sync`, `auth bootstrap`, `cloudflare preflight`, `backup` with `--target cloudflare-remote` | Load remote account settings from a private operator file (for example `.lace/cloudflare-operator.env`). Process values override the file. A missing or unsafe file fails without a fallback.                  |
+| `--check`                                | `content sync`                                                                                                     | Report the synchronization plan without writing; exit `2` when changes are pending or invalid.                                                                                                                 |
+| `--json`                                 | every `lace` command                                                                                               | Print one JSON object (`ok`, `code`, `message`, optional `data`; failures add `operation`, `reason`, `nextAction`) on stdout instead of text.                                                                  |
+| `--stage <stage>`                        | `doctor`                                                                                                           | `setup` reports unfinished steps (such as a missing build token) as expected; `ready` fails them.                                                                                                              |
+| `--mode <mode>`                          | `doctor` with `--target node`                                                                                      | `native` (default) for host processes or `compose` for the Docker Compose deployment.                                                                                                                          |
+| `--template <dir>`                       | `upgrade`                                                                                                          | The pristine project of the target release, generated by `create-lace` with the same site mode and Cloudflare choice. Required except with `--rollback`.                                                       |
+| `--apply`                                | `upgrade`                                                                                                          | Apply a conflict-free plan, or resume a matching interrupted upgrade. Without it, upgrade writes nothing.                                                                                                      |
+| `--rollback`                             | `upgrade`                                                                                                          | Restore the latest recorded filesystem upgrade. Does not undo database migrations or restore media.                                                                                                            |
+| `--project <dir>`                        | `upgrade`                                                                                                          | The project to upgrade; defaults to the current directory.                                                                                                                                                     |
+| `--all`                                  | `add block`                                                                                                        | Install every registry block instead of named types. Requires `lace.config.ts` in the working directory.                                                                                                       |
+| `--site <dir>`                           | `add block`                                                                                                        | The site root, relative to the working directory; defaults to `site`.                                                                                                                                          |
+| `--framework <key>`                      | `add block`                                                                                                        | The site framework; only `astro` is supported. Defaults to the value in `lace.site.json` or the detected framework.                                                                                            |
+| `--dry-run`                              | `add block`, `import`                                                                                              | Print the plan without writing files (`add block`) or content (`import`, which makes only read requests).                                                                                                      |
+| `--write-new`                            | `add block`                                                                                                        | For each conflicting file, also write the registry version to a `<path>.new` file.                                                                                                                             |
+| `--url <origin>`                         | `import`                                                                                                           | The API origin to import into; overrides `LACE_API_BASE_URL`.                                                                                                                                                  |
+| `--publish`                              | `import`                                                                                                           | Publish imported entries; needs an import token issued with publishing.                                                                                                                                        |
+| `--overwrite`                            | `import`                                                                                                           | Replace drafts that were edited after a previous import instead of reporting a conflict.                                                                                                                       |
+| `--state <path>`                         | `import`                                                                                                           | The state file that maps package keys to created IDs; defaults to `<dir>/lace-import.state.json`.                                                                                                              |
+| `--validate-only`                        | `import`                                                                                                           | Check the package against `lace.config.ts` offline, with no token or network request. Cannot combine with `--url`, `--dry-run`, `--overwrite` or `--state`.                                                    |
+| `--wrangler-auth <mode>`                 | `cloudflare preflight`                                                                                             | How Wrangler will authenticate: `token` (a `CLOUDFLARE_API_TOKEN` loaded for the invocation) or `oauth` (Wrangler login; preflight fails if a token in the process, `.env` or `.env.local` would override it). |
+| `--output <directory>`                   | `backup create`                                                                                                    | Reserve a new backup directory.                                                                                                                                                                                |
+| `--quiesced`                             | `backup create`                                                                                                    | Confirm that all database and media writes have paused and in-flight work has settled.                                                                                                                         |
+| `--apply --confirm-target <fingerprint>` | `backup restore`                                                                                                   | Restore to the empty resources identified by the current read-only plan. Both flags are required to write.                                                                                                     |
 
 Unknown, repeated or conflicting flags are usage errors.
 
@@ -89,18 +113,48 @@ Unknown, repeated or conflicting flags are usage errors.
 | `cloudflare-local`  | The simulated D1 state shared with `pnpm cf:dev`         | `LACE_D1_DATABASE_ID`, `LACE_CLOUDFLARE_PERSIST_TO`, `LACE_WRANGLER_CONFIG`                    |
 | `cloudflare-remote` | The D1 database of a Cloudflare account, only when named | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `LACE_D1_DATABASE_ID`, `LACE_WRANGLER_CONFIG` |
 
-A missing or invalid selected setting or operator file must be fixed; no command falls back to another target or account. Cloudflare targets need the project's installed Wrangler and Miniflare; Node targets need neither. Host SQLite commands refuse to run while a running Compose `api` or `dispatcher` uses the same database: stop them first.
+A missing or invalid selected setting or operator file must be fixed; no command falls back to another target or account. Cloudflare migration, synchronization and bootstrap use the project's installed Wrangler and Miniflare. Remote backups use the project's pinned Wrangler. Node targets need neither. Host SQLite commands refuse to run while a running Compose `api` or `dispatcher` uses the same database: stop them first.
+
+## Backup and restore
+
+Run on the same Lace release as the data. Select `--target node` or
+`--target cloudflare-remote` explicitly for both commands.
+
+- Node reads `LACE_DATABASE_PATH`, `LACE_MINIO_ENDPOINT`, `LACE_MINIO_BUCKET`,
+  `LACE_MINIO_REGION`, `LACE_MINIO_TIMEOUT_MS`, `LACE_MINIO_ACCESS_KEY` and
+  `LACE_MINIO_SECRET_KEY`. Select file-backed SQLite and a private S3 endpoint.
+  The Compose one-shot uses the API service's existing settings and mount.
+- Remote requires `--operator-env` with a regular owner-only file, plus
+  `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `LACE_D1_DATABASE_ID` and
+  `LACE_WRANGLER_CONFIG` for the same account and top-level `DB` binding.
+  Select a standalone JSON/JSONC config with an explicit `MEDIA` bucket.
+  The endpoint comes from the account and the bucket's jurisdiction
+  (`default`, `eu`, `fedramp` or `us`).
+- In the remote file, supply `LACE_R2_ACCESS_KEY_ID` and
+  `LACE_R2_SECRET_ACCESS_KEY` with the optional `LACE_R2_SESSION_TOKEN`.
+  Scope those credentials to the selected bucket. Capture lists and reads
+  originals. Apply also writes and reads them back. Process values override
+  the file. These three R2 settings are specific to the backup verbs.
+
+With `--json`, both commands print one result object. Success includes
+`operation`, `phase` and `data`. The codes are `BACKUP_CREATED`,
+`RESTORE_PLANNED` and `RESTORE_VERIFIED`. A plan includes `data.confirmTarget`.
+The fingerprint binds the validated archive and release to the selected
+database and bucket. On failure check `phase`, `reason` and `nextAction`.
+`partial: true` means writes may have reached the listed stores. Keep them
+offline and retry with separate empty resources.
+[Backup and restore commands](../../operations/#back-up-and-restore)
 
 ## Exit codes
 
-| Code | Meaning       | Returned when                                                                                                                                                                                                                               |
-| ---- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Success       | The command succeeded; `--check` found nothing pending; all doctor or preflight checks passed or were expected; an upgrade or block plan has no conflicts; an import package is valid.                                                      |
-| `2`  | Pending       | `content sync --check` found pending or invalid changes; `upgrade` or `add block` found conflicts or a block version mismatch; `import` found a conflict (`IMPORT_CONFLICT`).                                                               |
-| `3`  | Usage         | Arguments are missing, unknown, repeated or conflicting.                                                                                                                                                                                    |
-| `4`  | Configuration | A setting, operator file, `lace.config.ts`, template, upgrade manifest or block input is missing or invalid; a doctor prerequisite failed; an import package is invalid (`IMPORT_INVALID`, `IMPORT_CONFIG_MISMATCH`).                       |
-| `5`  | Schema        | The database lacks migrations (`SCHEMA_OUTDATED`) or has an unknown migration ledger entry (`SCHEMA_UNSUPPORTED`); a doctor migration check failed.                                                                                         |
-| `6`  | Operation     | An infrastructure or runtime operation failed: blocked synchronization, setup already complete, an existing `.env`, running Compose consumers, an upgrade lock or recovery failure, an import authorization, rate-limit or request failure. |
+| Code | Meaning       | Returned when                                                                                                                                                                                                                                                            |
+| ---- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | Success       | The command succeeded; `--check` found nothing pending; all doctor or preflight checks passed or were expected; an upgrade or block plan has no conflicts; an import package is valid.                                                                                   |
+| `2`  | Pending       | `content sync --check` found pending or invalid changes; `upgrade` or `add block` found conflicts or a block version mismatch; `import` found a conflict (`IMPORT_CONFLICT`).                                                                                            |
+| `3`  | Usage         | Arguments are missing, unknown, repeated or conflicting.                                                                                                                                                                                                                 |
+| `4`  | Configuration | A setting, operator file, `lace.config.ts`, template, upgrade manifest or block input is missing or invalid; a doctor prerequisite failed; an import package is invalid (`IMPORT_INVALID`, `IMPORT_CONFIG_MISMATCH`).                                                    |
+| `5`  | Schema        | The database lacks migrations (`SCHEMA_OUTDATED`) or has an unknown migration ledger entry (`SCHEMA_UNSUPPORTED`); a doctor migration check failed.                                                                                                                      |
+| `6`  | Operation     | An infrastructure or runtime operation failed: blocked synchronization, setup already complete, an existing `.env`, running Compose consumers, an upgrade lock or recovery failure, an import authorization, rate-limit or request failure, or failed backup or restore. |
 
 `lace doctor` and `lace cloudflare preflight` run their independent checks and return the lowest failing code (`4`, then `5`, then `6`). Output never contains supplied secrets; invalid settings are named without their values.
 
@@ -118,8 +172,8 @@ Read the generated `.env.example`, `worker/wrangler.jsonc`, `worker/.dev.vars.ex
 | `LACE_API_BASE_URL`          | Host site builds, `lace import`, `lace doctor` | No     | `http://127.0.0.1:3000/`                       | API origin that serves the published build export. The Compose builder uses the internal `http://api:3000/` instead.                                                              |
 | `LACE_DATABASE_PATH`         | API, `--target node` commands, doctor          | No     | Required; `./.lace/data/lace.sqlite`           | SQLite database file. Compose mounts `.lace/data` and uses `/data/lace.sqlite` inside containers; `doctor --mode compose` expects the default.                                    |
 | `LACE_TRUSTED_PROXY_CIDRS`   | API                                            | No     | Empty                                          | Comma-separated CIDRs of your own reverse proxies whose forwarding headers identify clients. Empty trusts only the TCP peer.                                                      |
-| `LACE_API_IMAGE`             | Compose                                        | No     | `ghcr.io/lacecms/api:1.1.0`                    | API image for the `api`, `dispatcher`, `migrate` and `minio-init` services. Upgrade it together with the packages.                                                                |
-| `LACE_BUILDER_IMAGE`         | Compose                                        | No     | `ghcr.io/lacecms/builder:1.1.0`                | Builder image for the site builder and static output volume.                                                                                                                      |
+| `LACE_API_IMAGE`             | Compose                                        | No     | `ghcr.io/lacecms/api:1.2.0`                    | API image for the `api`, `dispatcher`, `migrate` and `minio-init` services. Upgrade it together with the packages.                                                                |
+| `LACE_BUILDER_IMAGE`         | Compose                                        | No     | `ghcr.io/lacecms/builder:1.2.0`                | Builder image for the site builder and static output volume.                                                                                                                      |
 | `LACE_AUTH_SECRET`           | API                                            | Yes    | Required; generated by `env prepare`           | CMS authentication secret for sessions and tokens. Never use it as a build token.                                                                                                 |
 | `LACE_MINIO_IMAGE`           | Compose                                        | No     | Pinned classic SILO image                      | Full compatible storage image reference; empty uses the default. Follow the [storage switch procedure](../../deployment/node/#switch-the-object-storage-image) for existing data. |
 | `LACE_MINIO_ROOT_ACCESS_KEY` | `minio`, API                                   | Yes    | Required; generated                            | Storage root user; Compose passes it to the API as `LACE_MINIO_ACCESS_KEY`.                                                                                                       |

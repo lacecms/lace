@@ -3,6 +3,13 @@
 Important changes and required upgrade actions; preparation alone does not
 announce publication. See [release status and evidence](docs/alpha-release.md).
 
+## 1.2.0
+
+- Publish selected collection entries together and review or retry individual failures in the admin.
+- Create coordinated database and media backups from the CLI or from Settings when enabled, and restore them to an isolated deployment with the CLI.
+- Draft previews retain public navigation, initialization preserves existing project files, and SDK cancellation covers response body reads.
+- Upgrade from 1.1.0 with template `0.54.0`, matching packages and images, and migration `0007_publication_groups.sql`. Existing Workers need the publication queue configuration. [Upgrade procedure](docs/compatibility.md#upgrading-from-110)
+
 ## 1.1.0
 
 - The media library and picker load results in pages and use private, cached thumbnails. Optimized Astro builds can use the same thumbnails for image placeholders.

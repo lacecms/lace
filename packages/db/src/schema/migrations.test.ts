@@ -20,8 +20,8 @@ test("checked-in migration inventory matches the Drizzle journal", async () => {
 test("baseline creates the seeded schema with carried indexes and link cascades", async () => {
   const database = new DatabaseSync(":memory:");
   try {
-    const purpose = checkedInMigrations.at(-1)!;
-    for (const migration of checkedInMigrations.slice(0, -1))
+    const purpose = checkedInMigrations[6]!;
+    for (const migration of checkedInMigrations.slice(0, 6))
       database.exec(
         await readFile(new URL(`../../drizzle/${migration.name}`, import.meta.url), "utf8"),
       );
@@ -84,7 +84,17 @@ test("baseline creates the seeded schema with carried indexes and link cascades"
         .all();
       expect(JSON.stringify(plan)).toContain(`content_entry_link_references_${index}`);
     }
+    database.exec(await migrationSql("0007_publication_groups.sql"));
+    database.exec(
+      "insert into publication_groups (id,actor_id,model_key,request_key,fingerprint,created_at,due_at) values ('g','admin','posts','key','digest',1,1)",
+    );
+    database.exec(
+      "insert into publication_group_items (group_id,entry_id,ordinal,label,revision) values ('g','target',0,'Target',1)",
+    );
     database.exec("delete from content_entries where id='target'");
+    expect(database.prepare("select entry_id,state from publication_group_items").all()).toEqual([
+      { entry_id: "target", state: "pending" },
+    ]);
     expect(
       database.prepare("select target_entry_id from content_entry_link_references").all(),
     ).toEqual([{ target_entry_id: "target" }]);

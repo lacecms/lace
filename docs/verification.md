@@ -85,6 +85,57 @@ secrets and hook/Pages replacements use controlled local adapters. The reference
 Astro restore drill is distinct from the generated starter/independent-site build
 journeys. Filesystem upgrade rollback does not roll back SQL or object data.
 
+### Backup CLI
+
+`node scripts/generated-project-acceptance.mjs backup-restore` uses the built
+API image and isolated generated Compose projects with real SQLite, private
+SILO and nginx. It covers capture, read-only plan and confirmed apply, then
+compares populated state and original media, signs in freshly and builds the
+starter site with Astro. It also restores a CMS-only project without a builder.
+
+The CLI capture and restore package tests use real local SQLite and a
+controlled S3 HTTP service for pagination, metadata, integrity, contention and
+partial-failure cases. The Cloudflare package test runs the pinned Wrangler
+against controlled D1 and R2 responses, including full export and import of
+populated Lace schema and provider-error redaction. Real-account qualification
+of this CLI remains pending until the owner completes the disposable-resource
+drill with the candidate. [Cloudflare owner drill](cloudflare-deployment-handoff.md#rehearse-the-backup-cli-on-disposable-d1-and-r2)
+
+### Admin-initiated backup
+
+The Admin browser check covers confirmation, a lost response, maintenance,
+polling after reload, keyboard operation on a narrow screen, and axe.
+Application, server and packaged runner checks cover authorization,
+idempotency, generation ownership and durable recovery independently of the
+archive result.
+
+`node scripts/generated-project-acceptance.mjs backup-restore --managed`
+passed with generated starter and CMS-only Compose projects. It submits
+backup through a real Admin session, checks the result after runner restart,
+and verifies that an archive path collision leaves the published site intact.
+The starter dispatcher and builder resume, and the CLI restores the successful
+archives to separate SQLite and SILO stores. The restored starter serves an
+Astro rebuild and the restored CMS-only instance accepts a fresh sign-in.
+
+The packaged Worker acceptance runs with Miniflare and workerd. It submits
+authenticated requests to the Worker and captures its local D1 data and
+original R2 bytes through the real runner using controlled provider responses.
+It checks that a terminal export error reports failure, preserves the published
+content and allows access again. The result survives a Worker restart with
+persisted SQLite Durable Object storage. The packaged CLI tests exercise
+private export checkpoints and restore a managed Cloudflare archive against
+separate controlled D1/R2 resources with the existing CLI.
+
+The Worker fence adds one Durable Object admission before execution and one
+deferred release after settlement on the normal enabled path. Disabled
+installations use no coordinator calls, and the scheduled D1 dispatch-budget
+checks still pass. Type checking, lint, format, OpenAPI and strict OpenSpec
+validation cover the change alongside these acceptance runs.
+
+Production Cloudflare qualification remains pending until the exact candidate
+passes the disposable D1 and R2 drill with a real account.
+[Managed Cloudflare owner drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources)
+
 ### Storage image switch
 
 For the physical MinIO volume drill, build the generator and provide locally
@@ -149,12 +200,12 @@ original scope and does not establish later candidates' readiness.
 | --- | --- | --- | --- |
 | One installation per website | `tests/cross-runtime-product.acceptance.mjs`; `scripts/build-site-acceptance.mjs` selected-site isolation | Architecture §4.1; generated operations | Covered / owner scenarios 1–3 |
 | Pages and collections | `scripts/cross-runtime-api.mjs` home/article creation and route/export comparisons | Architecture §8; configuration-synchronization.md | Covered / owner scenario 4 |
-| Code-first definitions | `packages/config/src/index.test.ts`; CLI sync tests; `scripts/cross-runtime-api.mjs` | configuration-synchronization.md | Covered / owner scenarios 2–3 |
+| Code-first definitions | `packages/config/src/configuration/define-config.test.ts`; CLI sync tests; `scripts/cross-runtime-api.mjs` | configuration-synchronization.md | Covered / owner scenarios 2–3 |
 | Draft and published snapshots | `scripts/cross-runtime-api.mjs`; `scripts/publication-visibility-acceptance.mjs` | Architecture §4.4; generated publication guidance | Covered / owner scenario 4 |
 | Ordered block content | `scripts/block-order-acceptance.mjs`; cross-runtime API/Astro ordered-block comparison | Architecture §9.5; [Astro integration](../apps/docs/src/content/docs/en/latest/astro-integration/index.md) | Covered / owner scenario 4 |
 | Tiptap rich text | Admin editor tests; `packages/content/src/fields/rich-text.test.ts`; render tests | Architecture §11; [Style your site](../apps/docs/src/content/docs/en/latest/astro-integration/styling.md) | Covered / owner scenario 4 |
 | R2 or S3 media | `tests/operations.acceptance.mjs` object API backup, hashes, negatives and download; platform storage tests | [Operations and restore](#commands) | Covered locally / owner scenario 7 |
-| Better Auth email/password | `packages/auth/src/index.test.ts`; both generated browser onboarding journeys; operations fresh sign-in | auth-operations.md | Covered / owner scenarios 2–5 |
+| Better Auth email/password | `tests/security-boundary.test.mjs` sign-in cases; both generated browser onboarding journeys; operations fresh sign-in | auth-operations.md | Covered / owner scenarios 2–5 |
 | Admin/editor/viewer roles | `scripts/cross-runtime-api.mjs` role denials; `packages/server/src/routes/content.test.ts` role-denial boundary | Architecture §14; auth-operations.md | Covered / owner scenarios 4–5 |
 | Optional OAuth MCP content assistance | `packages/mcp/src/index.test.ts`; auth security and repository contracts; `scripts/journeys/list-settings-mcp-proxy.mjs` | [Connect an AI assistant](../apps/docs/src/content/docs/en/latest/operations/mcp.md); ADR 0015 | Local contracts; owner scenarios 4–5 cover consent, scope, publication and revocation |
 | Optional transactional email | `packages/platform-node/src/smtp-email.test.ts`; `packages/platform-cloudflare/src/email.test.ts`; auth/account tests | [Authentication operations](auth-operations.md) | Local provider behavior; real configured delivery requires owner scenarios 2–5 |
@@ -168,7 +219,7 @@ original scope and does not establish later candidates' readiness.
 
 | Architecture §14 requirement | Named local evidence | Documentation | Coverage / owner check |
 | --- | --- | --- | --- |
-| Secure HTTP-only production cookies | `packages/auth/src/index.test.ts`; Node production smoke | auth-operations.md; generated production guide | Covered locally / owner scenario 5 |
+| Secure HTTP-only production cookies | `tests/security-boundary.test.mjs` cookie attribute checks; Node production smoke | auth-operations.md; generated production guide | Covered locally / owner scenario 5 |
 | CSRF and origin protection | `tests/security-boundary.test.mjs`; `scripts/journeys/consumer-security-probes.mjs` foreign/null/cross-site denials | [Security and resilience](#commands) | Covered / owner scenario 5 |
 | Explicit trusted origins | Auth/server security tests; generated origin settings | auth-operations.md | Covered / owner scenario 5 |
 | Auth/upload rate limiting | Node/Worker security-contract tests; security acceptance actor/proxy identity probes | [Security and resilience](#commands) | Covered / owner scenario 5 |
@@ -177,6 +228,28 @@ original scope and does not establish later candidates' readiness.
 | Same-origin admin/API default | Node/Worker browser journeys; generated proxy/Worker assets | node-api.md; cloudflare-worker.md | Covered / owner scenarios 2–3, 5 |
 | Actor IDs on content mutations | `tests/operations.acceptance.mjs` correlated request log assertions; server application actor permissions | [Operations and restore](#commands) | Actor context covered; complete durable audit trail and §21 entry/model/publication context remain a documented gap / owner scenario 5 |
 | Worker Better Auth AsyncLocalStorage compatibility | Worker bundle/smoke tests and generated `cf:build`/local onboarding | cloudflare-worker.md | Covered locally / owner scenario 3 |
+
+### BP1D collection publication in Chromium
+
+Build the local API, Admin and Worker packages, then run
+`pnpm exec vitest run --config vitest.verification.config.mjs tests/collection-publication.acceptance.mjs`.
+The journey uses a signed-in Chromium session on file-backed Node SQLite and
+on the local Worker with Miniflare D1. It closes the tab with two members pending and no build receipt,
+advances Node polling or delivers queued messages to the Worker consumer,
+then opens the collection in a fresh tab. Both the revision confirmation
+and the recovered results pass the browser WCAG A/AA audit in light and
+dark mode.
+
+On both runtimes the three reviewed drafts produced one publication, one
+already-current result and one revision conflict. The first local Astro build
+contained the new post and omitted the conflicted draft. After editing the
+failed entry, the administrator reviewed revision 3 and submitted it alone.
+The second receipt covered the next public version and its static HTML
+contained the corrected title. Both attempts had distinct outbox receipts
+and succeeded in build history. The fixture controls delivery timing and runs
+the reference Astro build against each runtime's authenticated export.
+Production queue latency, Pages deployment and VPS serving are outside this
+local measurement.
 
 ## Recorded D1 budget measurements
 
@@ -272,6 +345,37 @@ remains two batches and at most ten reads (below CE10's twelve-read ceiling).
 Delivered manifests are correlated only to the selected local snapshots, are
 included in page byte accounting and do not fetch destination aggregates.
 Published version guards/ETags cover both export batches and continuation pages.
+
+### BP1C publication groups on local D1
+
+The Worker admits up to 100 reviewed revisions per request. Each Queue delivery
+processes one item or closes one group. The local fixture submitted 78,200 UTF-8
+bytes across 100 existing entries. Its publishable draft contained 200 blocks,
+200 media references and 200 combined internal links and entry references.
+The remaining 99 entries had 255-character IDs and current publications.
+
+| Invocation | SQL statements | Largest batch | Most binds in a statement | Local host thread CPU (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Reject 101 selections | 2 | 0 | 1 | 4.0 |
+| Admit 100 selections | 11 | 9 | 9 | 3.9 |
+| Publish the maximum-shaped draft | 36 | 25 | 100 | 12.9 |
+| Roll back at the last item write and persist a retry | 43 | 25 | 100 | 11.9 |
+| Settle an already-current item | 10 | 5 | 15 | 3.3 |
+| Close the group, log its receipt and run post-commit dispatch | 11 | 6 | 8 | 2.5 |
+| Mixed minute cron with Queue recovery | 45–49 | 5 | 9 | 16.7–27.3 |
+
+The cron fixture covers all three OAuth phases, idempotency cleanup, a due
+build, five tracked deployments, four media deletions, thumbnail cleanup,
+four overdue notifications and expiry of 20 groups of 100 items. A fifth
+overdue group and a twenty-first expired group remain for another pass.
+The query plan uses `publication_groups_due_idx`. The tests enforce 50
+statements per invocation, 40 per batch and 100 bound parameters per statement.
+The oversized request returned 422 with zero groups and zero sends.
+
+Reproduce the samples with `pnpm --filter @lacecms/platform-cloudflare exec vitest run src/reference-worker-budget.test.ts src/worker-mixed-budget.test.ts --disableConsoleIntercept`.
+CPU samples measure the local handler thread via `process.threadCpuUsage()`
+and include local binding proxy overhead. Workerd runs the simulated D1 service
+in a separate process. Cloudflare isolate CPU and billing require a deployed trace.
 
 ## Owner checks on real infrastructure
 

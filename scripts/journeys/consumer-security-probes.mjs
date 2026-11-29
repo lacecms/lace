@@ -1,3 +1,4 @@
+import release from "../../release/alpha.json" with { type: "json" };
 import assert from "node:assert/strict";
 
 /** Regression probes against an exact consumer's real HTTP boundary. */
@@ -11,7 +12,7 @@ export async function consumerSecurityProbes({ base, cookie, png }) {
   const statusResponse = await invoke("/api/v1/admin/settings/status");
   assert.equal(statusResponse.status, 200);
   const status = await statusResponse.json();
-  assert.equal(status.engineVersion, "1.1.0", "exact installed CMS release differs");
+  assert.equal(status.engineVersion, release.version, "exact installed CMS release differs");
   const anonymous = await fetch(new URL("/api/v1/admin/settings/status", base));
   assert.equal(anonymous.status, 401);
   console.info("Operations exact consumer: running CMS release and administrator boundary passed");

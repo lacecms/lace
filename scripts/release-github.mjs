@@ -245,11 +245,11 @@ export function validatePublicInventory(inventory) {
   if (/\/(?:Users|home|private|var)\//u.test(bytes)) throw new Error("Private inventory path");
 }
 
-export async function publicAssets(directory, inventory, publication) {
+export async function publicAssets(directory, inventory, publication, acceptanceOptions) {
   validatePublicInventory(inventory);
   return {
     "inventory.json": await readFile(join(directory, "inventory.json")),
-    "acceptance.json": await acceptanceBytes(directory, inventory),
+    "acceptance.json": await acceptanceBytes(directory, inventory, acceptanceOptions),
     // Build complete public verification reports from fresh registry facts. A
     // local subset receipt never authorizes a full handoff or becomes an asset.
     "publication-npm.json": Buffer.from(`${JSON.stringify(publication.npm, null, 2)}\n`),
@@ -286,7 +286,9 @@ export async function finalizeGithub(
       directory,
     );
     const context = await releaseContext(root, inventory, operations, apply);
-    const assets = await publicAssets(directory, inventory, publication);
+    const assets = await publicAssets(directory, inventory, publication, {
+      requireCurrent: context.existing?.draft !== false,
+    });
     if (!apply) {
       if (context.existing)
         await verifyAssets(context, context.existing, assets, context.existing.draft);

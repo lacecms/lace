@@ -1,31 +1,32 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import published100 from "../release/published-1.0.0.json" with { type: "json" };
+import published110 from "../release/published-1.1.0.json" with { type: "json" };
 import { link, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { checksum, verifyInventory } from "./release-artifacts.mjs";
+import { checksum, verifyInventory, verifyInventoryWithDigest } from "./release-artifacts.mjs";
+import { releaseAcceptanceSchemaVersion, validateReleaseJourneys } from "./release-journeys.mjs";
 import { withArtifactLock } from "./release-lock.mjs";
 
 export const hashBytes = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const stableOrigin = JSON.parse(
-  readFileSync(new URL("../release/published-1.0.0.json", import.meta.url)),
-);
 const fields = new Set(
   `schemaVersion recordedAt recordedDateEuropeRome artifactDirectory inventorySha256 harnessRevision harnessChangesAfterPackaging shippingArtifactsChangedAfterPackaging imageSmokePlatforms consumerPlatform remotePublicationPerformed realDeploymentVerified audit ownerPrerequisites acceptance preparedImages allPreparedImages sourceChecks registryChecks releaseSpecificAcceptance result version templateVersion platform source builds journeys packages images revision preview fingerprint first failed retried firstVersion recoveredVersion name file sha256 kind coordinate manifestCoordinate localTag imageId smokePassed licenseRecords vulnerabilities high moderate critical policy releaseTests generatorTests focusedCliTests focusedWorkspaceTasks fullWorkspaceTasks rootFiles rootTests openSpecItems typecheck lint format openapi frozenInstall thirdPartyDependenciesChanged sourceRevision alphaFivePublicPackages alphaFivePublicImageManifests alphaSixPackageVersionStatuses alphaSixImageManifestStatuses npmRights ghcrWriteRights node cloudflareLocal checks rc5Cutovers stableUpgrades generatorSha256 beforeFingerprint upgradedFingerprint restoredFingerprint originalOutput stableOutput restoredOutput newMediaSha256 originalMediaSha256 migrationsApplied ledgerFingerprint upgradedLedgerFingerprint restoredLedgerFingerprint schemaFingerprint upgradedSchemaFingerprint restoredSchemaFingerprint originImages oldSdkReads thumbnailChecks api builder index platforms amd64 arm64`.split(
     /\s+/u,
   ),
 );
 
-function publicFields(value) {
+const migrationFields = new Set([...fields, "appliedMigration", "repeatMigrationsApplied"]);
+
+function publicFields(value, allowed) {
   if (Array.isArray(value)) {
-    for (const item of value) publicFields(item);
+    for (const item of value) publicFields(item, allowed);
     return;
   }
   if (value && typeof value === "object") {
     for (const [key, item] of Object.entries(value)) {
-      if (!fields.has(key)) throw new Error(`Non-public acceptance field: ${key}`);
-      publicFields(item);
+      if (!allowed.has(key)) throw new Error(`Non-public acceptance field: ${key}`);
+      publicFields(item, allowed);
     }
   }
   if (typeof value === "string" && /\/(?:Users|home|private|var)\//u.test(value))
@@ -35,22 +36,27 @@ function publicFields(value) {
 function validateStableUpgrades(accepted, inventory) {
   if (!inventory.complete || !inventory.publicationEligible || accepted.source.preview)
     throw new Error("Stable upgrade evidence requires a complete clean-source inventory");
+  const addsGroups = inventory.release.version === "1.2.0";
+  const stableOrigin = addsGroups ? published110 : published100;
   for (const kind of ["node", "cloudflareLocal"]) {
     const proof = accepted.stableUpgrades?.[kind];
     if (
       !proof ||
-      !accepted.journeys.includes("stable-upgrade-and-restore-" + kind) ||
+      (!addsGroups && !accepted.journeys.includes("stable-upgrade-and-restore-" + kind)) ||
       proof.sourceRevision !== stableOrigin.sourceRevision ||
       proof.generatorSha256 !== stableOrigin.generatorSha256 ||
       !isDeepStrictEqual(proof.originImages, stableOrigin.images) ||
-      proof.migrationsApplied !== 0 ||
+      proof.migrationsApplied !== (addsGroups ? 1 : 0) ||
+      (addsGroups &&
+        (proof.appliedMigration !== "0007_publication_groups" ||
+          proof.repeatMigrationsApplied !== 0)) ||
       proof.oldSdkReads !== true ||
       proof.thumbnailChecks !== true ||
       proof.beforeFingerprint !== proof.upgradedFingerprint ||
       proof.beforeFingerprint !== proof.restoredFingerprint ||
-      proof.ledgerFingerprint !== proof.upgradedLedgerFingerprint ||
+      (proof.ledgerFingerprint !== proof.upgradedLedgerFingerprint) !== addsGroups ||
       proof.ledgerFingerprint !== proof.restoredLedgerFingerprint ||
-      proof.schemaFingerprint !== proof.upgradedSchemaFingerprint ||
+      (proof.schemaFingerprint !== proof.upgradedSchemaFingerprint) !== addsGroups ||
       proof.schemaFingerprint !== proof.restoredSchemaFingerprint ||
       proof.originalOutput !== proof.restoredOutput ||
       proof.originalMediaSha256 === proof.newMediaSha256 ||
@@ -58,21 +64,32 @@ function validateStableUpgrades(accepted, inventory) {
         proof.beforeFingerprint,
         proof.ledgerFingerprint,
         proof.schemaFingerprint,
+        proof.upgradedLedgerFingerprint,
+        proof.upgradedSchemaFingerprint,
         proof.originalOutput,
         proof.stableOutput,
         proof.originalMediaSha256,
         proof.newMediaSha256,
       ].every((value) => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value))
     )
-      throw new Error("Incomplete 1.0.0 upgrade and restore evidence for " + kind);
+      throw new Error(
+        `Incomplete ${addsGroups ? "1.1.0" : "1.0.0"} upgrade and restore evidence for ${kind}`,
+      );
   }
 }
 
 export function validateAcceptance(report, inventory, inventorySha256) {
-  publicFields(report);
+  const historical = report?.schemaVersion === 1;
+  if (!historical && report?.schemaVersion !== releaseAcceptanceSchemaVersion)
+    throw new Error("Unsupported acceptance schema version");
+  const currentUpgrade = inventory.release.version === "1.2.0";
+  if (currentUpgrade && historical) throw new Error("1.2.0 requires version 2 evidence");
+  publicFields(report, currentUpgrade ? migrationFields : fields);
   const accepted = report.acceptance;
+  const sameRecords = historical
+    ? (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected)
+    : isDeepStrictEqual;
   if (
-    report.schemaVersion !== 1 ||
     report.inventorySha256 !== inventorySha256 ||
     !/^[a-f0-9]{40}$/u.test(report.harnessRevision) ||
     accepted?.result !== "passed" ||
@@ -80,12 +97,28 @@ export function validateAcceptance(report, inventory, inventorySha256) {
     accepted.templateVersion !== inventory.release.templateVersion ||
     !inventory.release.platforms.includes(accepted.platform) ||
     report.consumerPlatform !== accepted.platform ||
-    JSON.stringify(accepted.source) !== JSON.stringify(inventory.source) ||
-    JSON.stringify(accepted.packages) !== JSON.stringify(inventory.packages) ||
-    !Array.isArray(accepted.journeys) ||
-    !accepted.journeys.length
+    !sameRecords(accepted.source, inventory.source) ||
+    !sameRecords(accepted.packages, inventory.packages) ||
+    (historical && (!Array.isArray(accepted.journeys) || !accepted.journeys.length))
   )
     throw new Error("Acceptance identity/results differ from inventory");
+  if (!historical) {
+    if (
+      inventory.complete !== true ||
+      inventory.publicationEligible !== true ||
+      inventory.source.preview !== false ||
+      typeof report.harnessRevision !== "string" ||
+      report.remotePublicationPerformed !== false ||
+      report.realDeploymentVerified !== false ||
+      !Array.isArray(report.imageSmokePlatforms) ||
+      !isDeepStrictEqual(
+        [...report.imageSmokePlatforms].sort(),
+        [...inventory.release.platforms].sort(),
+      )
+    )
+      throw new Error("Acceptance coverage metadata differs from the verified local inventory");
+    validateReleaseJourneys(accepted.journeys, inventory.release.version);
+  }
   if (inventory.release.version === "1.0.0") {
     for (const kind of ["node", "cloudflareLocal"]) {
       const proof = accepted.rc5Cutovers?.[kind];
@@ -110,10 +143,10 @@ export function validateAcceptance(report, inventory, inventorySha256) {
         throw new Error("Incomplete RC5 cutover and restore evidence for " + kind);
     }
   }
-  if (inventory.release.version === "1.1.0") validateStableUpgrades(accepted, inventory);
+  if (currentUpgrade || inventory.release.version === "1.1.0")
+    validateStableUpgrades(accepted, inventory);
   const expected = inventory.images.filter((image) => image.platform === accepted.platform);
-  if (JSON.stringify(accepted.images) !== JSON.stringify(expected))
-    throw new Error("Acceptance image identity differs");
+  if (!sameRecords(accepted.images, expected)) throw new Error("Acceptance image identity differs");
   return report;
 }
 
@@ -127,29 +160,28 @@ export async function writeExclusive(path, bytes) {
   }
 }
 
-export async function acceptanceBytes(directory, inventory) {
+export async function acceptanceBytes(directory, inventory, { requireCurrent = false } = {}) {
   const bytes = await readFile(join(directory, "acceptance.json"));
-  validateAcceptance(
+  const report = validateAcceptance(
     JSON.parse(bytes),
     inventory,
     await checksum(join(directory, "inventory.json")),
   );
+  if (requireCurrent && report.schemaVersion !== releaseAcceptanceSchemaVersion)
+    throw new Error(
+      `New releases require acceptance receipt version ${releaseAcceptanceSchemaVersion}`,
+    );
   return bytes;
 }
 
-export async function persistAcceptance(
-  directory,
-  inventory,
-  result,
-  harnessRevision,
-  cleanupSucceeded = true,
-) {
-  if (!cleanupSucceeded || result?.result !== "passed")
-    throw new Error("Acceptance or environment cleanup failed; no success report written");
+export async function persistAcceptance(directory, { result, harnessRevision, inventorySha256 }) {
+  if (result?.result !== "passed" || !/^[a-f0-9]{64}$/u.test(inventorySha256))
+    throw new Error("Acceptance did not complete against a verified inventory");
+  const { inventory } = await verifyInventoryWithDigest(directory, inventorySha256);
   const report = {
-    schemaVersion: 1,
+    schemaVersion: releaseAcceptanceSchemaVersion,
     recordedAt: new Date().toISOString(),
-    inventorySha256: await checksum(join(directory, "inventory.json")),
+    inventorySha256,
     harnessRevision,
     imageSmokePlatforms: inventory.release.platforms,
     consumerPlatform: result.platform,

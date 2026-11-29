@@ -483,6 +483,7 @@ async function journey(kind, platform, scratch, cleanups, runner) {
     revision: original.draft.revision,
   });
   await platform.reconcile();
+  await platform.waitForPreviewCleanup?.();
 
   const finishMeasurements = measurePreviewRequests(kind, platform, runner);
   const retry = await start(edited, "manual-retry");
@@ -577,6 +578,8 @@ async function journey(kind, platform, scratch, cleanups, runner) {
   await denied(retry.id, session, privateOriginal);
 
   // Let upload finish, publish while the completion request is still in transit.
+  // The Node runner signals readiness before removing its temporary build.
+  await platform.waitForPreviewCleanup?.();
   const completion = runner.block("/complete");
   const late = await start(withoutMedia, "late-completion");
   await completion.entered();

@@ -15,8 +15,11 @@ import { digest, inspectCutover, seedPendingWork } from "./upgrade-state.mjs";
 import { siteProbe } from "./upgrade-site.mjs";
 import { verifySdkDeclarations } from "./sdk-upgrade-compatibility.mjs";
 
-const originVersion = "1.0.0";
-const targetVersion = "1.1.0";
+import release from "../../release/alpha.json" with { type: "json" };
+import { parseJsonc } from "../cloudflare-lib.mjs";
+
+const originVersion = "1.1.0";
+const targetVersion = release.version;
 const env = { CI: "true", WRANGLER_SEND_METRICS: "false" };
 const copyProject = (from, to) =>
   cp(from, to, { recursive: true, filter: (file) => basename(file) !== "node_modules" });
@@ -38,7 +41,7 @@ export async function stableUpgrade(parent, kind, ops) {
     restored = project("restored");
   const provenance = JSON.parse(await readFile(join(workspace, "release/upgrade-origin.json")));
   assert.equal(provenance.generator, "create-lace@" + originVersion);
-  const recorded = JSON.parse(await readFile(join(workspace, "release/published-1.0.0.json")));
+  const recorded = JSON.parse(await readFile(join(workspace, "release/published-1.1.0.json")));
   assert.equal(recorded.sourceRevision, provenance.sourceRevision);
   assert.equal(recorded.generatorSha256, provenance.archiveSha256);
   const images = Object.fromEntries(
@@ -242,6 +245,13 @@ export async function stableUpgrade(parent, kind, ops) {
     for (const name of Object.keys(site.dependencies))
       if (name.startsWith("@lacecms/")) site.dependencies[name] = next.dependencies[name];
     await writeFile(siteFile, JSON.stringify(site, null, 2) + "\n");
+    if (edge) {
+      const configFile = "worker/wrangler.jsonc";
+      const existing = parseJsonc(await readFile(join(stable, configFile), "utf8"));
+      const { queues } = parseJsonc(await readFile(join(target, configFile), "utf8"));
+      assert.equal(queues.producers[0].binding, "PUBLICATION_QUEUE");
+      await writeFile(join(stable, configFile), JSON.stringify({ ...existing, queues }, null, 2));
+    }
     await installPackedConsumer(stable);
     if (!edge)
       await configure(stable, {
@@ -251,19 +261,33 @@ export async function stableUpgrade(parent, kind, ops) {
     await verifySdkDeclarations(original, stable, ops);
     await migrate(stable);
     const after = await inspectCutover(stable, kind);
-    assert.deepEqual(after, before);
+    assert.equal(after.state, before.state);
+    assert.notEqual(after.schema, before.schema);
+    assert.deepEqual(after.ledger.slice(0, -1), before.ledger);
     const installedDb = await dbPackage(stable);
     const chain = async (root) => {
-      const journal = await readFile(join(root, "drizzle/meta/_journal.json"));
-      const scripts = await Promise.all(
-        JSON.parse(journal).entries.map(({ tag }) => readFile(join(root, "drizzle", tag + ".sql"))),
+      const { entries } = JSON.parse(await readFile(join(root, "drizzle/meta/_journal.json")));
+      return Promise.all(
+        entries.map(async (entry) => ({
+          ...entry,
+          hash: digest(await readFile(join(root, "drizzle", entry.tag + ".sql"))),
+        })),
       );
-      return digest(Buffer.concat([journal, ...scripts]));
     };
-    assert.equal(await chain(installedDb), await chain(originalDatabasePackage));
-    assert.equal(await chain(installedDb), await chain(join(workspace, "packages/db")));
+    const migrations = await chain(installedDb);
+    assert.deepEqual(migrations, await chain(join(workspace, "packages/db")));
+    assert.deepEqual(migrations.slice(0, -1), await chain(originalDatabasePackage));
+    const migration = migrations.at(-1);
+    assert.equal(migration.tag, "0007_publication_groups");
+    const applied = after.ledger.at(-1);
+    if (edge) assert.equal(applied.name, migration.tag + ".sql");
+    else {
+      assert.equal(applied.created_at, migration.when);
+      assert.equal(applied.hash, migration.hash);
+    }
     await migrate(stable);
-    assert.deepEqual(await inspectCutover(stable, kind), after);
+    const repeated = await inspectCutover(stable, kind);
+    assert.deepEqual(repeated, after);
     await sync(stable);
     await start(stable);
     await probe.verify(targetVersion);
@@ -321,6 +345,8 @@ export default {
       newMediaSha256: replacement.sha256,
       originalMediaSha256: probe.originalMediaSha256(),
       migrationsApplied: after.ledger.length - before.ledger.length,
+      appliedMigration: migration.tag,
+      repeatMigrationsApplied: repeated.ledger.length - after.ledger.length,
       ledgerFingerprint: digest(JSON.stringify(before.ledger)),
       upgradedLedgerFingerprint: digest(JSON.stringify(after.ledger)),
       restoredLedgerFingerprint: digest(JSON.stringify(restoredState.ledger)),

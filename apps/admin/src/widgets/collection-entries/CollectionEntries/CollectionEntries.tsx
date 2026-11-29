@@ -37,6 +37,7 @@ import { ErrorState } from "../../../shared/ui/ErrorState/index.js";
 import { pageClass } from "../../../shared/ui/layout/index.js";
 import { LoadingState } from "../../../shared/ui/LoadingState/index.js";
 import { CollectionFilters } from "../CollectionFilters/index.js";
+import { CollectionPublication } from "../CollectionPublication/index.js";
 import { EntryListTable } from "../EntryListTable/index.js";
 import { EntryListToolbar } from "../EntryListToolbar/index.js";
 import { listFieldColumns } from "../list-columns.js";
@@ -82,7 +83,11 @@ export function CollectionEntries({
   model,
   onQueryChange,
   query: rawQuery,
+  group,
+  onGroupChange,
 }: {
+  readonly group?: string | undefined;
+  readonly onGroupChange?: (group?: string) => void;
   readonly listQueryLimits?: ListQueryLimits;
   readonly model: ContentModelDto;
   readonly onQueryChange: (query: CanonicalQuery) => void;
@@ -358,22 +363,38 @@ export function CollectionEntries({
           title="No matching entries"
         />
       ) : undefined}
+      <CollectionPublication
+        key={JSON.stringify([session.id, modelKey])}
+        queryIdentity={queryIdentity}
+        items={items}
+        label={title}
+        modelKey={modelKey}
+        busy={entries.isPlaceholderData}
+        group={group}
+        onGroupChange={onGroupChange}
+      >
+        {(selection) =>
+          items.length > 0 && (
+            <EntryListTable
+              selection={selection}
+              busy={entries.isPlaceholderData}
+              canManage={canManage}
+              canPublish={can(session, "content:publish")}
+              items={items}
+              label={title}
+              listColumns={listColumns}
+              modelKey={modelKey}
+              onDeleted={focusHeading}
+              onSortChange={(sort) => change({ sort })}
+              onFilterField={openFilters}
+              routed={routed}
+              sort={sort}
+            />
+          )
+        }
+      </CollectionPublication>
       {items.length > 0 ? (
         <div className="grid gap-3">
-          <EntryListTable
-            busy={entries.isPlaceholderData}
-            canManage={canManage}
-            canPublish={can(session, "content:publish")}
-            items={items}
-            label={title}
-            listColumns={listColumns}
-            modelKey={modelKey}
-            onDeleted={focusHeading}
-            onSortChange={(sort) => change({ sort })}
-            onFilterField={openFilters}
-            routed={routed}
-            sort={sort}
-          />
           {entries.isFetchNextPageError && expired ? (
             <div role="alert" className="grid justify-items-start gap-2">
               <p className="m-0 text-sm">

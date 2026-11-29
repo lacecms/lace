@@ -1,5 +1,6 @@
 import { dirname, resolve } from "node:path";
-import { errorMessage, generateProject } from "../generator/project.js";
+import { errorMessage } from "../generator/error.js";
+import { generateProject } from "../generator/project.js";
 import type { GeneratedProject } from "../generator/project.js";
 import { isAstroProject } from "../site/existing.js";
 import { parseArguments, usage } from "./arguments.js";

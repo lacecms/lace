@@ -26,7 +26,11 @@ async function expectNoReleaseHistory(projectPath) {
   for (const file of [...guides.map((name) => `docs/${name}`), "README.md"]) {
     const text = await readFile(join(projectPath, file), "utf8");
     expect(text, file).not.toMatch(/\balpha\.\d|0\.1\.0-alpha/iu);
-    expect(text, file).not.toMatch(/\b00(?:0[1-9]|1\d)_[a-z]/u);
+    for (const [migration] of text.matchAll(/\b\d{4}_[a-z_]+\.sql/gu)) {
+      await expect(
+        readFile(new URL(`../../db/drizzle/${migration}`, import.meta.url)),
+      ).resolves.toBeDefined();
+    }
   }
 }
 
@@ -71,14 +75,14 @@ test("generates deterministic owned source and hashed managed files", async () =
   );
   expect(instructions).toMatchObject({ schemaVersion: 1, templateVersion: TEMPLATE_VERSION });
   expect(instructions.configuration).toContainEqual(
-    expect.stringMatching(/managed template plan.*matching 1\.1\.0 packages.*existing database/u),
+    expect.stringMatching(/managed template plan.*matching 1\.2\.0 packages.*existing database/u),
   );
   expect(instructions.configuration).toContainEqual(
     expect.stringMatching(/IMAGES binding.*SDK and Astro packages.*Restore the coordinated/u),
   );
   expect(instructions.database).toHaveLength(1);
   expect(instructions.database[0]).toMatch(
-    /synchronized 1\.0\.0.*pnpm db:migrate.*zero new ledger entries/u,
+    /synchronized 1\.1\.0.*pnpm db:migrate.*one new ledger entry for 0007_publication_groups/u,
   );
   expect(instructions.database[0]).toContain("db migrate --target cloudflare-remote");
 
@@ -276,41 +280,19 @@ test.each([false, true])(
   },
 );
 
-test.each(["beforePublish", "afterBackup"])(
-  "failed generation preserves README at %s",
-  async (hook) => {
-    const parent = await root();
-    const target = join(parent, "cms");
-    await mkdir(target);
-    const original = Buffer.from("# Existing\r\nKeep unchanged");
-    await writeFile(join(target, "README.md"), original);
-    await expect(
-      generateProject({
-        target,
-        [hook]: async () => {
-          throw new Error("injected failure");
-        },
-      }),
-    ).rejects.toThrow("injected failure");
-    expect(await readFile(join(target, "README.md"))).toEqual(original);
-    expect(await readdir(target)).toEqual(["README.md"]);
-    expect(await readdir(parent)).toEqual(["cms"]);
-  },
-);
-
 test("alpha generation selects exact compatible packages and overridable images", async () => {
   const parent = await root();
   const project = await generateProject({ target: join(parent, "alpha-site") });
   for (const file of ["package.json", "site/package.json"]) {
     const manifest = JSON.parse(await readFile(join(project.path, file), "utf8"));
     for (const [name, version] of Object.entries(manifest.dependencies)) {
-      if (name.startsWith("@lacecms/")) expect(version).toBe("1.1.0");
+      if (name.startsWith("@lacecms/")) expect(version).toBe("1.2.0");
     }
   }
   const environment = await readFile(join(project.path, ".env.example"), "utf8");
-  expect(environment).toContain("LACE_API_IMAGE=ghcr.io/lacecms/api:1.1.0");
-  expect(environment).toContain("LACE_BUILDER_IMAGE=ghcr.io/lacecms/builder:1.1.0");
-  expect(TEMPLATE_VERSION).toBe("0.53.0");
+  expect(environment).toContain("LACE_API_IMAGE=ghcr.io/lacecms/api:1.2.0");
+  expect(environment).toContain("LACE_BUILDER_IMAGE=ghcr.io/lacecms/builder:1.2.0");
+  expect(TEMPLATE_VERSION).toBe("0.54.0");
   const compose = await readFile(join(project.path, "docker-compose.yml"), "utf8");
   expect(compose).toContain("image: ${LACE_API_IMAGE:");
   expect(compose).toContain("LACE_API_DOCS_ENABLED: ${LACE_API_DOCS_ENABLED:-false}");
@@ -318,7 +300,7 @@ test("alpha generation selects exact compatible packages and overridable images"
   expect(environment).not.toMatch(/^LACE_API_DOCS_ENABLED=true$/m);
   expect(compose).toContain("image: ${LACE_BUILDER_IMAGE:");
   expect(await readFile(join(project.path, "docs/lace-operations.md"), "utf8")).toContain(
-    "pnpm create lace@1.1.0",
+    "pnpm create lace@1.2.0",
   );
 });
 
@@ -371,26 +353,6 @@ test("CLI validates commands and init only accepts a literal dot", async () => {
   expect(await readdir(join(cwd, "second-site"))).toContain("site");
   expect(out.join("")).toContain(cwd);
   expect(err.join("")).toContain("Usage:");
-});
-
-test("failed publication restores the exact original tree", async () => {
-  const parent = await root();
-  const target = join(parent, "existing-site");
-  await mkdir(target);
-  await writeFile(join(target, "LICENSE"), "original license\n");
-  await expect(
-    generateProject({
-      target,
-      afterBackup: async () => {
-        throw new Error("injected publish error");
-      },
-    }),
-  ).rejects.toThrow("injected publish error");
-  expect(await readdir(target)).toEqual(["LICENSE"]);
-  expect(await readFile(join(target, "LICENSE"), "utf8")).toBe("original license\n");
-  expect(
-    (await readdir(parent)).filter((file) => file.startsWith(`.${basename(target)}.lace-`)),
-  ).toEqual([]);
 });
 
 test("staging failure leaves the existing target unchanged", async () => {

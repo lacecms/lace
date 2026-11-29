@@ -8,7 +8,8 @@ export {
 } from "./template/render.js";
 export { normalizeSitePath, SITE_MODES } from "./site/modes.js";
 export type { SiteMode, SiteRecord, SiteSelection } from "./site/modes.js";
-export { GeneratorError, generateProject } from "./generator/project.js";
+export { GeneratorError } from "./generator/error.js";
+export { generateProject } from "./generator/project.js";
 export type { GenerateOptions, GeneratedProject, ProjectManifest } from "./generator/project.js";
 export { runCli } from "./cli/run.js";
 export type { CliTerminal } from "./cli/run.js";

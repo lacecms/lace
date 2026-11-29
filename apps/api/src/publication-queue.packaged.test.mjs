@@ -1,0 +1,121 @@
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, onTestFinished, test } from "vitest";
+import { createCloudflareWorker } from "@lacecms/platform-cloudflare";
+import { generateProject } from "../../../packages/create-lace/src/generator/project.ts";
+import templateConfig from "../../../packages/create-lace/templates/lace.config.ts";
+import {
+  createWorkerFixture,
+  secret,
+  origin,
+} from "../../../packages/platform-cloudflare/src/test-support/worker-harness.ts";
+import { buildWorkerBundle } from "./test-support/worker-bundle-harness.ts";
+
+test.each(["engine", "generated"])(
+  "%s Worker closes a group through its local Queue",
+  async (kind) => {
+    const cleanups = [];
+    onTestFinished(async () => {
+      for (const cleanup of cleanups.reverse()) await cleanup();
+    });
+    let workerDirectory;
+    if (kind === "generated") {
+      const parent = await mkdtemp(join(tmpdir(), "lace-queue-"));
+      cleanups.push(() => rm(parent, { recursive: true, force: true }));
+      const project = await generateProject({
+        target: join(parent, "local-site"),
+        cloudflare: true,
+      });
+      const scope = join(project.path, "node_modules", "@lacecms");
+      await mkdir(scope, { recursive: true });
+      for (const name of ["config", "content", "platform-cloudflare"])
+        await symlink(
+          new URL(`../../../packages/${name}`, import.meta.url),
+          join(scope, name),
+          "dir",
+        );
+      workerDirectory = join(project.path, "worker");
+    }
+    const built = await buildWorkerBundle({ workerDirectory });
+    cleanups.push(built.dispose);
+    const { producers, consumers } = built.config.queues;
+    const [consumer] = consumers;
+    expect(producers).toEqual([{ binding: "PUBLICATION_QUEUE", queue: consumer.queue }]);
+    expect(consumer).toMatchObject({ max_batch_size: 1, max_concurrency: 1 });
+    const fixture = await createWorkerFixture(createCloudflareWorker, cleanups, {
+      ...(kind === "generated" && { config: templateConfig }),
+      localWorker: {
+        script: built.bundle,
+        bindings: { LACE_AUTH_SECRET: secret, LACE_PUBLIC_BASE_URL: origin + "/" },
+        publicationQueue: {
+          name: consumer.queue,
+          maxBatchSize: consumer.max_batch_size,
+          maxBatchTimeout: consumer.max_batch_timeout,
+        },
+      },
+    });
+    await fixture.signIn();
+    const call = async (path, body, headers = {}) => {
+      const response = await fixture.local.dispatchFetch(origin + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          cookie: fixture.cookie,
+          origin,
+          "content-type": "application/json",
+          "cf-connecting-ip": "203.0.113.50",
+          ...headers,
+        },
+        ...(body && { body: JSON.stringify(body) }),
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const configPath = "/api/v1/admin/publication-groups/config";
+    const path = "/api/v1/admin/collections/posts/publication-groups";
+    expect((await call(configPath)).body.available).toBe(true);
+    const created = await call("/api/v1/admin/models/posts/entries", {
+      title: "Queue journey",
+      slug: "queue-journey",
+      blocks: [],
+      fields: kind === "engine" ? { publishedAt: "2026-11-28" } : {},
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const rows = { selection: [{ entryId: created.body.id, revision: 1 }] };
+    const key = { "Idempotency-Key": "local-journey" };
+    expect((await fixture.call(configPath)).body.available).toBe(false);
+    expect(
+      (await fixture.call(path, { json: rows, method: "POST", headers: key })).response.status,
+    ).toBe(503);
+    const submitted = await call(path, rows, key);
+    expect(submitted.status, JSON.stringify(submitted.body)).toBe(202);
+    const statusPath = path + "/" + submitted.body.groupId;
+    await expect
+      .poll(async () => (await call(statusPath)).body, { timeout: 20000 })
+      .toMatchObject({
+        closedAt: expect.any(String),
+        counts: { published: 1, failed: 0, current: 0, pending: 0 },
+        receipt: { eventId: expect.any(String) },
+      });
+    expect((await fixture.call(statusPath)).body.counts.published).toBe(1);
+    const standalone = await fixture.call("/api/v1/admin/models/posts/entries", {
+      method: "POST",
+      json: {
+        slug: "standalone",
+        title: "Standalone",
+        blocks: [],
+        fields: kind === "engine" ? { publishedAt: "2026-11-28" } : {},
+      },
+    });
+    expect(standalone.response.status).toBe(201);
+    expect(
+      (
+        await fixture.call("/api/v1/admin/entries/" + standalone.body.id + "/publish", {
+          method: "POST",
+          json: { expectedRevision: 1 },
+        })
+      ).response.status,
+    ).toBe(200);
+    await fixture.settle();
+  },
+  90000,
+);

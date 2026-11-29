@@ -20,6 +20,7 @@ test("packaged entry point keeps its public exports", { timeout: 15_000 }, async
     "DEFAULT_R2_TIMEOUT_MS",
     "DEPLOY_HOOK_MAX_RESPONSE_BYTES",
     "DeployHookSiteBuildTrigger",
+    "LaceBackupCoordinator",
     "NoopCloudflareCache",
     "PAGES_API_MAX_RESPONSE_BYTES",
     "PREVIEW_MAINTENANCE_CRON",

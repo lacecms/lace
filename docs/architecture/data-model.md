@@ -253,6 +253,14 @@ reads deliver the original GIF bytes, preserving animation
 
 ### 9.8 Outbox and site builds
 
+`publication_groups` and `publication_group_items` fix the submitting actor, collection,
+request fingerprint and confirmed member revisions at admission. Rows retain
+their order, title, outcome and bounded diagnostic after entry or account
+deletion. Indexed due work and fenced leases allow recovery. Successful
+member rows carry the open build obligation until group closure records the
+covering event and target version. Completed results and replay keys expire
+together after seven days.
+
 `outbox_events` holds durable asynchronous work with nullable lease fields
 `locked_at` and `locked_by`. `site_builds` holds one row per build request,
 including the optional `published_snapshot_id` of the initiating publication.
@@ -316,7 +324,8 @@ clients; the admin UI always sends one and reuses it when retrying.
 Site builds are coalesced, with a 5-second debounce from the most recent
 request. At most one unprocessed, unlocked `site.build.requested` event exists,
 enforced by the partial unique index `outbox_pending_site_build_idx` on `type`
-where `processed_at` and `locked_at` are `NULL`. A publication creates that
+where `processed_at` and `locked_at` are `NULL`. A standalone publication or
+a group closing with newly published members creates that
 event or extends its deadline, through `INSERT OR IGNORE` and a guarded update
 of the unlocked row. A claimed event is never modified; later publications
 create the next event, allowing at most one redundant build around a claim race
@@ -415,6 +424,14 @@ erDiagram
   site_builds {
     text id PK
     text published_snapshot_id FK
+  }
+  %% publication-groups.ts
+  publication_groups {
+    text id PK
+  }
+  publication_group_items {
+    text group_id PK, FK
+    text entry_id PK
   }
   %% operations.ts
   mutation_guards {
@@ -567,6 +584,7 @@ erDiagram
   content_media_references }o--|| media : "media_id"
   content_entry_link_references }o--|| content_snapshots : "snapshot_id"
   site_builds }o--o| content_snapshots : "published_snapshot_id"
+  publication_group_items }o--|| publication_groups : "group_id"
   password_reset_tokens }o--|| user : "user_id"
   session }o--|| user : "user_id"
   account }o--|| user : "user_id"

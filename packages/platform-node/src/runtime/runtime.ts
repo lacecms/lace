@@ -71,6 +71,7 @@ import { NodeMinioObjectStorage, type NodeMinioSettings } from "../media/minio-s
 import { NodePreviewBlobStorage } from "../media/preview-s3.js";
 import { NodeSharpThumbnailGenerator } from "../media/thumbnail-sharp.js";
 import { NodeThumbnailStorage } from "../media/thumbnail-s3.js";
+import { monitoredBackupStorage } from "../media/backup-s3.js";
 import type { NodeMediaDeletionDispatcher } from "../media/media-deletion-dispatcher.js";
 import type { NodeSiteBuildDispatcher } from "../builds/site-build-dispatcher.js";
 import {
@@ -78,6 +79,7 @@ import {
   type NodeBuilderTriggerSettings,
 } from "../builds/builder-trigger.js";
 import { createSmtpEmailSender } from "./smtp-email.js";
+import { publicationMaintenance } from "./publication-maintenance.js";
 import { composeNodePreview } from "./preview.js";
 import { parseNodePreviewSettings, type NodePreviewSettings } from "./preview-settings.js";
 import type { EmailSender } from "@lacecms/application";
@@ -404,6 +406,9 @@ const nodeOperationalLogger = Object.freeze({
 });
 
 export interface CreateNodeRuntimeInput {
+  readonly backupCoordinator?: import("@lacecms/application").BackupCoordinator;
+  readonly defer?: (task: Promise<unknown>) => void;
+  readonly onUncertainWrite?: () => void;
   /** Internal preview delivery fixtures can supply a viewer without admission. */
   readonly previewOrigin?: URL;
   readonly previewBlobs?: PreviewBlobStorage;
@@ -450,6 +455,7 @@ export interface NodeRuntime {
   readonly maintainOAuth: () => Promise<void>;
   /** Purges one bounded batch of expired idempotency records. */
   readonly maintainOperations: () => Promise<void>;
+  readonly advancePublicationGroups: () => Promise<void>;
   readonly maintainThumbnails: () => Promise<void>;
   readonly setRequestPeer: (request: Request, peer: string | undefined, target?: string) => void;
   readonly previewPackages?: PreviewPackages;
@@ -509,10 +515,14 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     input.settings.authSecret,
   );
   const cache = new NoopNodeCache();
-  const storage = input.storage ?? new NodeMinioObjectStorage(input.settings.minio);
+  const monitored =
+    input.onUncertainWrite && monitoredBackupStorage(input.settings.minio, input.onUncertainWrite);
+  const storage = input.storage ?? new NodeMinioObjectStorage(input.settings.minio, monitored);
   const thumbnailStorage =
     input.thumbnailStorage ??
-    (input.storage === undefined ? new NodeThumbnailStorage(input.settings.minio) : undefined);
+    (input.storage === undefined
+      ? new NodeThumbnailStorage(input.settings.minio, monitored)
+      : undefined);
   const buildTrigger =
     input.buildTrigger ??
     (input.settings.builder === undefined
@@ -567,6 +577,9 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     email: input.email ?? createNodeEmailSender(input.settings.email),
     http: {
       ...(input.adminAssets === undefined ? {} : { adminAssets: input.adminAssets }),
+      ...(input.backupCoordinator === undefined
+        ? {}
+        : { backupCoordinator: input.backupCoordinator }),
       buildSite: input.settings.buildSite ?? null,
       environment: input.environment ?? { engineVersion, openApiTitle: "Lace API" },
       flags: { apiDocsEnabled: input.settings.apiDocsEnabled ?? false, mcpEnabled },
@@ -601,7 +614,8 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
   });
   const previewOrigin = input.previewOrigin ?? input.settings.preview?.origin;
   const previewBlobs =
-    previewOrigin && (input.previewBlobs ?? new NodePreviewBlobStorage(input.settings.minio));
+    previewOrigin &&
+    (input.previewBlobs ?? new NodePreviewBlobStorage(input.settings.minio, monitored));
   const previewPackages =
     previewBlobs && new PreviewPackages(previewBlobs, repository.preview, clock);
   const nodePreview =
@@ -626,6 +640,8 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     });
   const app = createLaceApp({
     ...services.appInput,
+    publicationGroups: repository.publicationGroups,
+    ...(input.defer && { defer: input.defer }),
     ...(input.settings.reservedPreviewHostname && {
       reservedPreviewHostname: input.settings.reservedPreviewHostname,
     }),
@@ -672,6 +688,7 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     repository,
     security,
     storage,
+    advancePublicationGroups: publicationMaintenance(repository.publicationGroups, content, clock),
     maintainOAuth: () => oauth.cleanup(Number(clock.now()), 20),
     maintainThumbnails: async () => {
       const now = clock.now();

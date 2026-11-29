@@ -10,3 +10,19 @@
 - [x] 2.2 Align the packed restore/rotation and shared Node/Worker acceptance checks with the accepted REST authentication contract. Assert `401 AUTHENTICATION_REQUIRED` for missing or rejected credentials and preserve `403 AUTHORIZATION_DENIED` for authorization refusals. Verify the affected journeys before retrying the saved inventory.
 - [x] 2.3 Resolve the exact workspace pnpm pin in the acceptance harness with Corepack and standalone pnpm. Verify the standalone resolver and run the packed starter and existing-site journeys with the Corepack launcher used in CI.
 - [ ] 2.4 Run `acceptance:release` on that inventory with an initially empty pnpm metadata cache. Verify the acceptance receipt covers the saved package and image identities and report the exact inventory and receipt for the owner's publication steps.
+
+  On 2026-11-29, the repository's acceptance validator matched the published
+  [receipt](https://github.com/lacecms/lace/releases/download/v0.1.0-rc5/acceptance.json)
+  to the published
+  [inventory](https://github.com/lacecms/lace/releases/download/v0.1.0-rc5/inventory.json).
+  The inventory identifies source revision `bb3d17e813f504c2133a7664af0174c5e0a60cf0`,
+  16 package archives and four platform images. The receipt records 23 passing
+  journeys on `linux/arm64` from harness revision
+  `bf7e51be84e8e0f460a75ed88a5f2054f36f5284` and image smoke coverage on both
+  Linux platforms.
+
+  - Inventory SHA-256 `2ee4978fe5bb562e0f3021c9001c8f2549a65ac97ad61f1dbd2064bd8bbf4c2d`.
+  - Receipt SHA-256 `bf80d4057dc52087064a2e2806b8556ad64c5de6410e3694c2c8a6f587fe0f77`.
+
+  The initial pnpm metadata cache state remains unverified, so the original
+  task retains its unchecked status.

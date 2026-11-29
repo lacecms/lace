@@ -110,6 +110,7 @@ export interface LaceServicesInput {
     /** Defaults to one JSON line per request on standard output. */
     readonly requestLogger?: ServerLogger;
     readonly adminAssets?: BuiltAdminResponder;
+    readonly backupCoordinator?: LaceAppInput["backupCoordinator"];
   };
 }
 
@@ -205,6 +206,9 @@ export function composeLaceServices(input: LaceServicesInput): LaceServices {
     apiDocsEnabled: flags.apiDocsEnabled,
     apiTokens,
     auth: input.auth.boundary,
+    ...(input.http.backupCoordinator === undefined
+      ? {}
+      : { backupCoordinator: input.http.backupCoordinator }),
     builds,
     clientAddress: input.limits.clientAddress,
     buildSite: input.http.buildSite,

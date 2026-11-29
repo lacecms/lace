@@ -146,6 +146,19 @@ export const v1Routes = {
       rateLimit: { operation: "email", scope: "actor" },
     }),
   },
+  publicationGroups: {
+    config: defineRoute("GET", "/admin/publication-groups/config", "session"),
+    submit: defineRoute("POST", "/admin/collections/:modelKey/publication-groups", "session"),
+    status: defineRoute(
+      "GET",
+      "/admin/collections/:modelKey/publication-groups/:groupId",
+      "session",
+    ),
+  },
+  backup: {
+    status: defineRoute("GET", "/admin/backups/status", "session"),
+    request: defineRoute("POST", "/admin/backups", "session"),
+  },
   preview: {
     config: previewRoutes.admin.config,
     status: previewRoutes.admin.status,

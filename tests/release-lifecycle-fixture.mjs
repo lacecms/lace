@@ -6,18 +6,24 @@ import { checksum, completeInventory, jsonFile } from "../scripts/release-artifa
 import { packageHashes } from "../scripts/release-publish.mjs";
 import { hashBytes, persistAcceptance } from "../scripts/release-evidence.mjs";
 import { releaseBody } from "../scripts/release-github.mjs";
+import { requiredReleaseJourneys } from "../scripts/release-journeys.mjs";
+import { releaseChannel } from "../scripts/release-model.mjs";
 import { indexedImages } from "./release-image-fixture.mjs";
 
-export async function lifecycleFixture({ indexed = false, historical = false } = {}) {
+export async function lifecycleFixture({ indexed = false, historicalVersion } = {}) {
   const root = await mkdtemp(join(tmpdir(), "lace-lifecycle-test-"));
   const directory = join(root, ".release-artifacts", "candidate");
   await mkdir(join(directory, "packages"), { recursive: true });
   await mkdir(join(directory, "images"));
   const release = JSON.parse(await readFile(new URL("../release/alpha.json", import.meta.url)));
-  if (historical) {
-    release.version = release.generatorVersion = "1.0.0";
-    release.templateVersion = "0.52.0";
-    release.publishedVersions = release.publishedVersions.filter((version) => version !== "1.0.0");
+  if (historicalVersion) {
+    release.version = release.generatorVersion = historicalVersion;
+    release.channel = releaseChannel(historicalVersion);
+    if (historicalVersion === "1.0.0") release.templateVersion = "0.52.0";
+    if (historicalVersion === "1.1.0") release.templateVersion = "0.53.0";
+    release.publishedVersions = release.publishedVersions.filter(
+      (version) => version !== historicalVersion,
+    );
   }
   const source = { revision: "a".repeat(40), preview: false, fingerprint: "b".repeat(64) };
   const packages = [];
@@ -60,7 +66,7 @@ export async function lifecycleFixture({ indexed = false, historical = false } =
     templateVersion: release.templateVersion,
     platform: "linux/arm64",
     source,
-    journeys: ["node", "cloudflare"],
+    journeys: historicalVersion ? ["node", "cloudflare"] : requiredReleaseJourneys(release.version),
     packages,
     images: images.filter((image) => image.platform === "linux/arm64"),
   };
@@ -80,9 +86,11 @@ export async function lifecycleFixture({ indexed = false, historical = false } =
     };
     result.rc5Cutovers = { node: proof, cloudflareLocal: { ...proof } };
   }
-  if (release.version === "1.1.0") {
+  if (["1.1.0", "1.2.0"].includes(release.version)) {
+    const addsGroups = release.version === "1.2.0";
+    const originVersion = addsGroups ? "1.1.0" : "1.0.0";
     const origin = JSON.parse(
-      await readFile(new URL("../release/published-1.0.0.json", import.meta.url)),
+      await readFile(new URL(`../release/published-${originVersion}.json`, import.meta.url)),
     );
     const proof = {
       sourceRevision: origin.sourceRevision,
@@ -96,23 +104,43 @@ export async function lifecycleFixture({ indexed = false, historical = false } =
       stableOutput: "c".repeat(64),
       originalMediaSha256: "d".repeat(64),
       newMediaSha256: "e".repeat(64),
-      migrationsApplied: 0,
+      migrationsApplied: addsGroups ? 1 : 0,
+      ...(addsGroups
+        ? { appliedMigration: "0007_publication_groups", repeatMigrationsApplied: 0 }
+        : {}),
       ledgerFingerprint: "f".repeat(64),
-      upgradedLedgerFingerprint: "f".repeat(64),
+      upgradedLedgerFingerprint: (addsGroups ? "2" : "f").repeat(64),
       restoredLedgerFingerprint: "f".repeat(64),
       schemaFingerprint: "1".repeat(64),
-      upgradedSchemaFingerprint: "1".repeat(64),
+      upgradedSchemaFingerprint: (addsGroups ? "3" : "1").repeat(64),
       restoredSchemaFingerprint: "1".repeat(64),
       oldSdkReads: true,
       thumbnailChecks: true,
     };
-    result.journeys.push(
-      "stable-upgrade-and-restore-node",
-      "stable-upgrade-and-restore-cloudflareLocal",
-    );
+    if (historicalVersion)
+      result.journeys.push(
+        "stable-upgrade-and-restore-node",
+        "stable-upgrade-and-restore-cloudflareLocal",
+      );
     result.stableUpgrades = { node: proof, cloudflareLocal: { ...proof } };
   }
-  await persistAcceptance(directory, inventory, result, "c".repeat(40));
+  const inventorySha256 = await checksum(join(directory, "inventory.json"));
+  const harnessRevision = "c".repeat(40);
+  if (historicalVersion) {
+    await jsonFile(join(directory, "acceptance.json"), {
+      schemaVersion: 1,
+      recordedAt: "2026-11-24T12:00:00.000Z",
+      inventorySha256,
+      harnessRevision,
+      imageSmokePlatforms: release.platforms,
+      consumerPlatform: result.platform,
+      remotePublicationPerformed: false,
+      realDeploymentVerified: false,
+      acceptance: result,
+    });
+  } else {
+    await persistAcceptance(directory, { inventorySha256, harnessRevision, result });
+  }
   const changelog = `# Changelog\n\n## ${release.version}\n\n- Important change; [upgrade](docs/compatibility.md).\n`;
   await writeFile(join(root, "CHANGELOG.md"), changelog);
   const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
@@ -205,6 +233,8 @@ export async function lifecycleFixture({ indexed = false, historical = false } =
     root,
     directory,
     inventory,
+    inventorySha256,
+    harnessRevision,
     result,
     changelog,
     notesRevision,

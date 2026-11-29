@@ -6,7 +6,7 @@ Part of the [Lace architecture](README.md).
 
 Publication is an application use case reserved to `content:publish`, which
 only administrators hold in the default role policy ([ADR 0025](../adr/0025-better-auth-role-permissions.md)). It takes the
-entry ID, expected draft revision, actor and an optional idempotency key, and
+entry ID, expected draft revision, actor and an optional idempotency key. Standalone publication
 supplies a build event request that is committed with the mutation and triggers
 a static rebuild ([ADR 0027](../adr/0027-outbox-triggered-rebuild.md)). Detailed
 behavior is in
@@ -32,10 +32,19 @@ then ([ADR 0002](../adr/0002-d1-batches-and-node-transactions.md)):
 3. replaces the entry's route; a path collision rolls back everything;
 4. points `content_entries.published_snapshot_id` at the new snapshot;
 5. increments `published_state.version`;
-6. uses the shared `enqueueEvents` compiler to create or coalesce the supplied
+6. for standalone publication, uses the shared `enqueueEvents` compiler to create or coalesce the supplied
    build event with the version read after that increment;
 7. stores the idempotency result when a key was supplied;
 8. deletes the old published snapshot, whose blocks and references cascade.
+
+For a confirmed collection group, admission also fences the pending member by
+group lease, actor's current publication authority, collection and confirmed
+revision. Each new publication commits its member outcome and public version
+together. An already-current revision completes without a content mutation.
+Committed members are publicly readable while the group remains open. Once
+all members are terminal, fenced closure enqueues or coalesces one ordinary
+publication build at the current public version if any member newly published.
+Closure records the covering receipt and leaves the public version unchanged.
 
 A typed admission miss leaves every dependent write a no-op. Live idempotency
 results take precedence, followed by stale revision, invalid delivered links

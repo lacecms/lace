@@ -7,12 +7,9 @@ import {
   opaqueCursor,
   opaqueTokenSecret,
   opaqueTokenVerifier,
-  packageName,
   publicationIdempotencyKey,
   publicationRequestFingerprint,
 } from "./index.js";
-
-test("exports its package identity", () => expect(packageName).toBe("@lacecms/application"));
 
 test("brands portable opaque values without exposing runtime dependencies", () => {
   expect(opaqueCursor("next-page")).toBe("next-page");

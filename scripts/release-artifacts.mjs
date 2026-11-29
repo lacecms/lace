@@ -108,6 +108,22 @@ export async function sourceFingerprint(root, files) {
   return hash.digest("hex");
 }
 
+export async function snapshotCommittedSource(root, destination, revision) {
+  await mkdir(destination);
+  const archive = `${destination}.tar`;
+  await run("git", ["archive", "--format=tar", `--output=${archive}`, revision], {
+    cwd: root,
+    capture: true,
+  });
+  try {
+    await run("tar", ["-xf", archive, "-C", destination], { capture: true });
+  } finally {
+    await rm(archive, { force: true });
+  }
+  const files = await walk(destination);
+  return { revision, preview: false, fingerprint: await sourceFingerprint(destination, files) };
+}
+
 export async function snapshotSource(root, destination, preview) {
   const revision = await run("git", ["rev-parse", "HEAD"], { cwd: root, capture: true });
   const dirty = Boolean(
@@ -120,20 +136,8 @@ export async function snapshotSource(root, destination, preview) {
     throw new Error(
       "Release requires a clean Git revision; commit changes or use --preview (publication-ineligible)",
     );
+  if (!preview) return snapshotCommittedSource(root, destination, revision);
   await mkdir(destination);
-  if (!preview) {
-    const archive = `${destination}.tar`;
-    await run("git", ["archive", "--format=tar", `--output=${archive}`, revision], {
-      cwd: root,
-      capture: true,
-    });
-    await run("tar", ["-xf", archive, "-C", destination], { capture: true });
-    await rm(archive);
-    const files = await walk(destination);
-    for (const file of files)
-      if (!safeSourcePath(file)) throw new Error(`Excluded committed release input: ${file}`);
-    return { revision, preview: false, fingerprint: await sourceFingerprint(destination, files) };
-  }
   const files = await sourceFiles(root);
   const fingerprint = await sourceFingerprint(root, files);
   for (const file of files) {
@@ -454,8 +458,12 @@ async function smokePackages(snapshot, output, model, records) {
   console.info("Packed imports, declarations, executables, generation and migrations passed");
 }
 
-export async function verifyInventory(directory) {
-  const inventory = await readJson(join(directory, "inventory.json"));
+export async function verifyInventoryWithDigest(directory, expectedDigest) {
+  const bytes = await readFile(join(directory, "inventory.json"));
+  const inventorySha256 = createHash("sha256").update(bytes).digest("hex");
+  if (expectedDigest !== undefined && inventorySha256 !== expectedDigest)
+    throw new Error("Inventory changed during acceptance");
+  const inventory = JSON.parse(bytes);
   const status = await readJson(join(directory, "status.json"));
   if (
     inventory.schemaVersion !== 1 ||
@@ -512,5 +520,9 @@ export async function verifyInventory(directory) {
     expected.publicationEligible !== inventory.publicationEligible
   )
     throw new Error("Inventory completeness/eligibility mismatch");
-  return inventory;
+  return { inventory, inventorySha256 };
+}
+
+export async function verifyInventory(directory) {
+  return (await verifyInventoryWithDigest(directory)).inventory;
 }

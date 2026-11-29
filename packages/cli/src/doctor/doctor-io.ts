@@ -34,6 +34,7 @@ export function boundedProcess(
   args: readonly string[],
   cwd: string,
   signal: AbortSignal,
+  environment: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
@@ -46,7 +47,7 @@ export function boundedProcess(
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
       env: {
-        ...process.env,
+        ...environment,
         CI: "true",
         COREPACK_ENABLE_NETWORK: "0",
         COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",

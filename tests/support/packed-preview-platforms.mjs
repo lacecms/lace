@@ -271,6 +271,8 @@ export async function openNode({ project, scratch, commit, cleanups, intercept }
   cleanups.push(stop);
   const start = async (token, previewEnabled) => {
     if (started) throw new Error("Builder already started");
+    const builderImage = process.env.LACE_TEST_PREVIEW_BUILDER_IMAGE;
+    const requireImageId = process.env.LACE_TEST_PREVIEW_REQUIRE_IMAGE_IDS === "1";
     const env = {
       LACE_API_BASE_URL: runnerOrigin,
       LACE_BUILD_TOKEN: token,
@@ -288,6 +290,7 @@ export async function openNode({ project, scratch, commit, cleanups, intercept }
         "run",
         "-d",
         "--rm",
+        ...(requireImageId ? ["--pull", "never"] : []),
         "--name",
         builder,
         "-p",
@@ -299,11 +302,16 @@ export async function openNode({ project, scratch, commit, cleanups, intercept }
         "-v",
         `${releaseVolume}:/output`,
         ...Object.keys(env).flatMap((key) => ["--env", key]),
-        process.env.LACE_TEST_PREVIEW_BUILDER_IMAGE,
+        builderImage,
       ],
       { env: { ...process.env, ...env }, timeout: 60000 },
     );
     started = true;
+    if (
+      requireImageId &&
+      (await docker("inspect", "--format", "{{.Image}}", builder)) !== builderImage
+    )
+      throw new Error("Packed preview builder image differs from the saved artifact");
     await until(async () => (await fetch(new URL("health", builderOrigin))).ok);
   };
   const sql = (text, ...parameters) => {
@@ -322,6 +330,17 @@ export async function openNode({ project, scratch, commit, cleanups, intercept }
     clock,
     start,
     stop,
+    waitForPreviewCleanup: () =>
+      until(async () => {
+        const idle = await docker(
+          "exec",
+          builder,
+          "node",
+          "-p",
+          "require('node:fs').readdirSync('/work').every(name => !name.startsWith('preview-'))",
+        );
+        return idle === "true";
+      }),
     requestBuilderPreview: () =>
       fetch(new URL("preview", builderOrigin), {
         method: "PUT",

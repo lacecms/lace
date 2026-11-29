@@ -2,7 +2,7 @@
 title: Deploy on Cloudflare
 description: Run the CMS as a Worker with D1 and R2, and deploy the static site separately on Pages.
 kind: guide
-verifiedAgainst: 1.1.0
+verifiedAgainst: 1.2.0
 ---
 
 On Cloudflare, the CMS API and Admin run as a Worker with D1 for content and accounts and a private R2 bucket for media. Your Astro site is a separate static deployment, usually on Cloudflare Pages, that reads published content from the Worker at build time. This guide runs the Worker locally, prepares your account, deploys the Worker and connects the site's deployment.
@@ -47,7 +47,7 @@ Keep remote management credentials in the protected `.lace/cloudflare-operator.e
 
 With split credentials, clear stale inherited and dotenv API tokens, authenticate Wrangler, then provision and configure:
 
-1. Create the resources: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`.
+1. Create the resources: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`. Create the [publication Queue](#enable-bulk-publication) declared by the generated Worker.
 2. Record the D1 ID in `worker/wrangler.jsonc` and the private operator file, and set the Worker var `LACE_PUBLIC_BASE_URL` to its public HTTPS origin with a trailing slash.
 3. Set the authentication secret with at least 32 random bytes: `pnpm exec wrangler secret put LACE_AUTH_SECRET --config worker/wrangler.jsonc`.
 
@@ -65,6 +65,56 @@ pnpm exec lace auth bootstrap --target cloudflare-remote --operator-env .lace/cl
 Preflight is read-only: it validates the selected credentials and runs one `SELECT 1` against the selected D1 database. It does not prove deployment permissions or OAuth membership; `whoami` and your permission review do. Finally create the first administrator at `<LACE_PUBLIC_BASE_URL>admin/` on the remote Worker.
 
 For transactional email, prefer the `resend` provider (it works on Workers Free): set `LACE_EMAIL_PROVIDER` and `LACE_EMAIL_FROM` in the Worker vars and store the key with `wrangler secret put LACE_RESEND_API_KEY`. The `cloudflare` provider needs Workers Paid, an onboarded sending domain and the `send_email` binding. Redeploy, then send a test from **Settings → Email delivery**.
+
+## Enable bulk publication
+
+The CMS Worker sends and consumes messages on one Queue per installation.
+For a new project, use the queue name in the generated `worker/wrangler.jsonc`.
+With the intended account and Queue write permission, create it before deploying:
+
+```sh
+pnpm exec wrangler queues create <name>-publication --config worker/wrangler.jsonc
+```
+
+For an existing installation, install the matching Worker package, apply the
+D1 migrations and add the following top-level `queues` settings to the
+operator-owned Wrangler file. Replace `<name>` with your project's name in
+both places. Keep the minute cron active and redeploy the Worker.
+
+```jsonc
+"queues": {
+  "producers": [{ "binding": "PUBLICATION_QUEUE", "queue": "<name>-publication" }],
+  "consumers": [{
+    "queue": "<name>-publication",
+    "max_batch_size": 1,
+    "max_batch_timeout": 0,
+    "max_concurrency": 1,
+    "max_retries": 3,
+    "retry_delay": 5
+  }]
+}
+```
+
+Locally, `pnpm cf:db:migrate` followed by `pnpm cf:dev` runs the queue
+through Wrangler's emulator. A signed-in administrator can check
+`GET /api/v1/admin/publication-groups/config` for availability and the
+100-entry limit. An installation without the producer binding can still
+publish individual entries and read retained group results.
+
+If an accepted group stalls, check that the same Queue lists the CMS Worker
+as its consumer, that the minute cron runs and that backup has resumed.
+Look for `publication-group` events by group ID in Worker logs. A
+`notification_failed` or `retry` event leaves the operation recoverable from
+D1. The group status gives per-entry outcomes and the covering build receipt.
+Follow that receipt in Builds for deployment status.
+
+Before rolling back, set `LACE_PUBLICATION_ADMISSION` to `"paused"` in
+Worker vars and deploy with the compatible consumer and cron still active.
+Wait for `SELECT count(*) FROM publication_groups WHERE closed_at IS NULL`
+to return zero on the installation's D1 database. Verify the covering builds
+have finished and resolve any failed build before removing the binding or
+reverting the Worker. Use the coordinated backup and restore procedure for a
+database rollback. Remove the pause var to accept new groups after resuming.
 
 ## Enable media thumbnails
 

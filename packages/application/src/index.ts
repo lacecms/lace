@@ -1,4 +1,4 @@
-// Directory dependencies: shared ← ports ← content, media, accounts, builds, outbox, configuration; content, ports, shared ← preview.
+// Directory dependencies: shared ← ports ← content, media, accounts, backup, builds, outbox, configuration; content, ports, shared ← preview.
 export const packageName = "@lacecms/application";
 
 /** Build-export page failures the HTTP boundary maps to stable responses. */
@@ -35,6 +35,7 @@ export * from "./ports/content.js";
 export * from "./ports/media.js";
 export * from "./ports/media-thumbnails.js";
 export * from "./ports/builds.js";
+export * from "./ports/backup.js";
 export * from "./ports/security.js";
 export * from "./ports/preview.js";
 export * from "./ports/preview-access.js";
@@ -85,6 +86,10 @@ export * from "./accounts/oauth.js";
 export * from "./accounts/import-tokens.js";
 export * from "./accounts/settings.js";
 
+// Backup
+export * from "./backup/coordinator.js";
+export * from "./backup/use-cases.js";
+
 // Builds
 export * from "./builds/export-pages.js";
 export * from "./builds/use-cases.js";
@@ -121,3 +126,12 @@ export * from "./preview/maintenance.js";
 export * from "./preview/manifest.js";
 export * from "./preview/artifacts.js";
 export * from "./preview/delivery-maintenance.js";
+
+export type * from "./ports/publication-groups.js";
+export * from "./content/publication-group-access.js";
+export {
+  preparePublicationGroupAdmission,
+  MAX_PUBLICATION_SELECTION,
+} from "./content/publication-selection.js";
+export { processPublicationMember, advancePublicationGroup } from "./content/publication-member.js";
+export { PublicationPrerequisiteError } from "./content/publication-prerequisite.js";

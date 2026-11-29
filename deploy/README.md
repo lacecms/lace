@@ -1,6 +1,8 @@
 # Reference VPS deployment
 
-`docker-compose.yml` runs the current repository as a single-site VPS installation. It uses `apps/site` as the read-only source for the fixed-command builder; Step 23 will replace this source with the generated project. Install Docker Compose, copy the variables below into an ignored `.env`, then run `docker compose up --build -d`. Migrations and bucket creation run as one-off services before the API starts. The public proxy listens on `LACE_HTTP_PORT` (default 8080); put TLS termination in front of it and set `LACE_PUBLIC_BASE_URL` to the resulting public origin with a trailing slash.
+`docker-compose.yml` runs a single-site VPS installation from this checkout. The fixed-command builder mounts `apps/site` as read-only source. For a generated project, follow the [Node deployment guide](../apps/docs/src/content/docs/en/latest/deployment/node.md).
+
+Install Docker Compose, copy the variables below into an ignored `.env`, then run `docker compose up --build -d`. Migrations and bucket creation run as one-off services before the API starts. The public proxy listens on `LACE_HTTP_PORT` (default 8080). Put TLS termination in front of it and set `LACE_PUBLIC_BASE_URL` to the resulting public origin with a trailing slash.
 
 Required `.env` values:
 

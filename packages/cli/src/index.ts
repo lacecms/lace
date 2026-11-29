@@ -1,4 +1,5 @@
 // Directory dependencies: shared ← diagnostics ← upgrade ← blocks ← doctor; import → upgrade, shared; operator → diagnostics, shared.
+// backup → diagnostics, doctor, operator, shared.
 export const packageName = "@lacecms/cli";
 
 export { planUpgrade, presentUpgradePlan } from "./upgrade/upgrade.js";

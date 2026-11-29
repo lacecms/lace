@@ -52,6 +52,7 @@ type FixtureOptions = Partial<
     | "maxBodyBytes"
     | "builds"
     | "buildSite"
+    | "backupCoordinator"
     | "email"
     | "rateLimiter"
     | "sensitiveLimiter"
@@ -59,6 +60,7 @@ type FixtureOptions = Partial<
     | "importActors"
   >
 > & {
+  bulkPublication?: boolean;
   actor?: Actor | null;
   resolveActor?: LaceAppInput["actors"]["resolve"];
   ready?: boolean;
@@ -80,6 +82,7 @@ export { admin, editor };
 
 export async function fixture({
   actor = admin,
+  bulkPublication = false,
   adminPreview,
   apiDocsEnabled,
   publicBaseUrl = "https://lace.test/",
@@ -95,6 +98,7 @@ export async function fixture({
   models,
   blocks = [],
   builds,
+  backupCoordinator,
   security,
   buildSite,
   email,
@@ -140,6 +144,12 @@ export async function fixture({
   const seedProfile = (id: string, displayName: string, role: Role) =>
     seedSqliteActorProfile(sqlite.connection, id, displayName, role);
   for (const role of ["admin", "editor", "viewer"] as const) seedProfile(role, "", role);
+  if (bulkPublication && actor)
+    sqlite.connection
+      .prepare(
+        "insert into user (id,name,email,email_verified,role,disabled,created_at,updated_at) values (?, '', ?, 1, ?, 0, 1, 1)",
+      )
+      .run(actor.id, actor.id + "@lace.test", actor.role);
   if (actor !== null) seedProfile(actor.id, "", actor.role);
   const storage = new InMemoryObjectStorage();
   const content = new ContentUseCases({
@@ -182,6 +192,7 @@ export async function fixture({
   const securityPort =
     security === undefined ? undefined : fakePort<SecurityService>("SecurityService", security);
   const app = createLaceApp({
+    ...(bulkPublication && { publicationGroups: store.publicationGroups }),
     ...(adminPreview === undefined ? {} : { adminPreview }),
     ...(apiDocsEnabled === undefined ? {} : { apiDocsEnabled }),
     ...(auth === undefined ? {} : { auth }),
@@ -198,6 +209,7 @@ export async function fixture({
     references: new ContentReferenceUseCases(store),
     ...(buildSite === undefined ? {} : { buildSite }),
     ...(builds === undefined ? {} : { builds }),
+    ...(backupCoordinator === undefined ? {} : { backupCoordinator }),
     ...(securityPort === undefined
       ? {}
       : {
