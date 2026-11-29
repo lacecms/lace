@@ -18,7 +18,9 @@ The generated `README.md` is a short index of requirements (Node `>=24.12.0` and
 
 This generator creates ownership template `0.53.0` with exact `1.1.0` package and image coordinates (`pnpm create lace@1.1.0`, npm channel `latest`). These coordinates become downloadable only after owner publication; repository acceptance uses the exact locally prepared artifacts, and registry availability is not implied. Configuration changes use guarded sync; adding a model or custom block requires site-owned routes and renderers, and incompatible structural changes to populated models need deliberate migration planning. A real Cloudflare account deployment and a real VPS installation remain release-gate work.
 
-Generation stages a complete tree beside the target. For an existing allowed directory, it briefly moves that directory to a sibling `.lace-backup-*` path and restores it if publication fails. If a filesystem error prevents cleanup or restoration, the command prints the exact staging or backup path. Inspect that path, move the backup to the original target if necessary, and remove leftover staging files only after confirming the target is intact.
+Generation stages the project files beside the target. In an existing allowed directory, it adds the staged paths in place and leaves `.git`, `README.md`, and `LICENSE` where they are. If another process occupies a generated path, the command stops and reports the conflict.
+
+If the command reports partial output, compare the paths it lists with the retained staging files. Preserve any later edits, move aside only the listed generated files, and remove generated directories only when empty. Retry once the target contains only the allowed entries, or generate in a separate empty directory. If the process stops before printing paths, look for the sibling `.<target-name>.lace-stage-*` directory and preserve any files whose origin is uncertain. Inspect leftover staging directories before removing them.
 
 For repository development:
 

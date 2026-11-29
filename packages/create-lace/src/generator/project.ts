@@ -1,15 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import {
-  cp,
-  lstat,
-  mkdtemp,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateExistingSite } from "../site/existing.js";
@@ -17,18 +7,19 @@ import { siteRecord } from "../site/modes.js";
 import type { SiteRecord, SiteSelection } from "../site/modes.js";
 import { TEMPLATE_FILES, TEMPLATE_VERSION } from "../template/inventory.js";
 import { renderForSite } from "../template/render.js";
+import { errorMessage, GeneratorError } from "./error.js";
+import { publishInPlace } from "./publication.js";
+import { inspectTarget, sameTarget } from "./target.js";
 
-const ALLOWED_EXISTING = new Set([".git", "README.md", "LICENSE"]);
 const TEMPLATE_ROOT = fileURLToPath(new URL("../../templates/", import.meta.url));
+const MANIFEST_PATH = ".lace/manifest.json";
 
 export interface GenerateOptions {
   readonly target: string;
   readonly cloudflare?: boolean;
   /** Site mode; defaults to the starter. */
   readonly site?: SiteSelection;
-  /** Used by tests to inject a failure after moving an existing target aside. */
-  readonly afterBackup?: () => Promise<void>;
-  /** Used by tests to inject a failure while the original target is still in place. */
+  /** Used by tests to pause after staging and before final target validation. */
   readonly beforePublish?: () => Promise<void>;
 }
 
@@ -50,51 +41,6 @@ export interface ProjectManifest {
       { readonly owner: "user" } | { readonly owner: "managed"; readonly sha256: string }
     >
   >;
-}
-
-export class GeneratorError extends Error {
-  public constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "GeneratorError";
-  }
-}
-
-async function maybeStat(path: string): Promise<Awaited<ReturnType<typeof lstat>> | undefined> {
-  try {
-    return await lstat(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
-async function validateTarget(
-  target: string,
-): Promise<{ path: string; entries: string[]; exists: boolean }> {
-  const path = resolve(target);
-  const parent = await maybeStat(dirname(path));
-  if (parent === undefined || !parent.isDirectory()) {
-    throw new GeneratorError(`Parent directory does not exist: ${dirname(path)}`);
-  }
-  const stat = await maybeStat(path);
-  if (stat === undefined) return { path, entries: [], exists: false };
-  if (stat.isSymbolicLink() || !stat.isDirectory()) {
-    throw new GeneratorError(`Target must be a regular directory: ${path}`);
-  }
-  const entries = await readdir(path);
-  for (const entry of entries) {
-    if (!ALLOWED_EXISTING.has(entry)) {
-      throw new GeneratorError(`Target contains unsupported entry: ${entry}`);
-    }
-    const entryStat = await lstat(join(path, entry));
-    if (entryStat.isSymbolicLink()) {
-      throw new GeneratorError(`Allowed entry must not be a symbolic link: ${entry}`);
-    }
-    if (entry === ".git" ? !entryStat.isDirectory() && !entryStat.isFile() : !entryStat.isFile()) {
-      throw new GeneratorError(`Allowed entry has an unsupported type: ${entry}`);
-    }
-  }
-  return { path, entries, exists: true };
 }
 
 function packageName(target: string): string {
@@ -131,23 +77,25 @@ async function resolveSite(target: string, site: SiteSelection): Promise<SiteSel
   }
 }
 
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+async function cleanStage(stage: string): Promise<string | undefined> {
+  try {
+    await rm(stage, { recursive: true, force: true });
+    return undefined;
+  } catch (error) {
+    return `Staging directory remains at ${stage}. Inspect it before removal. Cleanup error: ${errorMessage(error)}`;
+  }
 }
 
-/** Generate in a sibling directory, then publish the completed tree. */
+/** Stage the generated files beside the target before publishing them. */
 export async function generateProject(options: GenerateOptions): Promise<GeneratedProject> {
-  const { path: target, entries, exists } = await validateTarget(options.target);
+  const target = resolve(options.target);
+  const original = await inspectTarget(target);
   const site = await resolveSite(target, options.site ?? { mode: "starter" });
-  const readmePreserved = entries.includes("README.md");
+  const readmePreserved = original.entries.some(({ name }) => name === "README.md");
   const stage = await mkdtemp(join(dirname(target), `.${basename(target)}.lace-stage-`));
-  let backup: string | undefined;
-  let published = false;
-  let stageExists = true;
+  const addedPaths: string[] = [];
   try {
-    for (const entry of entries) {
-      await cp(join(target, entry), join(stage, entry), { recursive: true, dereference: false });
-    }
+    const stagedFiles: string[] = [];
     const files: Record<string, { owner: "user" } | { owner: "managed"; sha256: string }> = {};
     for (const file of TEMPLATE_FILES) {
       if (file.cloudflare && !options.cloudflare) continue;
@@ -166,6 +114,7 @@ export async function generateProject(options: GenerateOptions): Promise<Generat
       const output = join(stage, file.path);
       await mkdir(dirname(output), { recursive: true });
       await writeFile(output, bytes, { flag: "wx" });
+      stagedFiles.push(file.path);
       if (file.metadata) continue;
       files[file.path] =
         file.owner === "managed"
@@ -181,68 +130,47 @@ export async function generateProject(options: GenerateOptions): Promise<Generat
       ),
     };
     await mkdir(join(stage, ".lace"), { recursive: true });
-    await writeFile(join(stage, ".lace/manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, {
+    await writeFile(join(stage, MANIFEST_PATH), `${JSON.stringify(manifest, null, 2)}\n`, {
       flag: "wx",
     });
     await options.beforePublish?.();
 
-    // Recheck immediately before publication in case another process changed the target.
-    const current = await validateTarget(target);
-    if (current.exists !== exists || current.entries.join("\0") !== entries.join("\0")) {
-      throw new GeneratorError("Target changed while generation was in progress.");
+    if (!sameTarget(original, await inspectTarget(target))) {
+      throw new GeneratorError(`Target changed while generation was in progress: ${target}`);
     }
-    if (exists) {
-      backup = join(dirname(target), `.${basename(target)}.lace-backup-${randomUUID()}`);
-      await rename(target, backup);
-      await options.afterBackup?.();
+    const result = {
+      path: target,
+      manifest,
+      readmePreserved,
+      cloudflare: options.cloudflare === true,
+    };
+    if (original.identity === undefined) {
+      await rename(stage, target);
+      return result;
     }
-    await rename(stage, target);
-    stageExists = false;
-    published = true;
-    if (backup !== undefined) {
-      try {
-        await rm(backup, { recursive: true });
-      } catch (cleanupError) {
-        return {
-          path: target,
-          manifest,
-          readmePreserved,
-          cloudflare: options.cloudflare === true,
-          warning: `Project was created, but the original backup remains at ${backup}. Inspect it before removal. Cleanup error: ${errorMessage(cleanupError)}`,
-        };
-      }
-      backup = undefined;
-    }
-    return { path: target, manifest, readmePreserved, cloudflare: options.cloudflare === true };
+
+    await publishInPlace({
+      target,
+      identity: original.identity,
+      stage,
+      files: [...stagedFiles, MANIFEST_PATH],
+      addedPaths,
+    });
+    const warning = await cleanStage(stage);
+    return warning === undefined ? result : { ...result, warning };
   } catch (error) {
-    const recover: string[] = [];
-    if (!published && backup !== undefined) {
-      try {
-        await rename(backup, target);
-        backup = undefined;
-      } catch (restoreError) {
-        recover.push(
-          `Original project remains at ${backup}; move it back to ${target}. Restore error: ${errorMessage(restoreError)}`,
-        );
-      }
-    }
-    if (stageExists) {
-      try {
-        await rm(stage, { recursive: true, force: true });
-      } catch (cleanupError) {
-        recover.push(
-          `Staging directory remains at ${stage}; remove it after inspection. Cleanup error: ${errorMessage(cleanupError)}`,
-        );
-      }
-    }
-    if (backup !== undefined && published) {
-      recover.push(
-        `Original project backup remains at ${backup}; inspect and remove it when safe.`,
-      );
-    }
-    throw new GeneratorError(
-      `Generation failed: ${errorMessage(error)}${recover.length ? `\n${recover.join("\n")}` : ""}`,
-      { cause: error },
-    );
+    const recovery =
+      addedPaths.length === 0
+        ? await cleanStage(stage)
+        : [
+            `Partial output at ${target}. Staging directory retained at ${stage}.`,
+            "Paths added by this run (a file may be incomplete):",
+            ...addedPaths.map((path) => `  - ${path}`),
+            "Inspect these paths against the staging files and preserve any later edits. Move aside only the listed generated files and remove listed directories only when empty. Retry once the target contains only allowed entries.",
+          ].join("\n");
+    const message = `Generation failed: ${errorMessage(error)}`;
+    throw new GeneratorError(recovery === undefined ? message : `${message}\n${recovery}`, {
+      cause: error,
+    });
   }
 }

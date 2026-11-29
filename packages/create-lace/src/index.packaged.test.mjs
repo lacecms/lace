@@ -276,28 +276,6 @@ test.each([false, true])(
   },
 );
 
-test.each(["beforePublish", "afterBackup"])(
-  "failed generation preserves README at %s",
-  async (hook) => {
-    const parent = await root();
-    const target = join(parent, "cms");
-    await mkdir(target);
-    const original = Buffer.from("# Existing\r\nKeep unchanged");
-    await writeFile(join(target, "README.md"), original);
-    await expect(
-      generateProject({
-        target,
-        [hook]: async () => {
-          throw new Error("injected failure");
-        },
-      }),
-    ).rejects.toThrow("injected failure");
-    expect(await readFile(join(target, "README.md"))).toEqual(original);
-    expect(await readdir(target)).toEqual(["README.md"]);
-    expect(await readdir(parent)).toEqual(["cms"]);
-  },
-);
-
 test("alpha generation selects exact compatible packages and overridable images", async () => {
   const parent = await root();
   const project = await generateProject({ target: join(parent, "alpha-site") });
@@ -371,26 +349,6 @@ test("CLI validates commands and init only accepts a literal dot", async () => {
   expect(await readdir(join(cwd, "second-site"))).toContain("site");
   expect(out.join("")).toContain(cwd);
   expect(err.join("")).toContain("Usage:");
-});
-
-test("failed publication restores the exact original tree", async () => {
-  const parent = await root();
-  const target = join(parent, "existing-site");
-  await mkdir(target);
-  await writeFile(join(target, "LICENSE"), "original license\n");
-  await expect(
-    generateProject({
-      target,
-      afterBackup: async () => {
-        throw new Error("injected publish error");
-      },
-    }),
-  ).rejects.toThrow("injected publish error");
-  expect(await readdir(target)).toEqual(["LICENSE"]);
-  expect(await readFile(join(target, "LICENSE"), "utf8")).toBe("original license\n");
-  expect(
-    (await readdir(parent)).filter((file) => file.startsWith(`.${basename(target)}.lace-`)),
-  ).toEqual([]);
 });
 
 test("staging failure leaves the existing target unchanged", async () => {

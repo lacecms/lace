@@ -25,6 +25,14 @@ Create a project with `pnpm create lace <dir>`, which runs `create-lace`. The us
 
 Use at most one site-mode flag. Without one, a terminal asks for the mode (default: existing site at `..` when the parent directory is an Astro project, otherwise starter); without a terminal the starter is generated. Exit codes: `0` success, `1` generation failed, `2` usage error, including two mode flags or a missing path. See [Getting started](../../getting-started/).
 
+When initializing an allowed existing directory, `create-lace` adds project files in place and preserves `.git`, `README.md`, and `LICENSE`, including edits made during generation. If the command stops after adding some files, follow the [recovery steps](#recover-an-interrupted-initialization).
+
+### Recover an interrupted initialization
+
+1. Inspect the generated paths listed by the command and compare them with the retained staging files. After an abrupt interruption, look for the sibling `.<target-name>.lace-stage-*` directory.
+2. Preserve later edits and any files whose origin is uncertain. Move aside only the confirmed generated output and remove generated directories only when empty. Leave `.git`, `README.md`, and `LICENSE` in place if they were already present.
+3. Retry once the target contains only the allowed entries, or create the project in a separate empty directory. Inspect leftover staging directories before removing them.
+
 ## lace commands
 
 | Command                     | Purpose                                                                                                                                                                                               | Targets                                                    | Guide                                                                |
