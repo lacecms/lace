@@ -2,11 +2,11 @@ import type { PublicationGroupPageDto } from "@lacecms/contracts";
 import type { AdminClient } from "../../shared/api/index.js";
 
 export type PublicationItem = PublicationGroupPageDto["items"][number];
-export const resultPageSize = 20;
+const resultPageSize = 20;
 
-// Fetch every bounded page so hidden failures remain selected even before the
-// administrator expands the result list. Counts and receipt come from the first
-// page; if it was still open, the next poll reconciles the whole group.
+// Fetch every bounded page before showing the full group and selecting failures
+// for review. Counts and receipt come from the first page; if it was still open,
+// the next poll reconciles the whole group.
 export async function loadPublicationResults(client: AdminClient, modelKey: string, group: string) {
   const first = await client.loadPublicationGroup(modelKey, group, undefined, resultPageSize);
   const items = [...first.items];

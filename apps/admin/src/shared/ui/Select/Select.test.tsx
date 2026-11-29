@@ -22,7 +22,8 @@ test("chooses an option from the keyboard", async () => {
   expect(trigger).toHaveTextContent("Select an option");
   trigger.focus();
   await user.keyboard("{Enter}");
-  await user.click(await screen.findByRole("option", { name: "Published" }));
+  await screen.findByRole("option", { name: "Published" });
+  await user.keyboard("{End}{Enter}");
   expect(change).toHaveBeenCalledWith("published");
   expect(trigger).toHaveTextContent("Published");
 });

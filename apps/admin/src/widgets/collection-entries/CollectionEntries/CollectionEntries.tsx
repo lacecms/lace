@@ -36,6 +36,7 @@ import { EmptyState } from "../../../shared/ui/EmptyState/index.js";
 import { ErrorState } from "../../../shared/ui/ErrorState/index.js";
 import { pageClass } from "../../../shared/ui/layout/index.js";
 import { LoadingState } from "../../../shared/ui/LoadingState/index.js";
+import { NativeSelect } from "../../../shared/ui/NativeSelect/index.js";
 import { CollectionFilters } from "../CollectionFilters/index.js";
 import { CollectionPublication } from "../CollectionPublication/index.js";
 import { EntryListTable } from "../EntryListTable/index.js";
@@ -188,11 +189,11 @@ export function CollectionEntries({
         role="group"
       >
         {model.listOptions?.sortableFields?.length ? (
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
             <span>Sort</span>
-            <select
+            <NativeSelect
               aria-label="Sort entries"
-              className="h-9 w-48 min-w-0 max-w-full truncate rounded-md border border-input bg-background px-3"
+              className="w-48"
               value={sort.replace(/^-/, "")}
               onChange={(event) =>
                 change({
@@ -213,7 +214,7 @@ export function CollectionEntries({
                   {label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             <Button
               type="button"
               variant="outline"

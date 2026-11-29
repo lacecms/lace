@@ -233,18 +233,23 @@ connection drops during confirmation, choose **Recover confirmed submission**
 to retrieve the original attempt.
 
 **Publication results** shows the published, already current, failed and
-pending counts. Results remain available for seven days after completion,
-including entries hidden by a filter or removed since submission. Successful
-and already-current rows leave the selection. For a failed row, follow its
-diagnostic, edit and save the draft, then return to the collection. Deselect any
-failures you want to skip and choose **Review publication** to check the latest
-revisions before confirming a new attempt.
+pending counts. The progress bar counts published, already current and failed
+entries as processed and compares them with the total selected. Scroll the
+page to review the full list, including entries hidden by a filter or removed
+since submission. Results remain available for seven days after completion.
+Successful and already-current rows leave the selection. For a failed row,
+follow its diagnostic, edit and save the draft, then return to the collection.
+Deselect any failures you want to skip and choose **Review publication** to check
+the latest revisions before confirming a new attempt. To close a completed
+group's results, select **Dismiss results** (the × in the upper-right corner).
 
 Published entries become available to the API as they finish. When the group
 closes, Lace requests one covering site build if it published any new revision.
-Follow **View builds** for deployment progress. A provider acknowledgement
-means the provider received the request. A successful covering build confirms
-deployment.
+The results show the covering build's status separately. **View builds** opens
+the ten most recent builds, or all recorded builds if there are fewer than ten.
+Use **Load more builds** below the table to see older records. A provider
+acknowledgement means the provider received the request. A successful covering
+build confirms deployment.
 
 ## Resolve conflicts and check builds
 

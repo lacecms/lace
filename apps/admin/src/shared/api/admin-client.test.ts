@@ -50,6 +50,19 @@ test("reads validated build history and sends administrator build commands", asy
   ).rejects.toBeInstanceOf(AdminClientError);
 });
 
+test("only sends the build page limit when requested and encodes the continuation", async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({ items: [] }));
+  const client = createAdminClient(fetcher);
+  await client.listBuilds(undefined, 10);
+  await client.listBuilds("older+/=", 10);
+  await client.listBuilds();
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    "/api/v1/admin/site-builds?limit=10",
+    "/api/v1/admin/site-builds?after=older%2B%2F%3D&limit=10",
+    "/api/v1/admin/site-builds",
+  ]);
+});
+
 test("rejects malformed responses and maps API errors with their request ID", async () => {
   await expect(
     createAdminClient(async () => Response.json({ unexpected: true })).listModels(),
