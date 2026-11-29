@@ -81,6 +81,21 @@ pnpm spec:validate
 
 `acceptance:release` requires a complete publication-eligible inventory and verifies all archive checksums. It runs the extracted generator and installs exactly those tarballs in a temporary project, then loads the saved images and checks immutable IDs, platform and provenance labels. The full journey uses the host's corresponding Linux platform (arm64 or amd64). Both-platform preparation smoke results remain in the inventory; one consumer run does not claim two-platform end-to-end coverage.
 
+Run the command from a clean, reviewed Git commit. Commit staged, unstaged and
+untracked source changes first. The harness snapshots that commit into a
+disposable directory, installs its frozen workspace graph with its pinned
+pnpm version and rebuilds host probes there. The receipt's `harnessRevision`
+identifies that commit. The inventory's source revision identifies the
+candidate build and can be earlier.
+
+The saved candidate also supplies the generator, tarballs and platform-specific
+API and builder images for protected preview. Acceptance exercises the preview
+protocol on packed Node and local Worker. It then checks disabled settings,
+successful opt-in and withdrawal with persistent state across generated Node
+development, Node VPS and local Worker deployments. The local Worker uses D1
+and R2 with the GitHub provider stub. The verification record tracks the
+owner's real deployment checks for the exact candidate.
+
 The same command is the complete onboarding feedback regression suite for the candidate. After the journeys below it checks that the packed generator reproduces the reviewed byte-stable snapshots and runs, with only the inventory's generator, archives and image IDs: the static-site preview of a generated `--cloudflare` project, the dev/manual/automatic publication visibility journey, the existing-Astro consumer (connection guide, `lace add block`, safe rich text, styling hooks, public media, block edits across rerun/update), the packed Cloudflare consumer journey (generated Worker bundle with the packaged admin, local D1/R2, browser setup, hook failure/recovery, restart persistence) and the upgrade of the retained latest published-template fixtures to the candidate template. It then runs the field-trial regressions: block reorder/insert/duplicate/remove/undo in the packed admin through save, reload, publication, export and the served Compose release; the packed Astro loader through a compressing proxy that weakens the ETag; builder source diagnostics on the existing-site consumer in Compose production with the loaded images; credential separation with the packed CLI; Pages deployment tracking of the packed Worker against a loopback Pages API stub; and the development, production and Cloudflare guide command contracts. The receipt lists these journeys. Local stubs never stand in for a real Cloudflare account; the owner's real-account checks are listed in the verification record.
 
 Only the temporary installation substitutes relative tarball references/overrides. The delivered templates and archives stay unchanged, and source-workspace resolution is rejected. The runner checks setup/login, all five blocks, media upload/reuse, external media URLs, roles, anonymous/build-token denial, later-draft isolation, a served Compose release, terminal failed build, explicit retry, and database/object/static persistence after service recreation. Failed-build testing temporarily supplies a random invalid build token and accelerates only the disposable outbox's retry availability; production retry count and policy stay unchanged. No renderer or deployment patch is needed.
@@ -202,12 +217,20 @@ prerequisite to commit it and the linked documentation, then push that notes
 commit. This is separate from GitHub authentication; no artifact rebuild is
 required because the version tag still selects the saved inventory source.
 
-New `acceptance:release` runs atomically save `acceptance.json` in the artifact
-directory only after all journeys and temporary-environment cleanup succeed.
-Commit the reviewed acceptance scripts before recording their revision. Existing
-reports are not overwritten; preserving temp projects prevents a success receipt.
-A current set therefore already contains `acceptance.json`; go straight to the
-GitHub commands below.
+Successful `acceptance:release` runs atomically save `acceptance.json` with
+`schemaVersion: 2` after every required journey passes, temporary resources are
+cleaned up and the original inventory digest and archive checksums are
+reverified. Each required journey ID appears once. Choose a separate artifact
+directory to rerun a set that already has a receipt.
+
+GitHub finalization of a new or draft release requires a version 2 receipt.
+Import, verification of a matching published release and cleanup still accept
+historical version 1 receipts with their original bytes and validation rules.
+For an unpublished set with version 1 evidence, preserve its directory. Copy
+its verified `inventory.json`, `status.json`, `packages/` and `images/` to a
+separate artifact directory and run `release:verify` and `acceptance:release`
+on the copy. A draft with a conflicting acceptance attachment requires
+explicit reconciliation before resuming.
 
 Before finalizing, confirm the inventory source revision exists on GitHub:
 

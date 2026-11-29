@@ -6,10 +6,12 @@ import {
 } from "./journeys/list-settings-mcp-proxy.mjs";
 import { backupComposeJourney } from "./journeys/backup-compose.mjs";
 import { stableUpgrade } from "./journeys/stable-upgrade.mjs";
+import { packedPreviewJourney } from "./journeys/packed-preview.mjs";
 import { pinAcceptancePnpm } from "./acceptance-pnpm.mjs";
+import { packedOperationsCases, runAcceptanceVerification } from "./acceptance-verification.mjs";
 import { verifyPrebuiltWorkspace } from "./ci-workspace-build.mjs";
+import { createReleaseJourneyRecorder } from "./release-journeys.mjs";
 import { acquireArtifactLock } from "./release-lock.mjs";
-import { persistAcceptance } from "./release-evidence.mjs";
 import {
   gifFixtureFrames,
   imageDeliveryJourney,
@@ -74,7 +76,7 @@ const timeoutMs = 5 * 60_000;
 const secretValues = new Set();
 const temporaryPaths = [];
 let releaseLock;
-let pendingAcceptance;
+let releaseResult;
 let composeProject;
 let composeCwd;
 const capturedDiagnostics = [];
@@ -2180,9 +2182,18 @@ async function restorePublishedBaseline(session) {
  * The onboarding feedback consumer journeys after the Node consumer, in order.
  * Both the workspace suite (`all`) and exact-artifact acceptance (`release`) run them.
  */
-async function feedbackJourneys(parent, context, session, tarballs, upgradeOperations) {
+async function feedbackJourneys(
+  parent,
+  context,
+  session,
+  tarballs,
+  upgradeOperations,
+  record = () => {},
+) {
   await cloudflarePagesSmoke(context, tarballs);
+  record("cloudflare-pages-preview");
   await publicationVisibilityJourney(context, session, { request, run, secretValues });
+  record("publication-visibility");
   await existingSiteJourney(parent, {
     generator: generatorBin,
     installPackedConsumer: (target) => installPackedConsumer(target, tarballs),
@@ -2190,21 +2201,18 @@ async function feedbackJourneys(parent, context, session, tarballs, upgradeOpera
     secretValues,
     workspace,
   });
+  record("existing-astro");
   await cloudflareConsumerJourney(parent, cloudflareOperations(tarballs));
-  await templateUpgradeJourney(parent, upgradeOperations);
-  for (const output of capturedDiagnostics)
-    assertSecretFree(output, secretValues, "captured diagnostics");
-  return [
-    "snapshots",
-    "node-development-guide-browser",
-    "compose-release",
-    "cloudflare-pages-preview",
-    "publication-visibility",
-    "existing-astro",
+  record(
     "cloudflare-consumer",
     "cloudflare-pages-tracking",
-    "template-upgrade",
-  ];
+    "image-delivery-local-cloudflare-gif-validators",
+    "cloudflare-list-settings-mcp-proxy",
+  );
+  await templateUpgradeJourney(parent, upgradeOperations);
+  record("template-upgrade", "published-template-upgrade", "scenario-guides");
+  for (const output of capturedDiagnostics)
+    assertSecretFree(output, secretValues, "captured diagnostics");
 }
 
 /**
@@ -2233,11 +2241,16 @@ async function credentialsJourney(parent, tarballs) {
  * the existing-site consumer and the credential journey. Pages tracking and the
  * scenario-guide contracts run inside the journeys above.
  */
-async function fieldTrialJourneys(parent, context, session, tarballs) {
+async function fieldTrialJourneys(parent, context, session, tarballs, record = () => {}) {
   const operations = { request, run, secretValues, waitBuild, workspace };
   await blockOrderJourney(context, session, operations);
+  record("block-order");
   await weakEtagJourney(context, session, operations);
-  if (context.shipping) await listSettingsNodeJourney(context, session);
+  record("weak-etag");
+  if (context.shipping) {
+    await listSettingsNodeJourney(context, session);
+    record("list-settings-mcp-proxy", "shipping-secret-scan");
+  }
   await compose("compose-release-down", ["down", "--volumes", "--remove-orphans"], {
     timeoutMs: 3 * 60_000,
   });
@@ -2259,16 +2272,11 @@ async function fieldTrialJourneys(parent, context, session, tarballs) {
     secretValues,
     workspace,
   });
+  record("builder-source-diagnostics");
   await credentialsJourney(parent, tarballs);
+  record("cloudflare-credentials");
   for (const output of capturedDiagnostics)
     assertSecretFree(output, secretValues, "captured diagnostics");
-  return [
-    "scenario-guides",
-    "block-order",
-    "weak-etag",
-    "builder-source-diagnostics",
-    "cloudflare-credentials",
-  ];
 }
 
 async function listSettingsNodeJourney(context, session) {
@@ -2344,7 +2352,7 @@ async function main() {
     throw new Error(`Unknown acceptance phase: ${phase}`);
   }
   // The regression suite counts only real outcomes; observed mismatches must fail it.
-  if (phase === "all" && process.env.LACE_VISIBILITY_OBSERVE === "1")
+  if (["all", "release"].includes(phase) && process.env.LACE_VISIBILITY_OBSERVE === "1")
     throw new Error("The full acceptance cannot run with LACE_VISIBILITY_OBSERVE=1");
   const parent = await mkdtemp(join(tmpdir(), "lace-generated-acceptance-"));
   temporaryPaths.push(parent);
@@ -2355,54 +2363,39 @@ async function main() {
     ]);
     return;
   }
-  await pinAcceptancePnpm(workspace, parent, run);
+  if (phase !== "release") await pinAcceptancePnpm(workspace, parent, run);
   if (phase === "snapshots") {
     await run("build-generator", "pnpm", ["--filter", "create-lace", "build"]);
     await verifySnapshots(parent, process.argv.includes("--update"));
     return;
   }
   if (phase === "release" || phase === "release-mcp") {
-    const args = process.argv.slice(3);
-    if (args.length !== 2 || args[0] !== "--artifacts")
+    const [flag, directory, resultFlag, resultPath, ...extra] = process.argv.slice(3);
+    if (flag !== "--artifacts" || !directory)
       throw new Error("release acceptance requires --artifacts <prepared-directory>");
-    const artifactDirectory = resolve(args[1]);
-    if (
-      (
-        await run("acceptance-harness-clean", "git", [
-          "status",
-          "--porcelain",
-          "--",
-          "scripts",
-          "packages/test-utils",
-        ])
-      ).trim()
-    )
-      throw new Error("Commit reviewed acceptance scripts before recording a harness revision");
-    const harnessRevision = (
-      await run("acceptance-harness-revision", "git", ["rev-parse", "HEAD"])
-    ).trim();
-    releaseLock = await acquireArtifactLock(artifactDirectory, "acceptance");
-    try {
-      await stat(join(artifactDirectory, "acceptance.json"));
-      throw new Error("Acceptance already saved; preserve it or select a separate prepared set");
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+    if (phase === "release" && (resultFlag !== "--result" || !resultPath || extra.length))
+      throw new Error("Run pnpm acceptance:release to launch the committed harness");
+    const artifactDirectory = resolve(directory);
+    if (phase === "release-mcp") {
+      if (resultFlag !== undefined)
+        throw new Error("release-mcp acceptance requires --artifacts <prepared-directory>");
+      releaseLock = await acquireArtifactLock(artifactDirectory, "acceptance");
+      await run("build-release-harness", "pnpm", ["build"]);
     }
-    // Host-side probes import built helpers. Generated projects still install
-    // their runtime dependencies exclusively from the saved artifacts below.
-    await run("build-release-harness", "pnpm", ["build"]);
     const platform = `linux/${process.arch === "arm64" ? "arm64" : "amd64"}`;
     const artifacts = await loadConsumerArtifacts(
-      resolve(args[1]),
+      artifactDirectory,
       join(parent, "extracted"),
       platform,
     );
+    const evidence = createReleaseJourneyRecorder(artifacts.inventory.release.version);
+    const { record } = evidence;
     for (const record of Object.values(artifacts.images)) {
       await run("load-release-image", "docker", [
         "image",
         "load",
         "--input",
-        join(resolve(args[1]), record.file),
+        join(artifactDirectory, record.file),
       ]);
       const metadata = JSON.parse(
         await run("inspect-release-image", "docker", ["image", "inspect", record.imageId]),
@@ -2418,6 +2411,19 @@ async function main() {
       ),
     );
     await verifySnapshots(parent);
+    record("snapshots");
+    if (phase === "release")
+      record(
+        ...(await packedPreviewJourney({
+          parent,
+          generator: artifacts.generator,
+          tarballs: artifacts.tarballs,
+          installPackedConsumer,
+          images: { api: artifacts.images.api.imageId, builder: artifacts.images.builder.imageId },
+          run,
+          sanitize,
+        })),
+      );
     const project = join(parent, "consumer", "acceptance-site");
     await mkdir(dirname(project), { recursive: true });
     await run("packed-generate", "node", [artifacts.generator, "create", project]);
@@ -2430,30 +2436,30 @@ async function main() {
     // Exercise image transforms with the inventory's installed packages before
     // the Compose journey changes the generated project's environment.
     await starterJourney(project);
+    record("packed-starter");
     const context = await prepareCompose(project, parent, artifacts);
     context.shipping = shipping;
     context.sdkTarball = basename(artifacts.tarballs.get("@lacecms/sdk"));
     const stableUpgrades = {};
     if (phase === "release" && artifacts.inventory.release.version === "1.1.0") {
       for (const kind of ["node", "cloudflare"]) {
-        stableUpgrades[kind === "node" ? "node" : "cloudflareLocal"] = await stableUpgrade(
-          parent,
-          kind,
-          {
-            workspace,
-            run,
-            freePort,
-            sanitize,
-            secretValues,
-            images: artifacts.images,
-            generator: artifacts.generator,
-            cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
-            installPackedConsumer: (dir) => installPackedConsumer(dir, artifacts.tarballs),
-          },
-        );
+        const proofKind = kind === "node" ? "node" : "cloudflareLocal";
+        stableUpgrades[proofKind] = await stableUpgrade(parent, kind, {
+          workspace,
+          run,
+          freePort,
+          sanitize,
+          secretValues,
+          images: artifacts.images,
+          generator: artifacts.generator,
+          cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
+          installPackedConsumer: (dir) => installPackedConsumer(dir, artifacts.tarballs),
+        });
+        record("stable-upgrade-and-restore-" + proofKind);
       }
     }
     const session = await nodeJourney(context);
+    record("node-development-guide-browser");
     if (phase === "release-mcp") {
       await productionSmoke(context, session);
       await listSettingsNodeJourney(context, session);
@@ -2463,69 +2469,53 @@ async function main() {
       return;
     }
     await securityJourney(context, session);
+    record("consumer-security-probes");
     await productionSmoke(context, session);
+    record("compose-release");
     await recoveryJourney(context, session);
+    record("compose-build-recovery");
     await persistenceJourney(context, session);
+    record("compose-persistence");
     await inspectShipping(context);
     await imageDeliveryJourney({
       ...session,
       project: context.project,
       proxyBase: `http://127.0.0.1:${context.httpPort}/`,
     });
+    record("gif-proxy-cache", "image-delivery-starter-image-variants-lightbox-links-warm-cache");
     await nodeContractsMediaJourney({ ...session, project: context.project });
+    record("node-contracts-media");
     await restorePublishedBaseline(session);
-    const journeys = await feedbackJourneys(parent, context, session, artifacts.tarballs, {
-      cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
-      generator: generatorBin,
-      run,
-      secretValues,
-      workspace,
-    });
-    journeys.push(
-      ...Object.keys(stableUpgrades).map((kind) => "stable-upgrade-and-restore-" + kind),
-      "node-contracts-media",
-      "consumer-security-probes",
-      "gif-proxy-cache",
-      "image-delivery-starter-image-variants-lightbox-links-warm-cache",
-      "image-delivery-local-cloudflare-gif-validators",
-      "published-template-upgrade",
-    );
-    journeys.push(...(await fieldTrialJourneys(parent, context, session, artifacts.tarballs)));
-    await run(
-      "packed-restore-rotation",
-      "pnpm",
-      [
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.verification.config.mjs",
-        "--project",
-        "operations",
-      ],
+    await feedbackJourneys(
+      parent,
+      context,
+      session,
+      artifacts.tarballs,
       {
+        cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
+        generator: generatorBin,
+        run,
+        secretValues,
+        workspace,
+      },
+      record,
+    );
+    await fieldTrialJourneys(parent, context, session, artifacts.tarballs, record);
+    await runAcceptanceVerification(
+      {
+        stage: "packed-restore-rotation",
+        projects: ["operations"],
+        expectedCases: packedOperationsCases,
+        reportPath: join(parent, "operations-results.json"),
         env: { LACE_VERIFY_PACKED_ROOT: project },
       },
+      run,
     );
-    journeys.push("packed-platform-restore-rotation");
-    journeys.push("list-settings-mcp-proxy", "cloudflare-list-settings-mcp-proxy");
-    if (
-      (await run("acceptance-harness-final-revision", "git", ["rev-parse", "HEAD"])).trim() !==
-        harnessRevision ||
-      (
-        await run("acceptance-harness-final-clean", "git", [
-          "status",
-          "--porcelain",
-          "--",
-          "scripts",
-          "packages/test-utils",
-        ])
-      ).trim()
-    )
-      throw new Error("Acceptance harness changed during the run; no success report recorded");
-    pendingAcceptance = {
-      directory: artifactDirectory,
-      inventory: artifacts.inventory,
+    record("packed-platform-restore-rotation");
+    evidence.assertComplete();
+    releaseResult = {
+      resultPath,
+      inventorySha256: artifacts.inventorySha256,
       result: {
         result: "passed",
         version: artifacts.inventory.release.version,
@@ -2533,12 +2523,11 @@ async function main() {
         platform,
         source: artifacts.inventory.source,
         builds: context.buildEvidence,
-        journeys,
+        journeys: evidence.list(),
         ...(Object.keys(stableUpgrades).length ? { stableUpgrades } : {}),
         packages: artifacts.inventory.packages,
-        images: Object.values(artifacts.images),
+        images: artifacts.inventory.images.filter((image) => image.platform === platform),
       },
-      harnessRevision,
     };
     return;
   }
@@ -2571,87 +2560,14 @@ async function main() {
     return;
   }
   if (phase === "draft-preview") {
-    const sizes = await Promise.all(
-      [...tarballs].map(async ([name, filename]) => [name, (await stat(filename)).size]),
-    );
-    console.info(`Packed Lace tarball bytes ${JSON.stringify(Object.fromEntries(sizes))}`);
-    const project = join(parent, "preview-consumer");
-    const deployments = join(parent, "preview-deployments");
-    const measurements = join(parent, "preview-measurements");
-    await mkdir(measurements);
-    await run("generate-preview", process.execPath, [
-      generatorBin,
-      "create",
-      project,
-      "--cloudflare",
-    ]);
-    // Preview stages the Git tree and excludes .lace. Keep the fixture tarballs in source.
-    await installPackedConsumer(project, tarballs, "vendor");
-    await run("generate-preview-deployments", process.execPath, [
-      generatorBin,
-      "create",
-      deployments,
-      "--cloudflare",
-    ]);
-    await installPackedConsumer(deployments, tarballs, "vendor");
-    const builder = process.env.LACE_ACCEPTANCE_BUILDER_IMAGE;
-    const api = process.env.LACE_ACCEPTANCE_API_IMAGE;
-    const image = builder ?? `lace-preview-acceptance-${randomUUID()}:local`;
-    const apiImage = api ?? `lace-preview-api-${randomUUID()}:local`;
-    try {
-      if (!api)
-        await run(
-          "image-api",
-          "docker",
-          ["build", "-f", "apps/api/Dockerfile", "-t", apiImage, "."],
-          {
-            timeoutMs: 20 * 60_000,
-          },
-        );
-      if (!builder)
-        await run(
-          "image-builder",
-          "docker",
-          ["build", "-f", "apps/builder/Dockerfile", "-t", image, "."],
-          {
-            timeoutMs: 20 * 60_000,
-          },
-        );
-      await run(
-        "packed-draft-preview",
-        "pnpm",
-        [
-          "exec",
-          "vitest",
-          "run",
-          "--config",
-          "vitest.verification.config.mjs",
-          "--project",
-          "packed-draft-preview",
-          "--project",
-          "preview-deployments",
-          "--project",
-          "preview-node-development",
-        ],
-        {
-          env: {
-            LACE_VERIFY_PACKED_ROOT: project,
-            LACE_VERIFY_PREVIEW_DEPLOYMENTS_ROOT: deployments,
-            LACE_TEST_PREVIEW_API_IMAGE: apiImage,
-            LACE_TEST_PREVIEW_BUILDER_IMAGE: image,
-            LACE_TEST_PREVIEW_MEASUREMENTS: measurements,
-          },
-          timeoutMs: 20 * 60_000,
-        },
-      ).then((output) => console.info(sanitize(output)));
-      for (const kind of ["node", "worker"]) {
-        const result = await readFile(join(measurements, `${kind}.json`), "utf8");
-        console.info(`Packed preview measurement ${result}`);
-      }
-    } finally {
-      if (!api) spawnSync("docker", ["image", "rm", apiImage], { stdio: "ignore" });
-      if (!builder) spawnSync("docker", ["image", "rm", image], { stdio: "ignore" });
-    }
+    await packedPreviewJourney({
+      parent,
+      generator: generatorBin,
+      tarballs,
+      installPackedConsumer,
+      run,
+      sanitize,
+    });
     return;
   }
   if (phase === "credentials") {
@@ -2828,15 +2744,11 @@ try {
 }
 
 try {
-  if (!process.exitCode && pendingAcceptance) {
-    const saved = await persistAcceptance(
-      pendingAcceptance.directory,
-      pendingAcceptance.inventory,
-      pendingAcceptance.result,
-      pendingAcceptance.harnessRevision,
-      process.env.LACE_ACCEPTANCE_KEEP_TEMP !== "1",
-    );
-    console.info(JSON.stringify(saved, null, 2));
+  if (!process.exitCode && releaseResult) {
+    if (process.env.LACE_ACCEPTANCE_KEEP_TEMP === "1")
+      throw new Error("Acceptance environment retained; no success report written");
+    const { resultPath, ...result } = releaseResult;
+    await writeFile(resultPath, JSON.stringify(result), { flag: "wx", mode: 0o600 });
   }
 } catch (error) {
   console.error(sanitize(error.message));
