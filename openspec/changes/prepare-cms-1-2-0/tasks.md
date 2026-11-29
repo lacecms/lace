@@ -11,8 +11,13 @@
 
 ## 3. Build and hand off
 
-- [ ] 3.1 From the clean shipping revision, use the pinned pnpm and run `pnpm release:prepare --output .release-artifacts/1.2.0` in a new directory. Use the preparer's completion result to record the source SHA, inventory path and digest, sixteen package archives and four saved platform images.
-- [ ] 3.2 Give the owner the commands below with the actual output path. Record the independent checks and real deployment approvals as pending until their results exist. Keep the source commit accessible to GitHub finalization.
+- [x] 3.1 From the clean shipping revision, use the pinned pnpm and run `pnpm release:prepare --output .release-artifacts/1.2.0` in a new directory. Use the preparer's completion result to record the source SHA, inventory path and digest, sixteen package archives and four saved platform images.
+- [x] 3.2 Give the owner the commands below with the actual output path. Record the independent checks and real deployment approvals as pending until their results exist. Keep the source commit accessible to GitHub finalization.
+
+### Prepared artifact set
+
+On 2026-11-29 the preparer completed from `a55d9ebc5bed229771dc19328f5651e3db83ef5d`.
+It saved sixteen npm archives and four API/builder image archives. Both images passed the built-in smoke on each of linux/amd64 and linux/arm64. The SHA-256 of `.release-artifacts/1.2.0/inventory.json` is `d49ed338446a328e477991441b599339a87a31c70e8665f705da30b2fbe48c0e`. Independent qualification, staging, approval and publication are pending.
 
 ### Owner verification after the build
 
@@ -42,6 +47,7 @@ Use the same directory after acceptance, the real VPS and remote Cloudflare upgr
 
 ```sh
 candidate=.release-artifacts/1.2.0
+git push origin finishing-with-fixes
 pnpm release:publish:npm --artifacts "$candidate"
 pnpm release:publish:images --artifacts "$candidate"
 pnpm release:github --artifacts "$candidate"
