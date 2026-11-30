@@ -279,17 +279,17 @@ The generated project SHALL include documented commands to run its Node developm
 
 ### Requirement: Upgrade instructions start at the latest published template
 
-The generated `.lace/upgrade-instructions.json` SHALL describe the database and configuration steps from the supported published origin to the target template. Template 0.54.0 SHALL start from published 1.1.0 template 0.53.0 and cover coordinated backup and recovery, matching artifacts, the one forward migration on SQLite and D1, configuration checks and rebuilding the site. The managed operations guide SHALL describe the baseline and name only checked-in migrations. The Cloudflare guide SHALL explain provisioning the publication queue, applying producer and consumer configuration to the operator-owned Wrangler file, preserving the optional Images binding, and redeploying. Older published procedures SHALL remain available as release-specific guidance.
+The generated `.lace/upgrade-instructions.json` SHALL describe database and configuration steps from the supported published origin. Template 0.55.0 SHALL start from published 1.2.0 template 0.54.0 and cover coordinated backup and recovery, matching artifacts, explicit zero-step migration on fully migrated SQLite and D1, configuration checks and site rebuild. The managed operations guide SHALL describe the baseline and name only checked-in migrations. Cloudflare guidance SHALL preserve operator-owned Wrangler settings, including the existing publication queue and optional Images binding. The earlier template 0.54.0 instructions for adoption of 0007 and the queue SHALL remain accessible in release-specific guidance.
 
 #### Scenario: Latest published template project reads the next template's instructions
 
-- **WHEN** a synchronized 1.1.0 project plans the upgrade to template 0.54.0
-- **THEN** the instructions identify 0007, the expected one new ledger entry, and the commands for configuration checks, rebuild and recovery on its runtime
+- **WHEN** a synchronized 1.2.0 project plans the upgrade to template 0.55.0
+- **THEN** the instructions identify 0007 as already applied and explain migration, configuration checks, rebuild and recovery on its runtime
 
 #### Scenario: Existing Worker adopts bulk publication
 
-- **WHEN** the owner upgrades a Cloudflare project with a customized Wrangler file
-- **THEN** the file is preserved and the guide identifies the queue and bindings to apply manually alongside the existing configuration
+- **WHEN** an operator follows the earlier 1.1.0 to 1.2.0 upgrade
+- **THEN** the guide identifies the queue and bindings to apply manually and preserves the customized Wrangler file
 
 #### Scenario: A Cloudflare project adopts thumbnails
 

@@ -562,6 +562,14 @@ affected capability specs with publication and local qualification evidence.
 The initial cache state for [RC5 exact-artifact acceptance](../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
 remains unverified.
 
+## CMS 1.2.1 patch preparation
+
+The candidate uses template 0.55.0 and upgrades published 1.2.0 without a
+new migration. It includes admin workspace and publication result improvements,
+build history pagination, and request-to-build diagnostics. Building, exact-artifact
+acceptance, real deployment and restore checks, and publication are pending.
+See the [release runbook](alpha-release.md).
+
 ## Step EX8 — Coordinated backup and recovery
 
 EX8A delivered the CLI for private, verified capture and isolated restore on

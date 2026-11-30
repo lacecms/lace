@@ -124,7 +124,9 @@ Compatibility exists at three boundaries: the database schema version, the
 `lace.config.ts` API version, and the REST/build-export contract version.
 
 - Database changes use the shared baseline and ordered forward migrations.
-  Fully migrated and synchronized 1.1.0 (template 0.53.0) is the direct
+  Fully migrated and synchronized 1.2.0 (template 0.54.0) is the direct
+  upgrade origin for 1.2.1 on Node and Cloudflare. The first and repeated
+  migration checks apply zero steps. Fully migrated and synchronized 1.1.0 (template 0.53.0) is the direct
   upgrade origin for 1.2.0 on Node and Cloudflare. Both apply the single
   forward migration 0007 for collection publication groups. RC5 is the prerelease origin for the published 1.0.0 step
   ([ADR 0035](../adr/0035-stable-rc5-upgrade-origin.md)). Unknown ledger entries

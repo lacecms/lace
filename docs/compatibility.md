@@ -1,9 +1,8 @@
 # Compatibility baseline
 
-Lace 1.2 supports a direct upgrade from fully migrated and synchronized
-`1.1.0` (ownership template `0.53.0`). 1.0.0 installations first follow the
-[published 1.1.0 procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100). RC5 operators first follow the
-[published 1.0.0 upgrade](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md#upgrading-from-rc5).
+Lace 1.2.1 supports a direct upgrade from fully migrated and synchronized
+1.2.0 (ownership template 0.54.0). Earlier installations can follow the
+[1.1.0](#upgrading-from-110), [1.0.0](#upgrading-from-100) or [RC5](#upgrading-from-rc5) procedure to reach the patch origin.
 
 The [historical baseline and dependency audit](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md)
 record the initial tool selection, disposable smoke test and dependency engine metadata.
@@ -39,6 +38,7 @@ mixing artifacts from different versions is unsupported.
 
 | Release | Template | Status |
 | --- | --- | --- |
+| `1.2.1` | `0.55.0` | Source candidate. Artifact build, acceptance, deployment qualification and publication pending. |
 | `1.2.0` | `0.54.0` | [Published 2026-11-29](#120-publication-and-qualification) |
 | `1.1.0` | `0.53.0` | Published direct upgrade origin for 1.2.0 |
 | `1.0.0` | `0.52.0` | Published direct upgrade origin for 1.1.0 |
@@ -174,9 +174,13 @@ plan's 128 MB memory and 50 D1 queries per invocation; staying within its
 10 ms CPU limit is best effort, because one maximal entry can exceed it on
 its own page.
 
+## Upgrading from 1.2.0
+
+Back up and rehearse a coordinated restore with the installed 1.2.0 tools. Adopt template 0.55.0 and matching 1.2.1 CMS packages and images. Keep the existing Worker queue, D1, R2 and optional Images bindings. A fully migrated SQLite or D1 ledger already contains 0007. Run explicit migration twice and expect zero additions both times. Check configuration and original media, deploy the CMS, then update the site packages and rebuild. If cutover fails, restore the matching 1.2.0 deployment and data in isolation. [Operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back)
+
 ## Upgrading from 1.1.0
 
-Back up the 1.1.0 database, private media, configuration, project files and served output together. Adopt template `0.54.0` and the matching packages and images. Apply `0007_publication_groups.sql` once on SQLite or D1. A second migration adds zero entries. For Cloudflare, provision the publication queue and copy the producer and consumer settings into the operator-owned Wrangler file. Deploy the CMS before updating the site's SDK and Astro adapter. Rebuild and verify the site. On failure, restore the coordinated 1.1.0 backup and matching runtime. [Operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
+Back up the 1.1.0 database, private media, configuration, project files and served output together. Adopt template `0.54.0` and the matching packages and images. Apply `0007_publication_groups.sql` once on SQLite or D1. A second migration adds zero entries. For Cloudflare, provision the publication queue and copy the producer and consumer settings into the operator-owned Wrangler file. Deploy the CMS before updating the site's SDK and Astro adapter. Rebuild and verify the site. On failure, restore the coordinated 1.1.0 backup and matching runtime. [1.1.0 backup and upgrade procedure](https://github.com/lacecms/lace/blob/ed655a811f56426512618807d2107b6c8cc363a5/apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
 
 ## Upgrading from 1.0.0
 

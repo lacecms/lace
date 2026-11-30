@@ -35,12 +35,12 @@ The generated root `README.md` is a short index of requirements, layout and thes
 
 ## Prerequisites and generation
 
-Use Node `>=24.12.0`, pnpm `>=12` and Docker Compose. See [tested versions](https://github.com/lacecms/lace/blob/main/docs/compatibility.md#minimum-requirements-and-tested-versions) for verified toolchains. Obtain compatible Lace packages, generator and API/builder image tags from the same release. This project uses ownership template `0.54.0` and Lace `1.2.0` packages and images. Follow the [1.1.0 upgrade procedure](#upgrade-the-cms). The stable npm channel is `latest`. These coordinates become downloadable only after owner publication. Before publication, repository verification uses the exact locally prepared artifacts; ordinary consumers must wait for publication rather than patch dependency references.
+Use Node `>=24.12.0`, pnpm `>=12` and Docker Compose. See [tested versions](https://github.com/lacecms/lace/blob/main/docs/compatibility.md#minimum-requirements-and-tested-versions) for verified toolchains. Obtain compatible Lace packages, generator and API/builder image tags from the same release. This project uses ownership template `0.55.0` and Lace `1.2.1` packages and images. Follow the [1.2.0 upgrade procedure](#upgrade-the-cms). The stable npm channel is `latest`. These coordinates become downloadable only after owner publication. Before publication, repository verification uses the exact locally prepared artifacts; ordinary consumers must wait for publication rather than patch dependency references.
 
 After the owner publishes the complete compatible release set, generate and install:
 
 ```bash
-pnpm create lace@1.2.0 my-site
+pnpm create lace@1.2.1 my-site
 cd my-site
 pnpm install
 pnpm env:prepare
@@ -1004,34 +1004,34 @@ spaces trimmed; tags-only edits request no build.
 
 ## Upgrade the CMS
 
-Start with a fully migrated and synchronized `1.1.0` installation on template
-`0.53.0`. 1.0.0 operators first follow the
-[published 1.1.0 upgrade procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100).
+Start with a fully migrated and synchronized `1.2.0` installation on template
+`0.54.0`. Earlier installations first follow the
+[1.1.0 to 1.2.0 upgrade procedure](https://github.com/lacecms/lace/blob/ed655a811f56426512618807d2107b6c8cc363a5/apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
 
 1. Pause writers, builders and scheduled work. Back up the database, objects,
    configuration, source, lockfiles, managed manifest and last served static
    output together. Verify a private recovery copy.
-2. Generate a pristine 1.2.0 target with the same project name, mode and
-   Cloudflare choice. Run `pnpm dlx @lacecms/cli@1.2.0 upgrade --template <target>`,
+2. Generate a pristine 1.2.1 target with the same project name, mode and
+   Cloudflare choice. Run `pnpm dlx @lacecms/cli@1.2.1 upgrade --template <target>`,
    review conflicts, then rerun with `--apply`. Preserve the existing storage
    and operator configuration. Install the matching CMS packages and image
    overrides.
 3. With conflicting services stopped, run `pnpm db:migrate` on Node and
    `pnpm cf:db:migrate` for local D1. For remote D1 use
    `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`.
-   Only `0007_publication_groups.sql` is pending on a fully migrated 1.1.0 database. A repeat adds zero entries. Check the
+   A fully migrated 1.2.0 ledger already includes `0007_publication_groups.sql`. The first run and repeat both add zero entries. Check the
    existing configuration with the matching content sync command.
 4. Start or redeploy the CMS. Check original sign-in, roles, draft and published
    values, gallery, links and media bytes. Existing images acquire thumbnails on
    request.
 5. Update SDK and Astro packages together after the CMS is ready, rebuild the
    site and verify the served output. On failure, restore the coordinated
-   1.1.0 runtime, database, media, configuration, project files and static
+   1.2.0 runtime, database, media, configuration, project files and static
    output. Verify the recovery before reopening traffic.
 
 <!-- lace-cloudflare: on -->
 
-For an existing Worker, provision the publication queue and merge the generated producer and consumer settings into your own `worker/wrangler.jsonc` before deploying. Preserve existing bindings. Administrative backups are opt-in.
+For an existing Worker, retain the publication queue and its producer and consumer settings in your own `worker/wrangler.jsonc` when redeploying. Preserve existing bindings. Administrative backups are opt-in.
 
 [Enable media thumbnails](lace-cloudflare.md#enable-media-thumbnails) by
 adding the optional Images binding to your Worker configuration.

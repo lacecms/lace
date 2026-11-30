@@ -20,11 +20,13 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     release.version = release.generatorVersion = historicalVersion;
     release.channel = releaseChannel(historicalVersion);
     if (historicalVersion === "1.0.0") release.templateVersion = "0.52.0";
+    if (historicalVersion === "1.2.0") release.templateVersion = "0.54.0";
     if (historicalVersion === "1.1.0") release.templateVersion = "0.53.0";
     release.publishedVersions = release.publishedVersions.filter(
       (version) => version !== historicalVersion,
     );
   }
+  const legacyReceipt = Boolean(historicalVersion && historicalVersion !== "1.2.0");
   const source = { revision: "a".repeat(40), preview: false, fingerprint: "b".repeat(64) };
   const packages = [];
   for (const name of release.packages) {
@@ -66,7 +68,7 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     templateVersion: release.templateVersion,
     platform: "linux/arm64",
     source,
-    journeys: historicalVersion ? ["node", "cloudflare"] : requiredReleaseJourneys(release.version),
+    journeys: legacyReceipt ? ["node", "cloudflare"] : requiredReleaseJourneys(release.version),
     packages,
     images: images.filter((image) => image.platform === "linux/arm64"),
   };
@@ -86,9 +88,9 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     };
     result.rc5Cutovers = { node: proof, cloudflareLocal: { ...proof } };
   }
-  if (["1.1.0", "1.2.0"].includes(release.version)) {
+  if (["1.1.0", "1.2.0", "1.2.1"].includes(release.version)) {
     const addsGroups = release.version === "1.2.0";
-    const originVersion = addsGroups ? "1.1.0" : "1.0.0";
+    const originVersion = { "1.1.0": "1.0.0", "1.2.0": "1.1.0", "1.2.1": "1.2.0" }[release.version];
     const origin = JSON.parse(
       await readFile(new URL(`../release/published-${originVersion}.json`, import.meta.url)),
     );
@@ -108,6 +110,9 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
       ...(addsGroups
         ? { appliedMigration: "0007_publication_groups", repeatMigrationsApplied: 0 }
         : {}),
+      ...(release.version === "1.2.1"
+        ? { appliedMigration: null, repeatMigrationsApplied: 0 }
+        : {}),
       ledgerFingerprint: "f".repeat(64),
       upgradedLedgerFingerprint: (addsGroups ? "2" : "f").repeat(64),
       restoredLedgerFingerprint: "f".repeat(64),
@@ -117,7 +122,7 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
       oldSdkReads: true,
       thumbnailChecks: true,
     };
-    if (historicalVersion)
+    if (legacyReceipt)
       result.journeys.push(
         "stable-upgrade-and-restore-node",
         "stable-upgrade-and-restore-cloudflareLocal",
@@ -126,7 +131,7 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
   }
   const inventorySha256 = await checksum(join(directory, "inventory.json"));
   const harnessRevision = "c".repeat(40);
-  if (historicalVersion) {
+  if (legacyReceipt) {
     await jsonFile(join(directory, "acceptance.json"), {
       schemaVersion: 1,
       recordedAt: "2026-11-24T12:00:00.000Z",

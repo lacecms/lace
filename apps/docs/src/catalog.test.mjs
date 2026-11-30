@@ -53,12 +53,14 @@ describe("current Operations upgrade", () => {
     expect(firstStep).toContain("use the remote owner procedure");
   });
 
-  test("checks the single forward migration and the no-op repeat on both runtimes", () => {
+  test("checks the existing ledger and both no-op migrations on both runtimes", () => {
     const migration = upgrade?.match(/^\d+\. \*\*Migrate the database explicitly\.\*\* (.+)/m)?.[1];
     expect(migration).toContain("Compose:");
     expect(migration).toContain("Local Cloudflare:");
     expect(migration).toContain("Remote Cloudflare:");
-    expect(migration).toContain("only `0007_publication_groups.sql` was applied");
+    expect(migration).toContain(
+      "`0007_publication_groups.sql` is already present, the first run adds zero entries",
+    );
     expect(migration).toContain("a repeat adds zero entries");
   });
 });

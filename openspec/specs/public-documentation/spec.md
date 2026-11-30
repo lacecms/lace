@@ -215,26 +215,26 @@ The public block reference SHALL describe the gallery block: item kinds, the fie
 
 ### Requirement: Upgrade guidance covers only the oldest supported release onward
 
-English/latest, delivered guides and the permanent compatibility guide SHALL explain the direct 1.1.0 to 1.2.0 upgrade. The changelog SHALL link to the permanent compatibility guide, which SHALL state the public contract boundaries and link to the detailed operations procedure. Operators SHALL be able to identify the coordinated backup available on the old release, matching package and image versions, managed template changes, explicit 0007 migration, configuration checks, original-media checks, API-before-SDK adoption, rebuild and coordinated recovery. Guidance SHALL preserve earlier releases' procedures through versioned links and identify the operator-owned Cloudflare queue configuration and optional backup bindings. Publication and real-deployment claims SHALL refer to evidence for that candidate. The guidance SHALL describe lazy thumbnail generation and the optional operator-managed Images binding. English/latest routes SHALL remain available.
+English/latest, delivered guides and the permanent compatibility guide SHALL explain the direct upgrade from 1.2.0 to 1.2.1. The changelog SHALL link to the permanent compatibility guide, which SHALL identify public contract boundaries and link to the detailed operations procedure. Operators SHALL be able to identify coordinated backup on the installed release, matching artifacts, ownership conflicts, explicit migration and configuration checks, original-media checks, CMS-before-SDK deployment, rebuild and coordinated recovery. Guidance SHALL retain existing queue configuration, lazy thumbnail behavior and optional operator-managed Images binding. Earlier procedures SHALL remain reachable through stable links, including the corrected 1.1.0 backup guidance for the step that installs 0007. Publication and real deployment claims SHALL reference evidence for that candidate. English/latest routes SHALL remain available.
 
 #### Scenario: Operator on the oldest supported release upgrades
 
-- **WHEN** a 1.1.0 operator opens the linked procedure
-- **THEN** they can identify template 0.54.0, the single forward migration, the matching recovery point, source ownership, the actions specific to their deployment and the rebuild
+- **WHEN** a fully migrated 1.2.0 operator opens the linked procedure
+- **THEN** they can identify template 0.55.0, the zero-migration expectation on SQLite and D1, the matching recovery point, managed file ownership and their runtime's cutover and rebuild steps
 
 #### Scenario: Reader looks for unsupported upgrade steps
 
-- **WHEN** an operator needs to reach the direct upgrade origin from 1.0.0
-- **THEN** they can follow the published 1.1.0 procedure before continuing with the current procedure. RC5 operators can first follow the published 1.0.0 procedure for that release's five SQL migrations.
+- **WHEN** a reader starts from 1.1.0, 1.0.0 or RC5
+- **THEN** they can follow the earlier published steps in order, including the 1.1.0 backup before the one-migration 1.2.0 upgrade, and then the direct patch procedure
 
 #### Scenario: Reader opens the compatibility guide to upgrade
 
-- **WHEN** the reader needs deployment-specific commands
-- **THEN** the permanent compatibility guide identifies the direct origin, expected migration result and coordinated recovery boundary and links to the full English/latest operations procedure
+- **WHEN** a reader needs deployment-specific commands
+- **THEN** the permanent guide provides the origin, expected ledger result and coordinated recovery boundary and links to the full English/latest operations procedure
 
 #### Scenario: A stable installation is selected
 
-- **WHEN** 1.2.0 has been published and the operator uses the documented default installation
+- **WHEN** 1.2.1 has been published and an operator uses the documented default installation
 - **THEN** the stable generator selects the corresponding stable packages and images
 
 ### Requirement: Reference pages list every public interface item
