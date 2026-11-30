@@ -488,6 +488,53 @@ contract(
 );
 
 contract(
+  "returns the surviving build ID and each publication's committed version",
+  async (runtime, expect) => {
+    const { repository, sql } = await runtime.open({
+      nextId: sequence("publication-build"),
+      resolveModel: resolveRoute,
+    });
+    await seedModels(sql, "posts");
+    for (const id of ["first", "second", "third"]) {
+      await repository.create({
+        entry: entry(id, "posts", { slug: id, updatedAt: 1 }),
+        mediaReferences: [],
+      });
+    }
+    const idempotency = {
+      actorId: editor.id,
+      fingerprint: publicationRequestFingerprint("fingerprint"),
+      key: publicationIdempotencyKey("first-request"),
+    };
+    const command = { ...publish("first", 1, 10, "first-original"), idempotency };
+    const first = await repository.publish(command);
+    const pending = await sql.get<{ id: string }>("select id from outbox_events");
+    expect(first).toMatchObject({ eventId: pending!.id, targetVersion: 1 });
+    const second = await repository.publish(publish("second", 1, 20));
+    expect(second).toMatchObject({ eventId: pending!.id, targetVersion: 2 });
+    const [claimed] = await repository.claimSiteBuilds({ limit: 1, now: unixMilliseconds(5020) });
+    expect(claimed).toMatchObject({ buildId: pending!.id, targetVersion: 2 });
+
+    const third = await repository.publish(publish("third", 1, 5030));
+    const next = await sql.get<{ id: string }>(
+      "select id from outbox_events where locked_at is null",
+    );
+    expect(next!.id).not.toBe(pending!.id);
+    expect(third).toMatchObject({ eventId: next!.id, targetVersion: 3 });
+    await repository.publish(publish("first", 1, 5040, "first-latest"));
+    expect(await repository.publish(command)).toEqual({
+      entry: first.entry,
+      outcome: "replayed",
+      status: "published",
+    });
+    expect((await repository.load({ entryId: first.entry.id }))?.published?.id).toBe(
+      "first-latest",
+    );
+    expect(await repository.publishedContentVersion()).toBe(4);
+  },
+);
+
+contract(
   "replays an idempotent publication once and refuses a changed fingerprint",
   async (runtime, expect) => {
     const harness = await runtime.open({ resolveModel: resolveRoute });

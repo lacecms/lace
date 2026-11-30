@@ -3,6 +3,13 @@
 Important changes and required upgrade actions; preparation alone does not
 announce publication. See [release status and evidence](docs/alpha-release.md).
 
+## 1.2.1
+
+- The Content overview fits collection cards to the available space. Collection tables keep titles and statuses visible on smaller screens, and dark mode gives controls and keyboard focus clearer contrast.
+- Bulk publication shows the full ordered result list, progress and individual outcomes. Build history loads ten records at a time.
+- Operators can follow a REST or MCP content mutation from its request ID to the committed event and covering site build. The operations guide also clarifies backup and recovery before upgrading.
+- Upgrade from 1.2.0 with template `0.55.0` and matching packages and images. A fully migrated SQLite or D1 database applies zero migrations. [Upgrade procedure](docs/compatibility.md#upgrading-from-120)
+
 ## 1.2.0
 
 - Publish selected collection entries together and review or retry individual failures in the admin.

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import catalog, { validateCatalog } from "./catalog.mjs";
@@ -26,6 +26,45 @@ const guideBody = [
   "- [CLI](../reference/cli-environment/)",
   "",
 ].join("\n");
+
+describe("current Operations upgrade", () => {
+  const operations = sections(
+    readFileSync(new URL("./content/docs/en/latest/operations/index.md", import.meta.url), "utf8"),
+  );
+  const origin = JSON.parse(
+    readFileSync(new URL("../../../release/upgrade-origin.json", import.meta.url), "utf8"),
+  );
+  const originVersion = origin.generator.split("@")[1];
+  const upgrade = operations.find(({ heading }) => heading === "Upgrade and roll back")?.text;
+
+  test("requires the migrated and synchronized direct origin in the prerequisites", () => {
+    const prerequisites = operations.find(({ heading }) => heading === "Before you start")?.text;
+    expect(prerequisites).toContain(
+      `a fully migrated and synchronized **${originVersion}** installation (template ${origin.templateVersion})`,
+    );
+  });
+
+  test("starts with isolated recovery procedures pinned to the installed release", () => {
+    const firstStep = upgrade?.match(/^1\. (.*(?:\n {3}.*)*)/m)?.[1];
+    const guide = `https://github.com/lacecms/lace/blob/v${originVersion}/packages/create-lace/templates/docs/lace-operations.md`;
+    expect(firstStep).toContain(`Back up and verify an isolated restore with ${originVersion}`);
+    expect(firstStep).toContain(`](${guide}#coordinated-sqlite-and-object-storage-backup)`);
+    expect(firstStep).toContain(`](${guide}#local-d1r2-snapshot-and-remote-owner-procedure)`);
+    expect(firstStep).toContain("use the remote owner procedure");
+  });
+
+  test("checks the existing ledger and both no-op migrations on both runtimes", () => {
+    const migration = upgrade?.match(/^\d+\. \*\*Migrate the database explicitly\.\*\* (.+)/m)?.[1];
+    expect(migration).toContain("Compose:");
+    expect(migration).toContain("Local Cloudflare:");
+    expect(migration).toContain("Remote Cloudflare:");
+    expect(migration).toContain(
+      "`0007_publication_groups.sql` is already present, the first run adds zero entries",
+    );
+    expect(migration).toContain("a repeat adds zero entries");
+  });
+});
+
 describe("documentation identity", () => {
   test("rejects an unknown default", () =>
     expect(() => validateCatalog({ ...catalog, defaultVersion: "old" })).toThrow("Unknown"));

@@ -2,7 +2,7 @@ import type { LaceAppInput } from "../index.js";
 import { expect, test } from "vitest";
 import { sensitiveRequestLimit } from "../index.js";
 import { OAuthConnectionUseCases } from "@lacecms/application";
-import { actorId, unixMilliseconds } from "@lacecms/domain";
+import { actorId, contentEntryId, contentModelKey, unixMilliseconds } from "@lacecms/domain";
 
 import { admin, fixture, json } from "../test-support/app-harness.js";
 
@@ -141,7 +141,16 @@ test("MCP routing preserves protocol responses, actor rate context and one safe 
       },
       fetch: async (_request, actor, completed) => {
         expect(actor.id).toBe("admin");
-        completed({ tool: "save_draft", outcome: "success" });
+        completed({
+          tool: "save_draft",
+          outcome: "success",
+          mutation: {
+            operation: "save",
+            entryId: contentEntryId("saved-entry"),
+            modelKey: contentModelKey("posts"),
+            mutationOutcome: "committed",
+          },
+        });
         return new Response('{"jsonrpc":"2.0","result":{}}', {
           headers: { "content-type": "application/json" },
         });
@@ -172,6 +181,11 @@ test("MCP routing preserves protocol responses, actor rate context and one safe 
   expect(logs).toHaveLength(1);
   expect(logs[0]).toMatchObject({
     actorId: "admin",
+    requestId: response.headers.get("x-request-id"),
+    entryId: "saved-entry",
+    modelKey: "posts",
+    operation: "save",
+    mutationOutcome: "committed",
     tool: "save_draft",
     outcome: "success",
     path: "/mcp",

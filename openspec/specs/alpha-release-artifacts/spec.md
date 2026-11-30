@@ -335,3 +335,44 @@ The CMS 1.1.0 release plan SHALL select all sixteen public npm packages at `1.1.
 #### Scenario: Evidence comes from a different artifact set
 - **WHEN** an operator presents a receipt for 1.0.0, a preview build or a different 1.1.0 inventory
 - **THEN** it cannot qualify the selected 1.1.0 inventory
+
+### Requirement: CMS 1.2.0 selects one stable artifact set
+
+The 1.2.0 definition SHALL select sixteen public npm packages on `latest`, the API and builder images for linux/amd64 and linux/arm64, generator template 0.54.0 and GitHub tag v1.2.0. Candidate coordinates in packages, images, block requirements, generated projects and current documentation SHALL agree. Published 1.1.0 SHALL be recorded with its immutable identities. The build handoff SHALL identify the source revision, inventory and pending qualification steps.
+
+#### Scenario: The owner builds without separate verification
+
+- **WHEN** preparation succeeds from the clean shipping commit
+- **THEN** the owner receives the complete local inventory, package and image archives and commands to verify and publish those same files
+- **AND** the handoff reports independent acceptance and live publication as pending
+
+#### Scenario: Preparation fails partway
+
+- **WHEN** the full build cannot finish a required package or image stage
+- **THEN** the release tooling reports the failure and the handoff identifies the incomplete build without claiming a complete candidate
+
+### Requirement: Maintained 1.2.0 release status distinguishes publication and deployment evidence
+
+The maintained 1.2.0 release record SHALL identify its publication date, tag, source revision, inventory SHA-256 and supporting public release reports. Compatibility and roadmap readers SHALL be able to find that record. Each claim about artifact acceptance or real deployment and coordinated restore SHALL cite evidence for the corresponding version and environment. A historical preparation handoff SHALL retain the status it reported at handoff time.
+
+#### Scenario: A maintainer determines what shipped
+
+- **WHEN** a maintainer follows the current 1.2.0 release references
+- **THEN** the references identify published tag `v1.2.0`, template 0.54.0 and the source revision of the artifact inventory
+- **AND** the local acceptance receipt, npm publication report and image publication report identify the same artifact set
+
+#### Scenario: Real-environment evidence has not been supplied
+
+- **WHEN** publication and local acceptance are verified but a 1.2.0 owner result for a real VPS or remote Cloudflare deployment and restore is unavailable
+- **THEN** the record reports publication and the documented local coverage and identifies that environment's qualification as unverified
+- **AND** a prior release's owner attestation cannot satisfy that check
+
+### Requirement: CMS 1.2.1 selects one stable patch artifact set
+
+The release definition SHALL select all fifteen public scoped packages and `create-lace` at 1.2.1 on npm `latest`, template 0.55.0, the API and builder images tagged 1.2.1 on linux/amd64 and linux/arm64, and regular GitHub release v1.2.1. Package, runtime, block, generator, image and current guide coordinates SHALL agree. Published history SHALL include 1.2.0 and preserve its immutable release record.
+
+#### Scenario: Owner receives source preparation
+
+- **WHEN** the 1.2.1 source changes are ready for the owner
+- **THEN** the handoff supplies commands for clean-source preparation, verification, exact-artifact acceptance, registry dry runs, publication and GitHub finalization using one inventory
+- **AND** build, qualification and publication status reflect only operations actually performed

@@ -102,6 +102,7 @@ export function createPublicationGroupRoutes({ actors, capabilities }: RouteCont
         );
         switch (result.kind) {
           case "accepted":
+            c.set("lace.publicationGroup", { modelKey, groupId: result.groupId });
             return response(
               publicationGroupReceiptSchema,
               { groupId: result.groupId },

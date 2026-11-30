@@ -26,6 +26,9 @@ test("manual sorting reports the next API sort and marks busy rows", async () =>
   );
 
   const table = await screen.findByRole("table", { name: "Posts entries" });
+  const scrollRegion = screen.getByRole("region", { name: "Posts entries table" });
+  expect(scrollRegion).toContainElement(table);
+  expect(scrollRegion).toHaveAttribute("tabindex", "0");
   expect(table).toHaveAttribute("aria-busy", "true");
   expect(within(table).getByText("1,200")).toBeInTheDocument();
   expect(within(table).getByText("first-post")).toBeInTheDocument();

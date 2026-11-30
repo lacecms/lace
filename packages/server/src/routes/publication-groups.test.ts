@@ -18,8 +18,9 @@ function submit(selection = selected, key = "review-1") {
 }
 test("durable route-less admission replays a lost response and pages the original selection", async () => {
   let actor: Actor = admin;
-  const { app, sqlite } = await fixture({
+  const { app, sqlite, logs } = await fixture({
     bulkPublication: true,
+    maxBodyBytes: 16384,
     resolveActor: async () => actor,
     models: [defineCollection({ key: "posts", version: 1 })],
   });
@@ -28,11 +29,42 @@ test("durable route-less admission replays a lost response and pages the origina
   const first = await json(app, path, submit());
   expect(first.response.status).toBe(202);
   const id = first.body.groupId;
-  expect(await json(app, path, submit([...selected].reverse()))).toMatchObject({
+  const replay = await json(app, path, submit([...selected].reverse()));
+  expect(replay).toMatchObject({
     response: { status: 202 },
     body: { groupId: id },
   });
-  expect((await json(app, path, submit(selected.slice(1)))).response.status).toBe(409);
+  const larger = await json(
+    app,
+    path,
+    submit(
+      Array.from({ length: 100 }, (_, index) => ({
+        entryId: `private-selection-${index}`,
+        revision: 1,
+      })),
+      "private-large-key",
+    ),
+  );
+  expect(larger.response.status).toBe(202);
+  const correlation = (response: Response) =>
+    logs.find((record) => record.requestId === response.headers.get("x-request-id"));
+  for (const request of [first, replay, larger]) {
+    expect(correlation(request.response)).toEqual({
+      actorId: "admin",
+      durationMs: expect.any(Number),
+      method: "POST",
+      path,
+      status: 202,
+      requestId: request.response.headers.get("x-request-id"),
+      operation: "submitPublicationGroup",
+      modelKey: "posts",
+      groupId: request.body.groupId,
+    });
+  }
+  const refused = await json(app, path, submit(selected.slice(1)));
+  expect(refused.response.status).toBe(409);
+  expect(correlation(refused.response)).not.toHaveProperty("groupId");
+  expect(JSON.stringify(logs)).not.toMatch(/private-selection-|private-large-key|review-1/);
   const read = path + "/" + id;
   const page = await json(app, read + "?limit=1");
   expect(page.body).toMatchObject({

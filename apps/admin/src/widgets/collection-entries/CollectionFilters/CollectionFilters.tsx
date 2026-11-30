@@ -14,6 +14,7 @@ import {
 } from "../../../entities/content/index.js";
 import { Button } from "../../../shared/ui/Button/index.js";
 import { Input } from "../../../shared/ui/Input/index.js";
+import { NativeSelect } from "../../../shared/ui/NativeSelect/index.js";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +24,6 @@ import {
   DialogTitle,
 } from "../../../shared/ui/Dialog/index.js";
 
-const selectClass = "h-9 rounded-md border border-input bg-background px-3 text-sm";
 const labels: Record<string, string> = {
   contains: "Contains",
   eq: "Equals",
@@ -123,9 +123,9 @@ export function CollectionFilters({
         >
           <label className="grid gap-1 text-sm">
             Field
-            <select
+            <NativeSelect
               aria-label="Field"
-              className={selectClass}
+              className="[&>select]:border-control-border"
               value={key}
               onChange={(event) => {
                 const next = event.target.value;
@@ -143,13 +143,13 @@ export function CollectionFilters({
                   {model.fields[key]?.label ?? key}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           <label className="grid gap-1 text-sm">
             Operator
-            <select
+            <NativeSelect
               aria-label="Operator"
-              className={selectClass}
+              className="[&>select]:border-control-border"
               value={op}
               onChange={(event) => {
                 setOp(event.target.value);
@@ -161,21 +161,21 @@ export function CollectionFilters({
                   {labels[op]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </label>
           {op === "eq" || op === "contains" ? (
             control === "boolean" ? (
               <label className="grid gap-1 text-sm">
                 Value
-                <select
+                <NativeSelect
                   aria-label="Value"
-                  className={selectClass}
+                  className="[&>select]:border-control-border"
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
                 >
                   <option value="false">No</option>
                   <option value="true">Yes</option>
-                </select>
+                </NativeSelect>
               </label>
             ) : (
               <label className="grid gap-1 text-sm">

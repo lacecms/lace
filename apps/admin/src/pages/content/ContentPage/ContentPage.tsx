@@ -13,7 +13,8 @@ import {
   technicalDetails,
   useAdminClient,
 } from "../../../shared/api/index.js";
-import { formatAbsoluteTime, formatRelativeTime } from "../../../shared/lib/index.js";
+import { cn, formatAbsoluteTime, formatRelativeTime } from "../../../shared/lib/index.js";
+import { Badge } from "../../../shared/ui/Badge/index.js";
 import { EmptyState } from "../../../shared/ui/EmptyState/index.js";
 import { ErrorState } from "../../../shared/ui/ErrorState/index.js";
 import { pageClass } from "../../../shared/ui/layout/index.js";
@@ -21,12 +22,16 @@ import { LoadingState } from "../../../shared/ui/LoadingState/index.js";
 import { Skeleton } from "../../../shared/ui/Skeleton/index.js";
 
 const cardClass =
-  "relative grid content-start gap-3 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-accent/40";
+  "relative flex min-w-0 flex-col gap-2 rounded-lg border border-card-border bg-card px-4 py-3 wrap-anywhere text-card-foreground shadow-xs transition-colors duration-(--duration-fast) hover:bg-accent/40";
 // Stretches the card title link over the whole card for a larger target.
 const cardLinkClass =
-  "font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg after:content-['']";
-const gridClass = "m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3";
-const sectionHeadingClass = "m-0 text-sm font-medium text-muted-foreground";
+  "text-card-foreground after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:outline-(length:--focus-ring-width) focus-visible:after:outline-offset-(--focus-ring-offset) focus-visible:after:outline-solid focus-visible:after:outline-ring";
+const gridClass =
+  "m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,max(16.5rem,40%)),1fr))] gap-3 p-0 @min-[61.75rem]/content:grid-cols-[repeat(auto-fit,minmax(16.5rem,1fr))]";
+const cardTitleClass = "m-0 text-card-title font-semibold";
+const cardDetailsClass = "m-0 text-meta text-muted-foreground";
+const cardBadgeClass = "text-(length:--text-meta) leading-(--text-meta--line-height)";
+const modelItemClass = "grid min-w-0 wrap-anywhere";
 
 function modelLabel(model: Pick<ContentModelDto, "key" | "label">) {
   return model.label ?? model.key;
@@ -41,9 +46,11 @@ export function ContentPage() {
   const collections = models.data?.items.filter((model) => model.kind === "collection") ?? [];
   const globals = models.data?.items.filter((model) => model.kind === "global") ?? [];
   return (
-    <section className={pageClass} aria-labelledby="content-title">
+    <section
+      className={cn(pageClass, "@container/content max-w-[66.25rem] gap-5")}
+      aria-labelledby="content-title"
+    >
       <h1 id="content-title">Content</h1>
-      <p>Pages, collections and site-wide globals defined in your site configuration.</p>
       {models.isPending ? <LoadingState label="Loading content models" lines={3} /> : undefined}
       {models.error === null ? undefined : (
         <ErrorState
@@ -59,12 +66,12 @@ export function ContentPage() {
       ) : undefined}
       {pages.length === 0 ? undefined : (
         <section aria-labelledby="pages-title" className="grid scroll-mt-4 gap-3" id="pages">
-          <h2 className={sectionHeadingClass} id="pages-title">
+          <h2 className="m-0" id="pages-title">
             Pages
           </h2>
           <ul className={gridClass}>
             {pages.map((model) => (
-              <li className="grid" key={model.key}>
+              <li className={modelItemClass} key={model.key}>
                 <SingletonCard model={model} />
               </li>
             ))}
@@ -73,12 +80,12 @@ export function ContentPage() {
       )}
       {collections.length === 0 ? undefined : (
         <section aria-labelledby="collections-title" className="grid gap-3">
-          <h2 className={sectionHeadingClass} id="collections-title">
+          <h2 className="m-0" id="collections-title">
             Collections
           </h2>
           <ul className={gridClass}>
             {collections.map((model) => (
-              <li className="grid" key={model.key}>
+              <li className={modelItemClass} key={model.key}>
                 <CollectionCard model={model} />
               </li>
             ))}
@@ -87,12 +94,12 @@ export function ContentPage() {
       )}
       {globals.length === 0 ? undefined : (
         <section aria-labelledby="globals-title" className="grid scroll-mt-4 gap-3" id="globals">
-          <h2 className={sectionHeadingClass} id="globals-title">
+          <h2 className="m-0" id="globals-title">
             Globals
           </h2>
           <ul className={gridClass}>
             {globals.map((model) => (
-              <li className="grid" key={model.key}>
+              <li className={modelItemClass} key={model.key}>
                 <SingletonCard model={model} />
               </li>
             ))}
@@ -139,23 +146,25 @@ function SingletonCard({ model }: { readonly model: ContentModelDto }) {
     <article className={cardClass}>
       <div className="flex items-start justify-between gap-2">
         <div className="grid min-w-0 gap-0.5">
-          <Link
-            className={cardLinkClass}
-            params={{ entryId: entry.id, modelKey: model.key }}
-            to="/content/$modelKey/$entryId"
-          >
-            {label}
-          </Link>
+          <h3 className={cardTitleClass}>
+            <Link
+              className={cardLinkClass}
+              params={{ entryId: entry.id, modelKey: model.key }}
+              to="/content/$modelKey/$entryId"
+            >
+              {label}
+            </Link>
+          </h3>
           {model.path === undefined ? undefined : (
-            <span className="truncate font-mono text-xs text-muted-foreground">{model.path}</span>
+            <span className={`${cardDetailsClass} font-mono`}>{model.path}</span>
           )}
           {model.kind === "global" && model.description !== undefined ? (
-            <span className="text-xs text-muted-foreground">{model.description}</span>
+            <span className={cardDetailsClass}>{model.description}</span>
           ) : undefined}
         </div>
-        <EntryStatusBadge status={entry.status} />
+        <EntryStatusBadge className={cardBadgeClass} status={entry.status} />
       </div>
-      <p className="m-0 text-xs text-muted-foreground">
+      <p className={`${cardDetailsClass} mt-auto pt-1`}>
         Edited{" "}
         <time dateTime={entry.updatedAt} title={formatAbsoluteTime(entry.updatedAt)}>
           {formatRelativeTime(entry.updatedAt)}
@@ -182,34 +191,48 @@ function CollectionCard({ model }: { readonly model: ContentModelDto }) {
   const { totals } = overview.data;
   return (
     <article className={cardClass}>
-      <div className="grid min-w-0 gap-0.5">
-        <Link className={cardLinkClass} params={{ modelKey: model.key }} to="/content/$modelKey">
-          {label}
-        </Link>
-        {isRouteLessCollection(model) ? undefined : (
-          <span className="truncate font-mono text-xs text-muted-foreground">{model.route}</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <h3 className={cardTitleClass}>
+          <Link className={cardLinkClass} params={{ modelKey: model.key }} to="/content/$modelKey">
+            {label}
+          </Link>
+        </h3>
+        {totals.all > 0 && (
+          <p className={`${cardDetailsClass} tabular-nums`}>
+            {totals.all} {totals.all === 1 ? "entry" : "entries"}
+          </p>
         )}
       </div>
-      <p className="m-0 text-2xl font-semibold tabular-nums">
-        {totals.all}{" "}
-        <span className="text-sm font-normal text-muted-foreground">
-          {totals.all === 1 ? "entry" : "entries"}
-        </span>
-      </p>
-      <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        {(
-          [
-            ["Published", totals.published],
-            ["Changed", totals.changed],
-            ["Draft", totals.draft],
-          ] as const
-        ).map(([name, count]) => (
-          <div className="flex gap-1" key={name}>
-            <dt>{name}</dt>
-            <dd className="m-0 font-medium text-foreground tabular-nums">{count}</dd>
-          </div>
-        ))}
-      </dl>
+      {!isRouteLessCollection(model) && (
+        <p className={`${cardDetailsClass} font-mono`}>{model.route}</p>
+      )}
+      {totals.all === 0 ? (
+        <p className={`${cardDetailsClass} mt-auto pt-1`}>No entries</p>
+      ) : (
+        <ul
+          aria-label="Entry status counts"
+          className={`${cardDetailsClass} mt-auto flex min-h-6 list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 pt-1 tabular-nums`}
+        >
+          {totals.published > 0 && <li>{totals.published} published</li>}
+          {totals.changed > 0 && (
+            <li>
+              <Badge
+                className={`${cardBadgeClass} bg-accent text-accent-foreground`}
+                variant="secondary"
+              >
+                {totals.changed} changed
+              </Badge>
+            </li>
+          )}
+          {totals.draft > 0 && (
+            <li>
+              <Badge className={cardBadgeClass} variant="warning">
+                {totals.draft} {totals.draft === 1 ? "draft" : "drafts"}
+              </Badge>
+            </li>
+          )}
+        </ul>
+      )}
     </article>
   );
 }

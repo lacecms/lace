@@ -17,12 +17,25 @@ const failed = {
   error: "provider_failed" as const,
 };
 
-test("admin loads older history and can inspect and retry a failed build there", async () => {
+function buildHistory(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    ...failed,
+    id: `build-${count - index}`,
+    targetVersion: count - index + 3,
+  }));
+}
+
+test("admin loads 23 builds in order and can inspect and retry the oldest one", async () => {
   const user = userEvent.setup();
-  const newest = { ...failed, id: "new-build", targetVersion: 5, status: "succeeded" as const };
-  const listBuilds = vi.fn(async (after?: string) =>
-    after === undefined ? { items: [newest], nextCursor: "older" } : { items: [failed] },
-  );
+  const builds = buildHistory(23);
+  const listBuilds = vi.fn(async (after?: string, limit = builds.length) => {
+    const start = Number(after ?? 0);
+    const end = start + limit;
+    return {
+      items: builds.slice(start, end),
+      ...(end < builds.length && { nextCursor: String(end) }),
+    };
+  });
   const retryBuild = vi.fn(async () => ({
     coalesced: false,
     eventId: "event-2",
@@ -38,10 +51,25 @@ test("admin loads older history and can inspect and retry a failed build there",
     }),
   );
   const table = await screen.findByRole("table", { name: "Build history" });
-  expect(table).toHaveTextContent("v5");
+  const versionButtons = () =>
+    within(table).getAllByRole("button", { name: /View build for version/u });
+  const more = screen.getByRole("button", { name: "Load more builds" });
+  expect(table.parentElement?.nextElementSibling).toContainElement(more);
+  expect(versionButtons()).toHaveLength(10);
+  await user.click(more);
+  await waitFor(() => expect(versionButtons()).toHaveLength(20));
   await user.click(screen.getByRole("button", { name: "Load more builds" }));
-  await user.click(await within(table).findByRole("button", { name: "View build for version 4" }));
-  expect(listBuilds).toHaveBeenLastCalledWith("older");
+  await waitFor(() => expect(versionButtons()).toHaveLength(23));
+  expect(versionButtons().map((button) => button.getAttribute("aria-label"))).toEqual(
+    builds.map(({ targetVersion }) => `View build for version ${targetVersion}`),
+  );
+  expect(listBuilds.mock.calls).toEqual([
+    [undefined, 10],
+    ["10", 10],
+    ["20", 10],
+  ]);
+  expect(screen.queryByRole("button", { name: "Load more builds" })).toBeNull();
+  await user.click(within(table).getByRole("button", { name: "View build for version 4" }));
   const detail = await screen.findByRole("region", { name: "Build details" });
   expect(detail).toHaveTextContent("provider-1");
   expect(detail).toHaveTextContent("The build provider failed.");
@@ -49,6 +77,23 @@ test("admin loads older history and can inspect and retry a failed build there",
   await user.click(within(detail).getByRole("button", { name: "Retry build" }));
   await waitFor(() => expect(retryBuild).toHaveBeenCalledWith("build-1"));
   expect(await screen.findByRole("status")).toHaveTextContent("version 4 queued");
+});
+
+test.each([0, 4, 10])("shows all %i builds without a continuation", async (count) => {
+  renderRoute(
+    "/builds",
+    staticSessionSource({ id: "admin-1", role: "admin" }),
+    stubClient({ listBuilds: async () => ({ items: buildHistory(count) }) }),
+  );
+  if (count === 0) {
+    expect(await screen.findByRole("region", { name: "No builds yet" })).toBeVisible();
+  } else {
+    const table = await screen.findByRole("table", { name: "Build history" });
+    expect(within(table).getAllByRole("button", { name: /View build for version/u })).toHaveLength(
+      count,
+    );
+  }
+  expect(screen.queryByRole("button", { name: "Load more builds" })).toBeNull();
 });
 
 test("build polling follows fresh cursors when new history arrives", async () => {
@@ -77,7 +122,10 @@ test("build polling follows fresh cursors when new history arrives", async () =>
     .getAllByRole("button", { name: /View build for version/u })
     .map((button) => button.getAttribute("aria-label"));
   expect(versions).toEqual([6, 5, 4].map((version) => `View build for version ${version}`));
-  expect(listBuilds.mock.calls.slice(-2)).toEqual([[undefined], ["new-boundary"]]);
+  expect(listBuilds.mock.calls.slice(-2)).toEqual([
+    [undefined, 10],
+    ["new-boundary", 10],
+  ]);
 }, 10_000);
 
 test("builds keeps available rows and restarts an invalid continuation", async () => {
@@ -107,7 +155,11 @@ test("builds keeps available rows and restarts an invalid continuation", async (
   expect(screen.getByRole("table", { name: "Build history" })).toHaveTextContent("v4");
   await user.click(screen.getByRole("button", { name: "Restart list" }));
   expect(await screen.findByRole("table", { name: "Build history" })).toHaveTextContent("v4");
-  expect(listBuilds.mock.calls).toEqual([[undefined], ["former"], [undefined]]);
+  expect(listBuilds.mock.calls).toEqual([
+    [undefined, 10],
+    ["former", 10],
+    [undefined, 10],
+  ]);
 });
 
 test("viewer can inspect history without build controls", async () => {

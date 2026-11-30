@@ -215,23 +215,27 @@ The public block reference SHALL describe the gallery block: item kinds, the fie
 
 ### Requirement: Upgrade guidance covers only the oldest supported release onward
 
-English/latest, delivered guides and the permanent compatibility guide SHALL identify 1.0.0 as the supported direct upgrade origin for 1.1.0, with the published RC5 to 1.0.0 procedure available as release-specific history. The current operator guidance SHALL cover coordinated backups, matching artifacts, managed-file adoption, explicit forward migration verification with zero pending migrations on fully migrated SQLite and D1, configuration checks, original-media verification, a site rebuild and backup-based recovery. It SHALL describe lazy thumbnail generation, the optional operator-managed Images binding and the SDK/Astro adoption order. The permanent compatibility guide SHALL state the public contract boundaries and link to the detailed operations procedure. English/latest routes SHALL remain available and the reviewed changelog SHALL link to the permanent guidance. Claims of publication and real-deployment readiness SHALL refer to evidence for the stated candidate.
+English/latest, delivered guides and the permanent compatibility guide SHALL explain the direct upgrade from 1.2.0 to 1.2.1. The changelog SHALL link to the permanent compatibility guide, which SHALL identify public contract boundaries and link to the detailed operations procedure. Operators SHALL be able to identify coordinated backup on the installed release, matching artifacts, ownership conflicts, explicit migration and configuration checks, original-media checks, CMS-before-SDK deployment, rebuild and coordinated recovery. Guidance SHALL retain existing queue configuration, lazy thumbnail behavior and optional operator-managed Images binding. Earlier procedures SHALL remain reachable through stable links, including the corrected 1.1.0 backup guidance for the step that installs 0007. Publication and real deployment claims SHALL reference evidence for that candidate. English/latest routes SHALL remain available.
 
 #### Scenario: Operator on the oldest supported release upgrades
-- **WHEN** the operator follows the 1.1.0 changelog to the compatibility and operations guidance
-- **THEN** they can identify the template revision, backups, runtime commands, source ownership, the zero-migration expectation on both runtimes, the optional Cloudflare configuration, the rebuild and the coordinated recovery steps
+
+- **WHEN** a fully migrated 1.2.0 operator opens the linked procedure
+- **THEN** they can identify template 0.55.0, the zero-migration expectation on SQLite and D1, the matching recovery point, managed file ownership and their runtime's cutover and rebuild steps
 
 #### Scenario: Reader looks for unsupported upgrade steps
-- **WHEN** a reader reviews the 1.1.0 upgrade prerequisites and delivered instructions
-- **THEN** direct instructions start at 1.0.0 and a historical reference points RC5 users to the published 1.0.0 procedure where the five SQL migrations belong
+
+- **WHEN** a reader starts from 1.1.0, 1.0.0 or RC5
+- **THEN** they can follow the earlier published steps in order, including the 1.1.0 backup before the one-migration 1.2.0 upgrade, and then the direct patch procedure
 
 #### Scenario: Reader opens the compatibility guide to upgrade
-- **WHEN** a reader opens the permanent compatibility guide from the changelog
-- **THEN** the guide identifies the direct upgrade origin, expected migration result and coordinated recovery boundary, and links to the English/latest procedure
+
+- **WHEN** a reader needs deployment-specific commands
+- **THEN** the permanent guide provides the origin, expected ledger result and coordinated recovery boundary and links to the full English/latest operations procedure
 
 #### Scenario: A stable installation is selected
-- **WHEN** the 1.1.0 stable release is published and a new operator uses the documented default generator installation
-- **THEN** the guide selects the stable distribution and the generated project resolves the matching stable dependencies and images
+
+- **WHEN** 1.2.1 has been published and an operator uses the documented default installation
+- **THEN** the stable generator selects the corresponding stable packages and images
 
 ### Requirement: Reference pages list every public interface item
 
@@ -308,3 +312,25 @@ English/latest SHALL contain a page or a section, reachable from its section's n
 #### Scenario: Developer places gallery items
 - **WHEN** a reader follows the gallery guidance
 - **THEN** they learn the `placement` values, that they act in grid mode only, and the image `size` choices
+
+### Requirement: Pre-upgrade recovery instructions work on the installed 1.1.0 release
+
+The public Operations prerequisites and upgrade procedure SHALL agree on a fully migrated, synchronized 1.1.0 installation with template 0.53.0 as the direct origin for 1.2.0 with template 0.54.0. Before package changes or migration, the procedure SHALL direct each operator to a version-pinned 1.1.0 coordinated backup and isolated restore procedure for the selected deployment. The pre-upgrade step SHALL be executable without the 1.2.0 backup CLI or Admin backup action.
+
+#### Scenario: VPS operator prepares a recovery point
+
+- **WHEN** an operator follows the first upgrade step on a running 1.1.0 VPS
+- **THEN** the linked 1.1.0 instructions explain how to stop writers and settle work, capture WAL-consistent SQLite and original S3 media at the same point, and retain matching project files, settings, release and served output
+- **AND** they describe checking the restored content and original media in isolated storage before relying on that copy
+
+#### Scenario: Cloudflare operator prepares a recovery point
+
+- **WHEN** an operator opens the backup step for a deployed 1.1.0 Worker
+- **THEN** the link identifies the 1.1.0 procedure for quiescing writers, exporting remote D1 and copying the matching original R2 objects, with dedicated restore targets
+- **AND** the operator can distinguish this procedure from a local Wrangler persistence snapshot
+
+#### Scenario: An older installation reaches the current guide
+
+- **WHEN** a reader starts from 1.0.0 or RC5
+- **THEN** the guide points them to the applicable versioned upgrade history before the direct 1.1.0 step
+- **AND** the reader can identify that the subsequent 1.2.0 migration adds `0007_publication_groups.sql` once and adds zero entries on repeat on SQLite and D1

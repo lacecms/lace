@@ -67,9 +67,7 @@ test("each administrative item follows its own permission", () => {
 });
 
 test("breadcrumbs locate each screen without entry identifiers", () => {
-  expect(breadcrumbsFor({ params: {}, routeId: "/_protected/content" })).toEqual([
-    { label: "Content" },
-  ]);
+  expect(breadcrumbsFor({ params: {}, routeId: "/_protected/content" })).toEqual([]);
   expect(breadcrumbsFor({ params: {}, routeId: "/_protected/account" })).toEqual([
     { label: "Account" },
   ]);

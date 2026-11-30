@@ -125,9 +125,51 @@ test("page cards show status, edit time, and editor; collection cards show total
   expect(posts).toHaveAttribute("href", "/admin/content/posts");
   const collectionCard = posts.closest("article") as HTMLElement;
   expect(collectionCard).toHaveTextContent("5 entries");
-  expect(collectionCard).toHaveTextContent("Published3");
-  expect(collectionCard).toHaveTextContent("Changed1");
-  expect(collectionCard).toHaveTextContent("Draft1");
+  expect(within(collectionCard).getByText("3 published")).toBeVisible();
+  expect(within(collectionCard).getByText("1 changed")).toHaveAttribute("data-slot", "badge");
+  expect(within(collectionCard).getByText("1 draft")).toHaveAttribute("data-variant", "warning");
+});
+
+test("viewer collection cards omit zero statuses and show a linked empty collection", async () => {
+  const items = [
+    {
+      blocks: [],
+      fields: {},
+      key: "projects",
+      kind: "collection" as const,
+      route: "/projects/:slug",
+      version: 1,
+    },
+    { blocks: [], fields: {}, key: "notes", kind: "collection" as const, version: 1 },
+  ];
+  renderRoute(
+    "/content",
+    staticSessionSource({ id: "viewer-1", role: "viewer" }),
+    client({
+      listModels: async () => ({
+        items,
+        listQueryLimits: { maxSearchLength: 200, maxLikePatternBytes: null },
+      }),
+      listEntries: async (key) =>
+        key === "projects"
+          ? { items: [], totals: { all: 63, changed: 0, draft: 11, published: 52 } }
+          : entryList([]),
+    }),
+  );
+  await screen.findByRole("heading", { name: "Content", level: 1 });
+  const projects = await main().findByRole("link", { name: "projects" });
+  const projectCard = within(projects.closest("article")!);
+  expect(projectCard.getByText("63 entries")).toBeVisible();
+  expect(projectCard.getByText("52 published")).toBeVisible();
+  expect(projectCard.getByText("11 drafts")).toHaveAttribute("data-variant", "warning");
+  expect(projectCard.queryByText(/changed/)).not.toBeInTheDocument();
+  const notes = main().getByRole("link", { name: "notes" });
+  expect(notes).toHaveAttribute("href", "/admin/content/notes");
+  const notesCard = within(notes.closest("article")!);
+  expect(notesCard.getByText("No entries")).toBeVisible();
+  expect(notesCard.queryByRole("list", { name: "Entry status counts" })).not.toBeInTheDocument();
+  expect(notesCard.queryByText(/:slug/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Create entry/ })).not.toBeInTheDocument();
 });
 
 test("one failing model summary stays local and viewers see the same summaries", async () => {
@@ -193,7 +235,6 @@ test("the Site section summarizes globals without a path and guides a missing sy
   expect(site.queryByText(/^\//)).not.toBeInTheDocument();
   expect(site.queryByText("settings-1")).not.toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "home is unavailable" })).toBeInTheDocument();
-  expect(main().getByText(/site-wide globals/)).toBeInTheDocument();
 
   document.body.replaceChildren();
   renderRoute(

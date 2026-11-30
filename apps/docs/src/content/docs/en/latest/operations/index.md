@@ -2,24 +2,53 @@
 title: Operate and recover Lace
 description: Observe, back up, restore, upgrade and roll back an installation, and rotate its credentials.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.1
 ---
 
-Running Lace means keeping its database, media and configuration consistent, telling content publication apart from site deployment, and changing versions and credentials deliberately. This guide covers observation, backup and restore, upgrades from 1.1.0, rollback and credential rotation for both runtimes. The generated `docs/lace-operations.md` contains the exact commands for your project's layout.
+Running Lace means keeping its database, media and configuration consistent, telling content publication apart from site deployment, and changing versions and credentials deliberately. This guide covers observation, backup and restore, upgrades from 1.2.0, rollback and credential rotation for both runtimes. The generated `docs/lace-operations.md` contains the exact commands for your project's layout.
 
 ## Before you start
 
 - A deployed installation on [Docker/VPS](../deployment/node/) or [Cloudflare](../deployment/cloudflare/).
 - Your project in version control: site source, `lace.config.ts`, `.lace/manifest.json` and package locks. Keep environment files, the authentication secret, build tokens and remote management credentials private and outside version control.
-- For upgrades: a fully migrated and synchronized **0.1.0-rc5** installation (template 0.50.0).
+- For upgrades to 1.2.1: a fully migrated and synchronized **1.2.0** installation (template 0.54.0).
 
 ## Observe the system
 
 Settings → Site status → **CMS version** identifies the running API package; compare it with your selected release. Read `/health/ready` and sanitized structured logs alongside Admin **Builds**. Readiness checks the migration ledger only: it does not prove configuration sync, storage, authentication or that your static site reflects the latest publication. Check the final site URL and the expected content.
 
-Build states have distinct meanings. **Accepted** means a provider took a deploy-hook request; only **Succeeded** proves the release changed. Failed, Cancelled and Unknown builds can be retried after diagnosing the trigger, source, token or provider. `pnpm content:sync --check` compares code configuration with the stored models without writing.
+Failed, Cancelled and Unknown builds can be retried after diagnosing the trigger, source, token or provider. `pnpm content:sync --check` compares code configuration with the stored models without writing.
 
 Credentials are separate: a builder credential authorizes private build requests, a read-only build token reads the published export, and the authentication secret signs sessions.
+
+### Follow a publication to its build
+
+Copy `x-request-id` from the publication response and find the matching `requestId` in the API logs. On Compose, inspect `docker compose logs api dispatcher`. On Cloudflare, use the Worker's logs. The following example uses redacted identifiers and shows only the fields needed for lookup.
+
+```json
+{
+  "requestId": "req-example",
+  "operation": "publish",
+  "entryId": "entry-example",
+  "modelKey": "posts",
+  "mutationOutcome": "committed",
+  "eventId": "build-example",
+  "targetVersion": 17
+}
+```
+
+Open the matching ID in Admin **Builds** or request `GET /api/v1/admin/site-builds/build-example` with an administrator session. Detail first appears when the dispatcher claims the event. Before the first claim, the response can be `404`. Publications can share a pending event ID. Each request records its version at commit, and later publications can advance the version the build covers. A replay records `mutationOutcome: "replayed"` and omits the build fields.
+
+Use the build's recorded state to check the outcome. **Accepted** confirms that the provider accepted the hook request. **Succeeded** confirms completion reported by the local builder or tracked deployment. For a failed build, search dispatcher logs for the same `buildId` and its reason, such as `build_failed`. Check the served URL for the expected content.
+
+For collection publication, follow the `groupId` from the submission request to the group's result or the `publication-group` closure record for that ID. Here the group closed with a covering build.
+
+```json
+{"requestId":"req-group-example","operation":"submitPublicationGroup","modelKey":"posts","groupId":"group-example"}
+{"component":"publication-group","groupId":"group-example","outcome":"closed","eventId":"build-group-example","targetVersion":19}
+```
+
+The submitting administrator can also read `GET /api/v1/admin/collections/posts/publication-groups/group-example` and use `receipt.eventId` for the same build lookup. A closed group with no newly published entries has a null receipt. Availability of request and closure records depends on log retention and the running version. A complete durable mutation history is unavailable.
 
 ## Back up and restore
 
@@ -219,17 +248,19 @@ before cutover. CMS-only installations verify sign-in, content and media.
 
 ## Upgrade and roll back
 
-Upgrade a fully migrated and synchronized **1.1.0** installation from template **0.53.0** to **0.54.0**. Rehearse the upgrade and recovery on a private copy with verified backups. 1.0.0 installations first follow the [published 1.1.0 upgrade procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100).
+Upgrade a fully migrated and synchronized **1.2.0** installation from template **0.54.0** to **0.55.0**. Rehearse the upgrade and recovery on a private copy with verified backups. Installations on RC5 first follow the [published upgrade to 1.0.0](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md#upgrading-from-rc5). Installations on 1.0.0 follow the [published upgrade to 1.1.0](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100) and then the [1.1.0 to 1.2.0 upgrade procedure](https://github.com/lacecms/lace/blob/ed655a811f56426512618807d2107b6c8cc363a5/apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
 
-1. **Back up** the last served site output, configuration, source, package locks, deployment settings, the database and media objects together, as above.
+1. **Back up and verify an isolated restore with 1.2.0** before changing packages or migrating. Keep the release, last served site output, configuration, source, package locks, deployment settings, database and original media from the same recovery point.
+   - **Docker/VPS:** Follow the [1.2.0 SQLite and object storage backup procedure](https://github.com/lacecms/lace/blob/v1.2.0/packages/create-lace/templates/docs/lace-operations.md#coordinated-sqlite-and-object-storage-backup). Verify the restore with a separate Compose project, database, bucket, origin and build output.
+   - **Cloudflare:** Follow the [1.2.0 D1 and R2 backup procedure](https://github.com/lacecms/lace/blob/v1.2.0/packages/create-lace/templates/docs/lace-operations.md#local-d1r2-snapshot-and-remote-owner-procedure). For a deployed Worker, use the remote owner procedure and verify the restore with a separate empty D1 database and R2 bucket. Use the Wrangler persistence snapshot for local development.
 2. **Update managed project files.** Generate a pristine project with the target `create-lace` release in a separate directory, using the same project name, site mode and `--cloudflare` choice. From your project, review the plan, then apply it:
 
    ```sh
    mkdir -p /work/upgrade-target && cd /work/upgrade-target
-   pnpm dlx create-lace@1.2.0 create my-site --starter
+   pnpm dlx create-lace@1.2.1 create my-site --starter
    cd /work/my-site
-   pnpm dlx @lacecms/cli@1.2.0 upgrade --template /work/upgrade-target/my-site
-   pnpm dlx @lacecms/cli@1.2.0 upgrade --template /work/upgrade-target/my-site --apply
+   pnpm dlx @lacecms/cli@1.2.1 upgrade --template /work/upgrade-target/my-site
+   pnpm dlx @lacecms/cli@1.2.1 upgrade --template /work/upgrade-target/my-site --apply
    ```
 
    Replace the paths and the site-mode flag with your own.
@@ -237,11 +268,11 @@ Upgrade a fully migrated and synchronized **1.1.0** installation from template *
    The plan is read-only. Files you edited conflict instead of being overwritten; apply then changes nothing and writes proposed files and diffs under `.lace/conflicts/` for you to merge. `lace.config.ts`, the site, README and environment files are never changed. `lace upgrade` does not install packages, migrate databases or contact services.
 
 3. **Update packages and images together.** Install the reviewed CMS dependencies and set `LACE_API_IMAGE` and `LACE_BUILDER_IMAGE` (Compose) to the matching images. Update installed block components with `lace add block` as described in [Connect an Astro site](../astro-integration/#update-installed-components).
-4. **Migrate the database explicitly.** Compose: stop `api` and `dispatcher`, then run `pnpm db:migrate`. Local Cloudflare: `pnpm cf:db:migrate`. Remote Cloudflare: `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`. Use the installed ledger to confirm that only `0007_publication_groups.sql` was applied and a repeat adds zero entries. Local `cf:*` commands target local D1.
+4. **Migrate the database explicitly.** Compose: stop `api` and `dispatcher`, then run `pnpm db:migrate`. Local Cloudflare: `pnpm cf:db:migrate`. Remote Cloudflare: `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`. Use the installed ledger to confirm that `0007_publication_groups.sql` is already present, the first run adds zero entries and a repeat adds zero entries. Local `cf:*` commands target local D1.
 5. **Synchronize configuration** with `pnpm content:sync` or the selected Cloudflare target.
 6. **Restart or redeploy and rebuild.** Run `pnpm prod:start` or deploy the Worker. Update the site's Lace packages, rebuild, and check the result on the selected runtime: CMS version, sign-in, media and a successful build.
 
-For an existing Worker, provision the publication queue and merge the generated producer and consumer settings into your own `worker/wrangler.jsonc` before deploying. Preserve existing bindings. Administrative backups are opt-in.
+For an existing Worker, retain the publication queue and its producer and consumer settings in your own `worker/wrangler.jsonc` before deploying. Preserve existing bindings. Administrative backups are opt-in.
 
 Preserve the existing proxy and storage configuration, including D1 and R2 bindings. Verify the original draft and published values, gallery, sign-in and role, then compare original media bytes. Thumbnails for existing images are generated on request. Cloudflare operators can enable the optional [Images binding](../deployment/cloudflare/#enable-media-thumbnails) in their `worker/wrangler.jsonc` and redeploy. Deploy the CMS before updating the site's SDK and Astro adapter together, then rebuild and verify the served site.
 

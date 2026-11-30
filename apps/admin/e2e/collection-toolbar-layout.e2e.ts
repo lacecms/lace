@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { expectContrast } from "./support/contrast.js";
 import { sessionPath, sessionSummary } from "./support/session.js";
 
 test.use({ hasTouch: true });
 
-test("collection controls fit on wide screens and wrap on narrow screens", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     async (route) => {
@@ -36,6 +37,9 @@ test("collection controls fit on wide screens and wrap on narrow screens", async
       await route.fulfill({ json: body });
     },
   );
+});
+
+test("collection controls fit on wide screens and wrap on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 1800, height: 800 });
   await page.goto("/admin/content/posts?sort=-field%3Avenue");
   const toolbar = page.getByRole("group", { name: "Collection list controls" });
@@ -70,3 +74,40 @@ test("collection controls fit on wide screens and wrap on narrow screens", async
   await page.keyboard.press("Tab");
   await expect(toolbar.getByRole("button", { name: "Sort descending" })).toBeFocused();
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`collection fields retain contrast in ${theme} theme`, async ({ page }) => {
+    await page.addInitScript(
+      (preference) => localStorage.setItem("lace:admin-theme", preference),
+      theme,
+    );
+    await page.goto("/admin/content/posts");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    const search = page.getByRole("searchbox", { name: "Search entries" });
+    const sort = page.getByRole("combobox", { name: "Sort entries" });
+    for (const field of [search, sort]) {
+      await expectContrast(field, "border", 3);
+      await expectContrast(field, field === search ? "placeholder" : "text", 4.5);
+      await field.hover();
+      await expectContrast(field, "border", 3);
+    }
+    await sort.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(sort).toBeFocused();
+    await expectContrast(sort, "border", 3);
+    await expectContrast(sort, "outline", 3);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(search).toBeFocused();
+    await expectContrast(search, "border", 3);
+    await expectContrast(search, "outline", 3);
+
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Filters" });
+    for (const name of ["Field", "Operator"]) {
+      const filter = dialog.getByRole("combobox", { name, exact: true });
+      await expectContrast(filter, "border", 3);
+      await expectContrast(filter, "text", 4.5);
+    }
+  });
+}

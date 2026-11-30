@@ -3,11 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import { adminQueryKeys, useAdminClient } from "../../../shared/api/index.js";
 import { useSessionRecovery } from "../../../entities/session/index.js";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { X } from "lucide-react";
 import { PublicationBuildStatus } from "../../../features/publish-entry/index.js";
+import { Badge } from "../../../shared/ui/Badge/index.js";
 import { Button } from "../../../shared/ui/Button/index.js";
-import { publicationIssue, resultLabel, resultPageSize } from "../publication-results.js";
+import { publicationIssue, resultLabel, type PublicationItem } from "../publication-results.js";
 import type { PublicationSelectionControls } from "../publication-selection.js";
+
+const outcomes = {
+  published: { label: "Published", variant: "success" },
+  current: { label: "Already current", variant: "secondary" },
+  failed: { label: "Failed", variant: "destructive" },
+  pending: { label: "Pending", variant: "warning" },
+} as const satisfies Record<PublicationItem["state"], { label: string; variant: string }>;
 
 function Prerequisite({ entryId }: { entryId: string }) {
   const client = useAdminClient();
@@ -39,19 +47,49 @@ export function PublicationResults({
   selection?: PublicationSelectionControls | undefined;
   dismiss(): void;
 }) {
-  const [limit, setLimit] = useState(resultPageSize);
   const { published, current, failed, pending } = result.counts;
+  const processed = published + current + failed;
+  const total = processed + pending;
   return (
     <section aria-label="Publication results" className="grid gap-2 rounded-lg border p-4">
-      <h2>{result.closedAt ? "Publication complete" : "Publication in progress"}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="m-0">
+          {result.closedAt ? "Publication complete" : "Publication in progress"}
+        </h2>
+        {result.closedAt && (
+          <Button aria-label="Dismiss results" size="icon" variant="ghost" onClick={dismiss}>
+            <X aria-hidden="true" />
+          </Button>
+        )}
+      </div>
       <p role="status">
         {published} published · {current} already current · {failed} failed · {pending} pending
       </p>
-      <ol aria-label="Entry results" className="grid max-h-72 gap-2 overflow-y-auto">
-        {result.items.slice(0, limit).map((row) => (
+      {!result.closedAt && (
+        <div
+          aria-label="Publication progress"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={processed}
+          aria-valuetext={`${processed} of ${total} entries processed`}
+          className="h-2 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+        >
+          <div
+            className="h-full bg-primary transition-[width] duration-(--duration-normal) ease-standard motion-reduce:transition-none"
+            style={{ width: `${total ? (processed / total) * 100 : 0}%` }}
+          />
+        </div>
+      )}
+      <ol aria-label="Entry results" className="grid gap-2">
+        {result.items.map((row) => (
           <li key={row.entryId}>
-            <strong>{resultLabel(row)}</strong> · Revision {row.revision} ·{" "}
-            {row.state === "current" ? "already current" : row.state}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>
+                <strong>{resultLabel(row)}</strong> · Revision {row.revision}
+              </span>
+              <Badge variant={outcomes[row.state].variant}>{outcomes[row.state].label}</Badge>
+            </div>
             {row.state === "failed" && (
               <div className="grid justify-items-start gap-1">
                 <span>
@@ -85,22 +123,12 @@ export function PublicationResults({
           </li>
         ))}
       </ol>
-      {result.items.length > limit && (
-        <Button variant="outline" onClick={() => setLimit(limit + resultPageSize)}>
-          Show more results
-        </Button>
-      )}
       {result.receipt ? (
         <p>
           <PublicationBuildStatus targetVersion={result.receipt.targetVersion} change="published" />
         </p>
       ) : (
         result.closedAt && <p>No build requested.</p>
-      )}
-      {result.closedAt && (
-        <Button className="justify-self-start" variant="ghost" onClick={dismiss}>
-          Dismiss results
-        </Button>
       )}
     </section>
   );

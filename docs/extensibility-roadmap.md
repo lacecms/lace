@@ -546,9 +546,29 @@ runtime applied zero steps. Real staging and publication are owner actions.
 
 ## CMS 1.2.0 release preparation
 
-After EX8A, EX8B and BP1, select 1.2.0 and template 0.54.0. The direct
-upgrade from 1.1.0 applies 0007 on SQLite and D1. The owner qualifies the
-saved artifacts before publication. [Release change](../openspec/changes/prepare-cms-1-2-0/proposal.md).
+After EX8A, EX8B and BP1, Lace 1.2.0 and template 0.54.0 shipped on
+2026-11-29 from `a55d9ebc`. The direct upgrade from 1.1.0 applies 0007 on
+SQLite and D1. The saved artifacts passed local upgrade and isolated restore
+on both runtimes. Deployment and coordinated restore on a real VPS and
+remote Cloudflare remain unverified for 1.2.0.
+[Publication record](../release/published-1.2.0.json) ·
+[GitHub release and assets](https://github.com/lacecms/lace/releases/tag/v1.2.0) ·
+[Qualification status](compatibility.md#120-publication-and-qualification) ·
+[Dated preparation handoff](../openspec/changes/archive/2026-11-30-prepare-cms-1-2-0/tasks.md#prepared-artifact-set).
+
+On 2026-11-30, the [documentation reconciliation](../openspec/changes/archive/2026-11-30-reconcile-1-2-0-upgrade-and-release-docs/proposal.md)
+corrected the pre-upgrade recovery instructions and synchronized the five
+affected capability specs with publication and local qualification evidence.
+The initial cache state for [RC5 exact-artifact acceptance](../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
+remains unverified.
+
+## CMS 1.2.1 patch preparation
+
+The candidate uses template 0.55.0 and upgrades published 1.2.0 without a
+new migration. It includes admin workspace and publication result improvements,
+build history pagination, and request-to-build diagnostics. Building, exact-artifact
+acceptance, real deployment and restore checks, and publication are pending.
+See the [release runbook](alpha-release.md).
 
 ## Step EX8 — Coordinated backup and recovery
 
@@ -567,6 +587,7 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
+| 2026-11-30 | Maintenance after EX3 | [Correlate content mutations and builds](../openspec/changes/archive/2026-11-30-correlate-content-mutations-and-builds/tasks.md) | Node/SQLite and Worker/local D1 request IDs lead to the exact successful or failed build. Group admission leads to the stored group receipt and closure summary. [Local operations evidence](verification.md#publication-and-build-correlation). |
 | 2026-11-28 | BP1D | [Collection publication in Chromium](verification.md#bp1d-collection-publication-in-chromium) | BP1 archived with five specs synchronized. Verified mixed results after tab closure, a reviewed single-row retry and both covering builds on Node/SQLite and local Worker/D1. |
 | 2026-11-28 | BP1C | [Cloudflare Queue delivery](verification.md#bp1c-publication-groups-on-local-d1) | Verified both local Worker entry points, lost and duplicate delivery, backup drain and the complete D1 recovery cron. |
 | 2026-11-28 | BP1B | [Collection publication groups](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |

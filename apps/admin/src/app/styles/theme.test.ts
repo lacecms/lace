@@ -61,6 +61,7 @@ test("the theme defines every required token category", () => {
     "foreground",
     "card",
     "card-foreground",
+    "card-border",
     "popover",
     "popover-foreground",
     "primary",
@@ -79,7 +80,9 @@ test("the theme defines every required token category", () => {
     "warning-foreground",
     "border",
     "input",
+    "control-border",
     "ring",
+    "selection-indicator",
     "sidebar",
     "sidebar-foreground",
     "sidebar-primary",
@@ -125,6 +128,7 @@ test.each(["light", "dark"] as const)("every %s foreground token meets AA contra
     ["secondary-foreground", "secondary"],
     ["muted-foreground", "muted"],
     ["muted-foreground", "background"],
+    ["muted-foreground", "card"],
     ["accent-foreground", "accent"],
     ["destructive-foreground", "destructive"],
     ["destructive", "background"],
@@ -140,6 +144,25 @@ test.each(["light", "dark"] as const)("every %s foreground token meets AA contra
       contrast(tokens.get(foreground)!, tokens.get(background)!),
       `${foreground} on ${background}`,
     ).toBeGreaterThanOrEqual(4.5);
+});
+
+test.each(["light", "dark"] as const)("%s control boundaries and indicators meet 3:1", (theme) => {
+  const tokens = themeTokens(theme);
+  const pairs = [
+    ["control-border", "background"],
+    ["ring", "background"],
+    ["ring", "card"],
+    ["ring", "accent"],
+    ["ring", "sidebar-accent"],
+    ["selection-indicator", "accent"],
+    ["selection-indicator", "sidebar-accent"],
+  ] as const;
+  for (const [indicator, surface] of pairs) {
+    expect(
+      contrast(tokens.get(indicator)!, tokens.get(surface)!),
+      `${indicator} on ${surface}`,
+    ).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test.each(["light", "dark"] as const)("%s inline links stand out from body text", (theme) => {

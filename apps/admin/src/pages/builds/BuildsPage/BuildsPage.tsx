@@ -84,9 +84,13 @@ export function BuildsPage() {
   const [action, setAction] = useState<"request" | "retry" | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [queuedVersion, setQueuedVersion] = useState<number | null>(null);
-  const history = useCursorList(adminQueryKeys.buildHistory, client.listBuilds, {
-    pollInterval: 5_000,
-  });
+  const history = useCursorList(
+    adminQueryKeys.buildHistory,
+    (after) => client.listBuilds(after, 10),
+    {
+      pollInterval: 5_000,
+    },
+  );
   const detail = useQuery({
     queryKey: adminQueryKeys.buildDetail(selectedId ?? ""),
     queryFn: () => client.getBuild(selectedId!),
@@ -116,6 +120,7 @@ export function BuildsPage() {
   }
 
   const items = history.query.data?.pages.flatMap((page) => page.items);
+  const historyActions = <CursorListActions list={history} label="Load more builds" />;
   return (
     <section className={pageClass} aria-labelledby="builds-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -153,7 +158,9 @@ export function BuildsPage() {
           title="No builds yet"
         />
       ) : undefined}
-      {items === undefined || items.length === 0 ? undefined : (
+      {items === undefined || items.length === 0 ? (
+        historyActions
+      ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
           <div className={cardClass}>
             <Table aria-label="Build history">
@@ -196,6 +203,7 @@ export function BuildsPage() {
                 ))}
               </TableBody>
             </Table>
+            {historyActions}
           </div>
           {selectedId === null ? (
             <EmptyState
@@ -300,7 +308,6 @@ export function BuildsPage() {
           )}
         </div>
       )}
-      <CursorListActions list={history} label="Load more builds" />
     </section>
   );
 }

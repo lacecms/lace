@@ -29,6 +29,11 @@ The navigation groups Pages, Collections and Globals follow the order in the
 site configuration within each group. Select a group heading to collapse or
 expand it; groups start expanded when navigation opens.
 
+On **Content**, select a card to open its page, global or collection.
+Collection cards show the total and the statuses with entries. Drafts and
+published entries with changes are emphasized. An empty collection shows
+**No entries** and still opens its list.
+
 ## Create an entry
 
 Pages and globals already have their draft. In a collection, choose **Create
@@ -233,18 +238,23 @@ connection drops during confirmation, choose **Recover confirmed submission**
 to retrieve the original attempt.
 
 **Publication results** shows the published, already current, failed and
-pending counts. Results remain available for seven days after completion,
-including entries hidden by a filter or removed since submission. Successful
-and already-current rows leave the selection. For a failed row, follow its
-diagnostic, edit and save the draft, then return to the collection. Deselect any
-failures you want to skip and choose **Review publication** to check the latest
-revisions before confirming a new attempt.
+pending counts. The progress bar counts published, already current and failed
+entries as processed and compares them with the total selected. Scroll the
+page to review the full list, including entries hidden by a filter or removed
+since submission. Results remain available for seven days after completion.
+Successful and already-current rows leave the selection. For a failed row,
+follow its diagnostic, edit and save the draft, then return to the collection.
+Deselect any failures you want to skip and choose **Review publication** to check
+the latest revisions before confirming a new attempt. To close a completed
+group's results, select **Dismiss results** (the × in the upper-right corner).
 
 Published entries become available to the API as they finish. When the group
 closes, Lace requests one covering site build if it published any new revision.
-Follow **View builds** for deployment progress. A provider acknowledgement
-means the provider received the request. A successful covering build confirms
-deployment.
+The results show the covering build's status separately. **View builds** opens
+the ten most recent builds, or all recorded builds if there are fewer than ten.
+Use **Load more builds** below the table to see older records. A provider
+acknowledgement means the provider received the request. A successful covering
+build confirms deployment.
 
 ## Resolve conflicts and check builds
 
@@ -269,8 +279,11 @@ reported as accepted does not prove that a deployment completed.
 ## Search, sort and filter collections
 
 A collection list shows each entry's title, slug (for collections with a
-route), status, the configured columns, publication date and last edit. Above
-it you can:
+route), status, the configured columns, publication date and last edit.
+When the columns exceed the available width, scroll horizontally inside the
+table. With a keyboard, Tab to the table's labeled region and use the arrow
+keys to scroll. Select an entry title to open its complete fields, including
+text shortened in the list. Above the table you can:
 
 - **Search** titles and slugs, plus any extra fields the model enables. The
   information button beside the box describes what is searched and the active

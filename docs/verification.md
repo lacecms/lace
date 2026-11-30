@@ -23,7 +23,7 @@ ordinary pure unit checks and the public docs checks need no running CMS.
 | `pnpm openapi:check` | Committed OpenAPI matches generated REST contracts; requires the relevant package builds. | Command output and snapshot comparison. |
 | `pnpm verify:cross-runtime --artifacts <prepared-directory> --baseline <reviewed-inventory.json>` | Repository parity; shared Node/Worker API, import, conditional-field and video scenarios; SDK/render/Astro; exact candidate release acceptance. Requires Docker, Chromium and a prepared candidate with matching reviewed checksums/images. `--baseline` is required; the runner refuses to start without it. | `.lace-acceptance/verify-cross-runtime-*/result.json` and per-run Vitest JSON (`<phase>-<n>.json`), plus the candidate acceptance receipt. |
 | `pnpm verify:security` | Local cookie/origin/role/token/upload attacks, repository/restart faults, provider faults, Compose host safety, storage/admin recovery, static secret exclusion, authenticated D1 budgets and dependency audit. Requires explicit local API/builder images, Docker and Chromium; npm advisory/license metadata needs network access, not infrastructure credentials. | `.lace-acceptance/verify-security-*/result.json`, per-run Vitest JSON (`<phase>-<n>.json`) and `dependency-audit.json`. |
-| `pnpm verify:operations` | Build, guide extraction, generated Node/Cloudflare-local setup, health/log checks, coordinated restore/rotation and forward migration/managed-file upgrade/rollback. Requires Docker and Chromium for setup; refuses remote credentials/settings. | `.lace-acceptance/verify-operations-*/provenance.json`, `results.json`, per-run Vitest JSON (`<phase>-<n>.json`) and restore evidence. |
+| `pnpm verify:operations` | Build, guide extraction, generated Node/Cloudflare-local setup, health and publication-to-build log checks, coordinated restore/rotation and forward migration/managed-file upgrade/rollback. Requires Docker and Chromium for setup and refuses remote credentials/settings. | `.lace-acceptance/verify-operations-*/provenance.json`, `results.json`, per-run Vitest JSON (`<phase>-<n>.json`), publication correlation and restore evidence. |
 | `pnpm acceptance:generated` | Generated Node, starter, Cloudflare-local, existing-site and builder diagnostic journeys; packages current workspace assets when no prepared inventory is selected. Requires Docker, Chromium and package installation access. | Owned OS temporary `lace-generated-acceptance-*` directory and console; workspace packaging is not final candidate acceptance. |
 | `pnpm acceptance:starter`, `pnpm acceptance:existing-site` | Packed starter or independent Astro source installation, source ownership, static builds, media and rendering. | Console and isolated generated-consumer work directories (cleaned unless `LACE_ACCEPTANCE_KEEP_TEMP=1`). |
 | `pnpm acceptance:cloudflare`, `pnpm acceptance:builder-diagnostics` | Packaged local Worker/admin/D1/R2 or fixed builder diagnostics/recovery respectively. Requires local Worker execution or Docker; browser paths require Chromium. | Console and isolated generated-consumer work directories (cleaned unless `LACE_ACCEPTANCE_KEEP_TEMP=1`). |
@@ -84,6 +84,27 @@ rotate on both paths; Node also rotates real SILO credentials. Builder shared
 secrets and hook/Pages replacements use controlled local adapters. The reference
 Astro restore drill is distinct from the generated starter/independent-site build
 journeys. Filesystem upgrade rollback does not roll back SQL or object data.
+
+### Publication and build correlation
+
+The local operations drill saves `node-publication-correlation.json` and
+`worker-publication-correlation.json` in its per-run output directory. Each
+contains a request record found by its response `x-request-id`, fields from the
+matching administrator-authenticated build detail, and the sanitized dispatcher
+error for the failed build. It checks both successful and failed builds and
+excludes sentinels for draft content, idempotency keys and credentials.
+
+For example, a redacted request `req-example` identifies `entry-example` in
+`posts` and event `build-example` at commit version 17. Read
+`/api/v1/admin/site-builds/build-example` after claim. Coalescing can advance the
+build's version while retaining the ID. The build detail distinguishes a
+provider accepting the hook from a reported successful or failed build.
+For grouped publication, request `req-group-example` identifies `posts` and
+`group-example`. Find that group's closure or read its result as the submitting
+administrator, then use `receipt.eventId` to find the covering build. A null
+receipt means the group closed without any newly published member. Node and
+local Worker queue tests compare each closure summary to its stored receipt.
+[Operator lookup](../apps/docs/src/content/docs/en/latest/operations/index.md#follow-a-publication-to-its-build)
 
 ### Backup CLI
 
@@ -177,8 +198,10 @@ checks require a stopped SQLite consumer; local Worker readiness comes from the
 running API. Configuration check, object access and latest build need separate
 observations. Administrator Settings shows the platform's generated engine
 release, not the root/template version. Request logs include request ID,
-method/path, status, duration and resolved actor ID; a complete durable mutation
-audit trail and §21 entry/model/publication context remain gaps.
+method/path, status, duration and resolved actor ID. The §21 correlation fields
+identify committed entry mutations and their publication events, or admitted
+publication groups. Older runtimes can omit these fields, and access depends on
+log retention. A complete durable mutation audit trail remains a gap.
 
 Source tests identify source/tree state and tool versions. Exact-candidate claims
 also require saved verified checksums and image identities, a coherent clean
@@ -226,7 +249,7 @@ original scope and does not establish later candidates' readiness.
 | Upload MIME/size/filename validation | Platform security-contract tests; exact-consumer polyglot rejection | [Security and resilience](#commands) | Covered / owner scenarios 3–5 |
 | No secrets in client bundles | `scripts/consumer-security.mjs` static/image scans; `scripts/cross-runtime-astro.mjs` sentinel scan; complete release acceptance | [Security and resilience](#commands) | Covered / owner scenario 5 |
 | Same-origin admin/API default | Node/Worker browser journeys; generated proxy/Worker assets | node-api.md; cloudflare-worker.md | Covered / owner scenarios 2–3, 5 |
-| Actor IDs on content mutations | `tests/operations.acceptance.mjs` correlated request log assertions; server application actor permissions | [Operations and restore](#commands) | Actor context covered; complete durable audit trail and §21 entry/model/publication context remain a documented gap / owner scenario 5 |
+| Actor IDs on content mutations | `tests/operations.acceptance.mjs` verifies the request, actor, entry, model and exact build on both runtimes. Server and MCP tests cover refusal and disclosure. | [Publication and build correlation](#publication-and-build-correlation) | Local correlation covered. Complete durable audit history remains a gap / owner scenario 5 |
 | Worker Better Auth AsyncLocalStorage compatibility | Worker bundle/smoke tests and generated `cf:build`/local onboarding | cloudflare-worker.md | Covered locally / owner scenario 3 |
 
 ### BP1D collection publication in Chromium

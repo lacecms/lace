@@ -32,6 +32,7 @@ export * from "./ports/links.js";
 export * from "./ports/references.js";
 export * from "./content/reference-reads.js";
 export * from "./ports/content.js";
+export type { ContentMutation, ContentMutationObserver } from "./content/mutation-observer.js";
 export * from "./ports/media.js";
 export * from "./ports/media-thumbnails.js";
 export * from "./ports/builds.js";

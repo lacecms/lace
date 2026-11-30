@@ -1,6 +1,8 @@
+import { committedPublicationBuild } from "../write-plan/build-enqueue.js";
 import { LaceError } from "@lacecms/content";
 import type {
   ContentCommandResult,
+  DeleteContentEntryResult,
   ContentEntryCommandPort,
   CreateContentEntryInput,
   PublishContentEntryCommand,
@@ -127,14 +129,14 @@ export class NodeEntryCommands extends NodeRepositoryBase implements ContentEntr
       failure("SQLite content write failed.");
     }
     if (result.kind === "rejected") return publicationGuardResult(input, entry!, result.reason);
-    const row = result.slots.build?.[0] as { version: number } | undefined;
-    if (row === undefined || committed === undefined)
+    const build = committedPublicationBuild(result);
+    if (build === undefined || committed === undefined)
       failure("Published content entry could not be reloaded.");
     return {
       entry: committed,
       outcome: "published",
       status: "published",
-      targetVersion: row.version,
+      ...build,
     };
   }
 
@@ -171,13 +173,13 @@ export class NodeEntryCommands extends NodeRepositoryBase implements ContentEntr
     if (entry === null) failure("Unpublished content entry could not be reloaded.");
     const current: ContentEntry = entry;
     const committed = Object.freeze({ draft: current.draft, id: current.id, model: current.model });
-    const row = result.slots.build?.[0] as { version: number } | undefined;
-    if (row === undefined) failure("Unpublished content entry could not be reloaded.");
+    const build = committedPublicationBuild(result);
+    if (build === undefined) failure("Unpublished content entry could not be reloaded.");
     return {
       entry: committed,
       outcome: "unpublished",
       status: "unpublished",
-      targetVersion: row.version,
+      ...build,
     };
   }
 
@@ -207,7 +209,7 @@ export class NodeEntryCommands extends NodeRepositoryBase implements ContentEntr
 
   public async delete(
     input: import("@lacecms/application").DeleteContentEntryInput,
-  ): Promise<ContentCommandResult> {
+  ): Promise<DeleteContentEntryResult> {
     let result: ReturnType<
       typeof executeWritePlan<ReturnType<ReturnType<typeof deleteEntryWritePlan>["diagnose"]>>
     >;
@@ -229,6 +231,7 @@ export class NodeEntryCommands extends NodeRepositoryBase implements ContentEntr
       failure("SQLite content write failed.");
     }
     if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
-    return { status: "deleted" };
+    const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
+    return { status: "deleted", ...(build?.eventId === undefined ? {} : build) };
   }
 }

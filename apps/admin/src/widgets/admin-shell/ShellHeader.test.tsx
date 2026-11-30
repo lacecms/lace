@@ -63,9 +63,16 @@ test("breadcrumbs use neutral labels while loading and omit page singleton title
 test("the navigation sheet returns focus on Escape and closes when an item is chosen", async () => {
   const user = userEvent.setup();
   renderRoute("/content", editor());
+  expect(await screen.findByRole("heading", { name: "Content", level: 1 })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).not.toBeInTheDocument();
+  const desktop = screen.getByRole("complementary", { name: "Admin navigation" });
+  expect(
+    within(desktop).getByRole("link", { name: "Content", current: "page" }),
+  ).toBeInTheDocument();
   const trigger = await screen.findByRole("button", { name: "Open navigation" });
   await user.click(trigger);
   const sheet = await screen.findByRole("dialog", { name: "Navigation" });
+  expect(within(sheet).getByRole("link", { name: "Content", current: "page" })).toBeInTheDocument();
   expect(sheet).toContainElement(document.activeElement as HTMLElement);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -75,6 +82,7 @@ test("the navigation sheet returns focus on Escape and closes when an item is ch
   const reopened = await screen.findByRole("dialog", { name: "Navigation" });
   await user.click(within(reopened).getByRole("link", { name: "Media" }));
   expect(await screen.findByRole("heading", { name: "Media" })).toBeInTheDocument();
+  expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Media");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(trigger).toHaveFocus();
 });

@@ -259,7 +259,7 @@ export async function fixture({
     rateLimiter: rateLimiter ?? { check: async () => allowed },
     ...(clientAddress === undefined ? {} : { clientAddress }),
     readiness: { isReady: async () => ready },
-    requestIds: { next: () => `request-${logs.length + 1}` },
+    requestIds: new DeterministicIdGenerator("request"),
   });
   return {
     app,

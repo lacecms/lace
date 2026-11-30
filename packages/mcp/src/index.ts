@@ -8,6 +8,8 @@ import {
   mcpContentOperations,
   opaqueCursor,
   type ContentUseCases,
+  type ContentMutation,
+  type ContentMutationObserver,
 } from "@lacecms/application";
 import { contentEntryId, type Actor } from "@lacecms/domain";
 import {
@@ -78,6 +80,7 @@ export interface McpToolCompletion {
   readonly tool: ToolName;
   readonly outcome: "success" | "error";
   readonly durationMs: number;
+  readonly mutation?: ContentMutation;
 }
 /** A stateless protocol adapter over the same instances used by REST. */
 export function createMcpContentHandler(input: {
@@ -88,6 +91,7 @@ export function createMcpContentHandler(input: {
     request: Request,
     actor: Actor,
     completed?: (event: McpToolCompletion) => void,
+    observeToolWork?: (work: Promise<void>) => void,
   ): Promise<Response>;
 } {
   const content = input.content;
@@ -95,6 +99,7 @@ export function createMcpContentHandler(input: {
     name: ToolName,
     raw: unknown,
     actor: Actor,
+    observeMutation?: ContentMutationObserver,
   ): Promise<Record<string, unknown>> => {
     switch (name) {
       case "list_content_models": {
@@ -133,15 +138,18 @@ export function createMcpContentHandler(input: {
       }
       case "create_entry": {
         const args = argumentsFor(mcpToolArgumentSchemas.create_entry, raw);
-        const entry = await content.create({
-          actor,
-          modelKey: args.modelKey,
-          title: args.title,
-          blocks: args.blocks.map(toContentBlockInput),
-          fields: args.fields,
-          ...(args.slug === undefined ? {} : { slug: args.slug }),
-          ...(args.seo === undefined ? {} : { seo: args.seo }),
-        });
+        const entry = await content.create(
+          {
+            actor,
+            modelKey: args.modelKey,
+            title: args.title,
+            blocks: args.blocks.map(toContentBlockInput),
+            fields: args.fields,
+            ...(args.slug === undefined ? {} : { slug: args.slug }),
+            ...(args.seo === undefined ? {} : { seo: args.seo }),
+          },
+          observeMutation,
+        );
         return v.parse(
           adminContentEntrySchema,
           toAdminEntryProjectionDto(await content.projectAdminEntry({ actor, entry })),
@@ -149,12 +157,15 @@ export function createMcpContentHandler(input: {
       }
       case "publish_entry": {
         const args = argumentsFor(mcpToolArgumentSchemas.publish_entry, raw);
-        const result = await content.publish({
-          actor,
-          entryId: contentEntryId(args.entryId),
-          expectedRevision: args.expectedRevision,
-          ...(args.idempotencyKey === undefined ? {} : { idempotencyKey: args.idempotencyKey }),
-        });
+        const result = await content.publish(
+          {
+            actor,
+            entryId: contentEntryId(args.entryId),
+            expectedRevision: args.expectedRevision,
+            ...(args.idempotencyKey === undefined ? {} : { idempotencyKey: args.idempotencyKey }),
+          },
+          observeMutation,
+        );
         return v.parse(
           publishContentEntryResultSchema,
           toPublishContentEntryResultDto(await content.projectPublicationResult({ actor, result })),
@@ -162,16 +173,19 @@ export function createMcpContentHandler(input: {
       }
       case "save_draft": {
         const args = argumentsFor(mcpToolArgumentSchemas.save_draft, raw);
-        const entry = await content.save({
-          actor,
-          entryId: contentEntryId(args.entryId),
-          expectedRevision: args.expectedRevision,
-          title: args.title,
-          blocks: args.blocks.map(toContentBlockInput),
-          fields: args.fields,
-          ...(args.slug === undefined ? {} : { slug: args.slug }),
-          ...(args.seo === undefined ? {} : { seo: args.seo }),
-        });
+        const entry = await content.save(
+          {
+            actor,
+            entryId: contentEntryId(args.entryId),
+            expectedRevision: args.expectedRevision,
+            title: args.title,
+            blocks: args.blocks.map(toContentBlockInput),
+            fields: args.fields,
+            ...(args.slug === undefined ? {} : { slug: args.slug }),
+            ...(args.seo === undefined ? {} : { seo: args.seo }),
+          },
+          observeMutation,
+        );
         return v.parse(
           adminContentEntrySchema,
           toAdminEntryProjectionDto(await content.projectAdminEntry({ actor, entry })),
@@ -184,6 +198,7 @@ export function createMcpContentHandler(input: {
       request: Request,
       actor: Actor,
       completed?: (event: McpToolCompletion) => void,
+      observeToolWork?: (work: Promise<void>) => void,
     ) => {
       // Keep discovery attenuated, but let a denied publication call reach the
       // shared authorizer so role demotion returns the stable tool error.
@@ -200,6 +215,43 @@ export function createMcpContentHandler(input: {
           /* Protocol syntax remains SDK-owned. */
         }
       }
+      const runTool = async (
+        name: ToolName,
+        operation: (typeof mcpContentOperations)[ToolName],
+        raw: unknown,
+      ) => {
+        const started = Date.now();
+        let mutation: ContentMutation | undefined;
+        let outcome: "success" | "error" = "success";
+        try {
+          authorizeContentOperation(actor, operation);
+          const result = await execute(name, raw, actor, (value) => {
+            mutation = value;
+          });
+          return {
+            content: [{ type: "text" as const, text: JSON.stringify(result) }],
+            structuredContent: result,
+          };
+        } catch (error) {
+          outcome = "error";
+          const result = classifyError(error, {
+            includeReferenceDetails: canContentOperation(actor, "load"),
+          }).body;
+          return {
+            isError: true,
+            content: [{ type: "text" as const, text: JSON.stringify(result) }],
+            structuredContent: result,
+          };
+        } finally {
+          completed?.({
+            actorId: actor.id,
+            tool: name,
+            outcome,
+            durationMs: Date.now() - started,
+            ...(mutation === undefined ? {} : { mutation }),
+          });
+        }
+      };
       const handler = createMcpHandler(
         () => {
           const server = new McpServer({ name: "lace-content", version: input.version });
@@ -237,34 +289,15 @@ export function createMcpContentHandler(input: {
                   openWorldHint: false,
                 },
               },
-              async (raw: unknown) => {
-                const started = Date.now();
-                let outcome: "success" | "error" = "success";
-                try {
-                  authorizeContentOperation(actor, operation);
-                  const result = await execute(tool.name, raw, actor);
-                  return {
-                    content: [{ type: "text" as const, text: JSON.stringify(result) }],
-                    structuredContent: result,
-                  };
-                } catch (error) {
-                  outcome = "error";
-                  const result = classifyError(error, {
-                    includeReferenceDetails: canContentOperation(actor, "load"),
-                  }).body;
-                  return {
-                    isError: true,
-                    content: [{ type: "text" as const, text: JSON.stringify(result) }],
-                    structuredContent: result,
-                  };
-                } finally {
-                  completed?.({
-                    actorId: actor.id,
-                    tool: tool.name,
-                    outcome,
-                    durationMs: Date.now() - started,
-                  });
-                }
+              (raw: unknown) => {
+                const work = runTool(tool.name, operation, raw);
+                observeToolWork?.(
+                  work.then(
+                    () => {},
+                    () => {},
+                  ),
+                );
+                return work;
               },
             );
           }

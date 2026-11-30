@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import published100 from "../release/published-1.0.0.json" with { type: "json" };
 import published110 from "../release/published-1.1.0.json" with { type: "json" };
+import published120 from "../release/published-1.2.0.json" with { type: "json" };
 import { link, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,12 +38,17 @@ function validateStableUpgrades(accepted, inventory) {
   if (!inventory.complete || !inventory.publicationEligible || accepted.source.preview)
     throw new Error("Stable upgrade evidence requires a complete clean-source inventory");
   const addsGroups = inventory.release.version === "1.2.0";
-  const stableOrigin = addsGroups ? published110 : published100;
+  const [originVersion, stableOrigin] = {
+    "1.1.0": ["1.0.0", published100],
+    "1.2.0": ["1.1.0", published110],
+    "1.2.1": ["1.2.0", published120],
+  }[inventory.release.version];
   for (const kind of ["node", "cloudflareLocal"]) {
     const proof = accepted.stableUpgrades?.[kind];
     if (
       !proof ||
-      (!addsGroups && !accepted.journeys.includes("stable-upgrade-and-restore-" + kind)) ||
+      (inventory.release.version === "1.1.0" &&
+        !accepted.journeys.includes("stable-upgrade-and-restore-" + kind)) ||
       proof.sourceRevision !== stableOrigin.sourceRevision ||
       proof.generatorSha256 !== stableOrigin.generatorSha256 ||
       !isDeepStrictEqual(proof.originImages, stableOrigin.images) ||
@@ -50,6 +56,8 @@ function validateStableUpgrades(accepted, inventory) {
       (addsGroups &&
         (proof.appliedMigration !== "0007_publication_groups" ||
           proof.repeatMigrationsApplied !== 0)) ||
+      (inventory.release.version === "1.2.1" &&
+        (proof.appliedMigration !== null || proof.repeatMigrationsApplied !== 0)) ||
       proof.oldSdkReads !== true ||
       proof.thumbnailChecks !== true ||
       proof.beforeFingerprint !== proof.upgradedFingerprint ||
@@ -72,9 +80,7 @@ function validateStableUpgrades(accepted, inventory) {
         proof.newMediaSha256,
       ].every((value) => typeof value === "string" && /^[a-f0-9]{64}$/u.test(value))
     )
-      throw new Error(
-        `Incomplete ${addsGroups ? "1.1.0" : "1.0.0"} upgrade and restore evidence for ${kind}`,
-      );
+      throw new Error(`Incomplete ${originVersion} upgrade and restore evidence for ${kind}`);
   }
 }
 
@@ -82,8 +88,9 @@ export function validateAcceptance(report, inventory, inventorySha256) {
   const historical = report?.schemaVersion === 1;
   if (!historical && report?.schemaVersion !== releaseAcceptanceSchemaVersion)
     throw new Error("Unsupported acceptance schema version");
-  const currentUpgrade = inventory.release.version === "1.2.0";
-  if (currentUpgrade && historical) throw new Error("1.2.0 requires version 2 evidence");
+  const currentUpgrade = ["1.2.0", "1.2.1"].includes(inventory.release.version);
+  if (currentUpgrade && historical)
+    throw new Error(`${inventory.release.version} requires version 2 evidence`);
   publicFields(report, currentUpgrade ? migrationFields : fields);
   const accepted = report.acceptance;
   const sameRecords = historical

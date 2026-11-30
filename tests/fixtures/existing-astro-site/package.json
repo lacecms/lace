@@ -6,10 +6,10 @@
     "build": "astro build"
   },
   "dependencies": {
-    "@lacecms/astro": "1.2.0",
-    "@lacecms/content": "1.2.0",
-    "@lacecms/render": "1.2.0",
-    "@lacecms/sdk": "1.2.0",
+    "@lacecms/astro": "1.2.1",
+    "@lacecms/content": "1.2.1",
+    "@lacecms/render": "1.2.1",
+    "@lacecms/sdk": "1.2.1",
     "astro": "7.3.3",
     "sharp": "0.35.5"
   }

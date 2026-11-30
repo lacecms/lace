@@ -1,6 +1,7 @@
 import { LaceError } from "@lacecms/content";
 import type {
   ContentCommandResult,
+  DeleteContentEntryResult,
   ContentEntryCommandPort,
   CreateContentEntryInput,
   DeleteContentEntryInput,
@@ -13,6 +14,7 @@ import type {
   UnpublishContentEntryResult,
 } from "@lacecms/application";
 import {
+  committedPublicationBuild,
   unpublishWritePlan,
   deleteEntryWritePlan,
   removalGuardResult,
@@ -128,13 +130,13 @@ export class D1EntryCommands extends D1RepositoryBase implements ContentEntryCom
     }
     if (result.kind === "rejected") return publicationGuardResult(input, entry, result.reason);
     if (result.committedOutboxWork) this.options.onOutboxWork?.();
-    const row = result.slots.build?.[0] as { version: number } | undefined;
-    if (row === undefined) failure("Published content entry could not be reloaded.");
+    const build = committedPublicationBuild(result);
+    if (build === undefined) failure("Published content entry could not be reloaded.");
     return {
       entry: committed,
       outcome: "published",
       status: "published",
-      targetVersion: row.version,
+      ...build,
     };
   }
 
@@ -171,13 +173,13 @@ export class D1EntryCommands extends D1RepositoryBase implements ContentEntryCom
     if (result.committedOutboxWork) this.options.onOutboxWork?.();
     if (entry === null) failure("Unpublished content entry could not be reloaded.");
     const committed = Object.freeze({ draft: entry.draft, id: entry.id, model: entry.model });
-    const row = result.slots.build?.[0] as { version: number } | undefined;
-    if (row === undefined) failure("Unpublished content entry could not be reloaded.");
+    const build = committedPublicationBuild(result);
+    if (build === undefined) failure("Unpublished content entry could not be reloaded.");
     return {
       entry: committed,
       outcome: "unpublished",
       status: "unpublished",
-      targetVersion: row.version,
+      ...build,
     };
   }
 
@@ -203,7 +205,7 @@ export class D1EntryCommands extends D1RepositoryBase implements ContentEntryCom
     return { entry: reverted, status: "reverted" };
   }
 
-  public async delete(input: DeleteContentEntryInput): Promise<ContentCommandResult> {
+  public async delete(input: DeleteContentEntryInput): Promise<DeleteContentEntryResult> {
     const entry = await this.entryRow(input.entryId);
     let result: Awaited<
       ReturnType<
@@ -227,6 +229,7 @@ export class D1EntryCommands extends D1RepositoryBase implements ContentEntryCom
     }
     if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
     if (result.kind === "committed" && result.committedOutboxWork) this.options.onOutboxWork?.();
-    return { status: "deleted" };
+    const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
+    return { status: "deleted", ...(build?.eventId === undefined ? {} : build) };
   }
 }

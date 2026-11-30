@@ -92,7 +92,7 @@ export interface AdminClient {
   loadSetupState(): Promise<SetupStateDto>;
   setupAdmin(input: { email: string; password: string; token: string }): Promise<void>;
   loadBuildSite(): Promise<BuildSiteSelectionDto>;
-  listBuilds(after?: string): Promise<SiteBuildListDto>;
+  listBuilds(after?: string, limit?: number): Promise<SiteBuildListDto>;
   getBuild(buildId: string): Promise<SiteBuildRecordDto>;
   requestBuild(): Promise<BuildQueueReceiptDto>;
   retryBuild(buildId: string): Promise<BuildQueueReceiptDto>;

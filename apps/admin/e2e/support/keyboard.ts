@@ -17,12 +17,13 @@ export async function expectVisibleFocus(page: Page) {
   const indication = await page.evaluate(() => {
     const element = document.activeElement;
     if (element === null || element === document.body) return "body";
-    const style = getComputedStyle(element);
-    return style.outlineStyle !== "none" && style.outlineWidth !== "0px"
-      ? "outline"
-      : style.boxShadow !== "none"
-        ? "shadow"
-        : `none on ${element.tagName.toLowerCase()} ${element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? ""}`;
+    for (const pseudo of [null, "::before", "::after"]) {
+      const style = getComputedStyle(element, pseudo);
+      if (pseudo !== null && style.content === "none") continue;
+      if (style.outlineStyle !== "none" && style.outlineWidth !== "0px") return "outline";
+      if (style.boxShadow !== "none") return "shadow";
+    }
+    return `none on ${element.tagName.toLowerCase()} ${element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? ""}`;
   });
   expect(indication).not.toMatch(/^none/u);
 }

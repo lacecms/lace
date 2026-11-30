@@ -237,7 +237,7 @@ export async function openMcpRuntime(
     if (!response.ok) throw new Error(`Fixture code exchange failed (${response.status}).`);
     return response.json();
   };
-  const connect = async (tokens) => {
+  const connect = async (tokens, onToolResponse = () => {}) => {
     const client = new Client({ name: "runtime-client", version: "0.0.0" });
     await client.connect(
       new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), {
@@ -245,14 +245,18 @@ export async function openMcpRuntime(
           const headers = new Headers(init?.headers);
           headers.set("authorization", `Bearer ${tokens.access_token}`);
           let body = init?.body;
+          let tool;
           if (typeof body === "string") {
             const message = JSON.parse(body);
+            if (message.method === "tools/call") tool = message.params.name;
             if (message.method === "initialize") {
               message.params.protocolVersion = "2025-11-25";
               body = JSON.stringify(message);
             }
           }
-          return fetch(new Request(url, { ...init, headers, body }));
+          const response = await fetch(new Request(url, { ...init, headers, body }));
+          if (tool !== undefined) onToolResponse(tool, response);
+          return response;
         },
       }),
     );

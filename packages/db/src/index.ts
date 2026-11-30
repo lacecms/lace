@@ -59,6 +59,7 @@ export * from "./builds/write-plan.js";
 export {
   PENDING_SITE_BUILD_SQL,
   publicStateIncrementStatement,
+  committedPublicationBuild,
 } from "./write-plan/build-enqueue.js";
 export * from "./builds/claim-write-plan.js";
 export * from "./builds/transition-write-plan.js";

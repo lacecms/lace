@@ -17,7 +17,7 @@ import { createBuildRoutes } from "../routes/builds.js";
 import { createActorContext } from "../composition/actor-context.js";
 import { createCapabilities } from "../composition/capabilities.js";
 import type { RouteContext } from "../composition/route-context.js";
-import type { Actor, LaceAppInput } from "../composition/input.js";
+import type { Actor, LaceAppInput, McpRequestCompletion } from "../composition/input.js";
 import { routeSensitiveLimit } from "../security/sensitive-limits.js";
 import {
   isMcpSurfacePath,
@@ -27,7 +27,9 @@ import {
 import { AuthorizationError, errorResponse, noStore, notFound } from "../shared/http.js";
 import { isBearerManagementRequest, isReservedImportPath } from "../security/import-routes.js";
 import { canContentOperation, mcpToolScope, RateLimitExceededError } from "@lacecms/application";
-import type { ImportTokenMetadata } from "@lacecms/application";
+import type { ContentMutation, ImportTokenMetadata } from "@lacecms/application";
+import { contentMutationLogFields } from "../shared/mutation-log.js";
+import { withMcpCompletion } from "../shared/mcp-response.js";
 import { classifyError, transportError } from "@lacecms/contracts";
 import { bodyLimit } from "hono/body-limit";
 import { Hono } from "hono";
@@ -50,7 +52,10 @@ declare module "hono" {
     "lace.requestId": string;
     "lace.routePolicy": RoutePolicy | undefined;
     "lace.sessionId": string | null | undefined;
-    "lace.mcpCompletion": { readonly tool: string; readonly outcome: "success" | "error" };
+    "lace.mcpCompletion": McpRequestCompletion | undefined;
+    "lace.mcpToolWork": readonly Promise<void>[] | undefined;
+    "lace.contentMutation": ContentMutation | undefined;
+    "lace.publicationGroup": { readonly modelKey: string; readonly groupId: string } | undefined;
     /** Set only when an import token authenticated the request (ADR 0016). */
     "lace.importToken": ImportTokenMetadata | undefined;
   }
@@ -102,19 +107,39 @@ export function createLaceApp(input: LaceAppInput) {
         context.req.path === API_V1 + v1Routes.backup.request.path
       )
         context.res.headers.set("cache-control", "no-store");
-      const actor = context.get("lace.actor") as Actor | undefined;
-      const completion = context.get("lace.mcpCompletion") as
-        | { readonly tool: string; readonly outcome: "success" | "error" }
-        | undefined;
-      input.logger.log({
-        ...completion,
-        ...(actor === undefined ? {} : { actorId: actor.id }),
-        durationMs: performance.now() - startedAt,
-        method: context.req.method,
-        path: context.req.path,
-        requestId,
-        status: context.res.status,
-      });
+      const response = context.res;
+      const log = () => {
+        const actor = context.get("lace.actor");
+        const completion = context.get("lace.mcpCompletion");
+        const group = context.get("lace.publicationGroup");
+        input.logger.log({
+          ...(completion === undefined
+            ? {}
+            : { tool: completion.tool, outcome: completion.outcome }),
+          ...contentMutationLogFields(completion?.mutation ?? context.get("lace.contentMutation")),
+          ...(group === undefined
+            ? {}
+            : {
+                operation: "submitPublicationGroup",
+                modelKey: group.modelKey,
+                groupId: group.groupId,
+              }),
+          ...(actor === undefined ? {} : { actorId: actor.id }),
+          durationMs: performance.now() - startedAt,
+          method: context.req.method,
+          path: context.req.path,
+          requestId,
+          status: response.status,
+        });
+      };
+      const mcpWork = context.get("lace.mcpToolWork");
+      if (
+        mcpWork !== undefined &&
+        response.body !== null &&
+        response.headers.get("content-type")?.startsWith("text/event-stream")
+      )
+        context.res = withMcpCompletion(response, mcpWork, log);
+      else log();
     }
   });
 

@@ -554,7 +554,8 @@ test("long configured sort labels stay available in the bounded field selector",
     }),
   );
   const select = await screen.findByRole("combobox", { name: "Sort entries" });
-  expect(select).toHaveClass("w-48", "truncate");
+  expect(select.parentElement).toHaveClass("w-48");
+  expect(select).toHaveClass("truncate");
   expect(within(select).getByRole("option", { name: longLabel })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Sort descending" })).toBeInTheDocument();
 });

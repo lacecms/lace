@@ -19,8 +19,13 @@ export function registerProtocolRoutes(app: Hono, routeContext: RouteContext): v
     mcp.path,
     withRoutePolicy(mcp, async (context: Context) => {
       if (!capabilities.mcp) return new Response(null, { status: 503 });
-      return capabilities.mcp.fetch(context.req.raw, await actor(context), (event) =>
-        context.set("lace.mcpCompletion", event),
+      const work: Promise<void>[] = [];
+      context.set("lace.mcpToolWork", work);
+      return capabilities.mcp.fetch(
+        context.req.raw,
+        await actor(context),
+        (event) => context.set("lace.mcpCompletion", event),
+        (pending) => work.push(pending),
       );
     }),
   );

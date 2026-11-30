@@ -1,3 +1,8 @@
+import {
+  observeContentMutation,
+  type ContentMutation,
+  type ContentMutationObserver,
+} from "./mutation-observer.js";
 import { authorizeContentOperation } from "./authority.js";
 import { resolveCollectionQuery, validateListQueryBudget } from "./collection-queries.js";
 import type { ListQueryLimits } from "./collection-queries.js";
@@ -90,10 +95,15 @@ import {
 } from "./draft-normalization.js";
 const FIELD_SORT_PATTERN = new RegExp(`^-?field:${FIELD_KEY_SOURCE}$`, "u");
 
-function commandEntry(result: ContentCommandResult): ContentEntry {
+function commandEntry(
+  result: ContentCommandResult,
+  operation: ContentMutation["operation"],
+  observer: ContentMutationObserver | undefined,
+): ContentEntry {
   if (result.entry === undefined) {
     throw new DomainError("CONTENT_INVALID_STATE", "Content command did not return an entry.");
   }
+  observeContentMutation(observer, operation, result.entry);
   return detached(result.entry);
 }
 
@@ -197,7 +207,10 @@ export class ContentUseCases {
     return { id: summary.id, displayName: summary.displayName };
   }
 
-  public async create(input: CreateContentEntryUseCaseInput): Promise<ContentEntry> {
+  public async create(
+    input: CreateContentEntryUseCaseInput,
+    observer?: ContentMutationObserver,
+  ): Promise<ContentEntry> {
     authorizeContentOperation(input.actor, "create");
     const model = this.model(input.modelKey);
     const draft = await validateDraft(
@@ -230,6 +243,8 @@ export class ContentUseCases {
         mediaReferences: draft.mediaReferences,
         internalLinks: draft.internalLinks,
       }),
+      "create",
+      observer,
     );
   }
 
@@ -301,11 +316,16 @@ export class ContentUseCases {
     return published === null ? null : detached(published);
   }
 
-  public async save(input: SaveContentDraftUseCaseInput): Promise<ContentEntry> {
+  public async save(
+    input: SaveContentDraftUseCaseInput,
+    observer?: ContentMutationObserver,
+  ): Promise<ContentEntry> {
     authorizeContentOperation(input.actor, "save");
     const entry = await this.entry(input.entryId);
     return commandEntry(
       await this.dependencies.content.saveCompleteDraft(await this.draftWrite(entry, input)),
+      "save",
+      observer,
     );
   }
 
@@ -336,9 +356,11 @@ export class ContentUseCases {
 
   public async publish(
     input: PublishContentEntryUseCaseInput,
+    observer?: ContentMutationObserver,
   ): Promise<PublishContentEntryUseCaseResult> {
     const { command } = await this.preparePublication(input);
     const result = await this.dependencies.content.publish(command);
+    observeContentMutation(observer, "publish", result.entry, result);
     return {
       build:
         result.outcome === "replayed"
@@ -406,6 +428,7 @@ export class ContentUseCases {
 
   public async unpublish(
     input: UnpublishContentEntryUseCaseInput,
+    observer?: ContentMutationObserver,
   ): Promise<UnpublishContentEntryUseCaseResult> {
     authorizeContentOperation(input.actor, "unpublish");
     const entry = await this.entry(input.entryId);
@@ -446,6 +469,7 @@ export class ContentUseCases {
       unpublishedAt,
       unpublishedBy: auditActor(input.actor),
     });
+    observeContentMutation(observer, "unpublish", result.entry, result);
     return {
       build:
         result.outcome === "replayed"
@@ -456,7 +480,10 @@ export class ContentUseCases {
     };
   }
 
-  public async revertDraft(input: RevertContentDraftUseCaseInput): Promise<ContentEntry> {
+  public async revertDraft(
+    input: RevertContentDraftUseCaseInput,
+    observer?: ContentMutationObserver,
+  ): Promise<ContentEntry> {
     authorizeContentOperation(input.actor, "revertDraft");
     const entry = await this.entry(input.entryId);
     const published = requirePublishedSnapshot(entry);
@@ -474,10 +501,15 @@ export class ContentUseCases {
         revertedAt: this.dependencies.clock.now(),
         revertedBy: auditActor(input.actor),
       }),
+      "revert",
+      observer,
     );
   }
 
-  public async duplicate(input: DuplicateContentEntryUseCaseInput): Promise<ContentEntry> {
+  public async duplicate(
+    input: DuplicateContentEntryUseCaseInput,
+    observer?: ContentMutationObserver,
+  ): Promise<ContentEntry> {
     authorizeContentOperation(input.actor, "duplicate");
     const source = await this.entry(input.entryId);
     assertCollectionEntryOperation(source, "duplicate");
@@ -527,6 +559,8 @@ export class ContentUseCases {
         mediaReferences: draft.mediaReferences,
         internalLinks: draft.internalLinks,
       }),
+      "duplicate",
+      observer,
     );
   }
 
@@ -582,13 +616,16 @@ export class ContentUseCases {
     });
   }
 
-  public async delete(input: DeleteContentEntryUseCaseInput): Promise<void> {
+  public async delete(
+    input: DeleteContentEntryUseCaseInput,
+    observer?: ContentMutationObserver,
+  ): Promise<void> {
     authorizeContentOperation(input.actor, "delete");
     const entry = await this.entry(input.entryId);
     assertCollectionEntryOperation(entry, "delete");
     if (entry.published !== undefined) requirePermission(input.actor, "content:publish");
     const deletedAt = this.dependencies.clock.now();
-    await this.dependencies.content.delete({
+    const result = await this.dependencies.content.delete({
       events:
         entry.published === undefined
           ? []
@@ -608,6 +645,7 @@ export class ContentUseCases {
       ...(entry.published === undefined ? {} : { expectedPublishedSnapshotId: entry.published.id }),
       expectedRevision: input.expectedRevision,
     });
+    observeContentMutation(observer, "delete", entry, result);
   }
 
   private async entry(entryId: ContentEntryId): Promise<ContentEntry> {

@@ -588,7 +588,7 @@ function EntryEditorPage({
                     <Input
                       aria-describedby={titleError === undefined ? undefined : "system-title-error"}
                       aria-invalid={titleError === undefined ? undefined : true}
-                      className="-mx-2 h-auto border-transparent bg-transparent px-2 py-1 text-2xl font-semibold tracking-tight shadow-none hover:border-input dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+                      className="h-auto border-transparent bg-transparent px-2 py-1 text-2xl font-semibold tracking-tight shadow-none hover:border-input dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
                       disabled={readOnly || busy}
                       id="system-title"
                       placeholder="Untitled"

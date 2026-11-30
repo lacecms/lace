@@ -5,8 +5,8 @@ import { persistAcceptance, validateAcceptance } from "../scripts/release-eviden
 import { requiredReleaseJourneys } from "../scripts/release-journeys.mjs";
 import { lifecycleFixture } from "./release-lifecycle-fixture.mjs";
 
-async function useReceipt(work) {
-  const fixture = await lifecycleFixture();
+async function useReceipt(work, options) {
+  const fixture = await lifecycleFixture(options);
   try {
     const report = JSON.parse(await readFile(join(fixture.directory, "acceptance.json"), "utf8"));
     report.schemaVersion = 2;
@@ -20,26 +20,48 @@ async function useReceipt(work) {
 }
 
 test("version 2 accepts the exact catalog in any order and preserves release-specific coverage", () =>
-  useReceipt(({ report, validate }) => {
-    expect(report.acceptance.journeys).toHaveLength(32);
-    expect(requiredReleaseJourneys("1.1.0")).toHaveLength(34);
-    expect(validate(report)).toEqual(report);
-    report.acceptance.journeys.reverse();
-    expect(validate(report)).toEqual(report);
+  useReceipt(
+    ({ report, validate }) => {
+      expect(report.acceptance.journeys).toHaveLength(32);
+      expect(requiredReleaseJourneys("1.1.0")).toHaveLength(34);
+      expect(validate(report)).toEqual(report);
+      report.acceptance.journeys.reverse();
+      expect(validate(report)).toEqual(report);
 
+      for (const changes of [
+        { migrationsApplied: 0 },
+        { appliedMigration: "0006_entry_reference_purpose" },
+        { repeatMigrationsApplied: 1 },
+        { sourceRevision: "0".repeat(40) },
+        { restoredOutput: "0".repeat(64) },
+      ]) {
+        const changed = structuredClone(report);
+        Object.assign(changed.acceptance.stableUpgrades.cloudflareLocal, changes);
+        expect(() => validate(changed)).toThrow("Incomplete 1.1.0 upgrade and restore evidence");
+      }
+      delete report.acceptance.stableUpgrades.node;
+      expect(() => validate(report)).toThrow("Incomplete 1.1.0 upgrade and restore evidence");
+    },
+    { historicalVersion: "1.2.0" },
+  ));
+
+test("patch receipts require the published 1.2.0 origin, two no-op migrations and both restores", () =>
+  useReceipt(({ report, validate }) => {
+    expect(validate(report)).toEqual(report);
     for (const changes of [
-      { migrationsApplied: 0 },
-      { appliedMigration: "0006_entry_reference_purpose" },
-      { repeatMigrationsApplied: 1 },
       { sourceRevision: "0".repeat(40) },
-      { restoredOutput: "0".repeat(64) },
+      { migrationsApplied: 1 },
+      { appliedMigration: "0007_publication_groups" },
+      { repeatMigrationsApplied: 1 },
+      { upgradedLedgerFingerprint: "0".repeat(64) },
+      { restoredOutput: undefined },
     ]) {
       const changed = structuredClone(report);
-      Object.assign(changed.acceptance.stableUpgrades.cloudflareLocal, changes);
-      expect(() => validate(changed)).toThrow("Incomplete 1.1.0 upgrade and restore evidence");
+      Object.assign(changed.acceptance.stableUpgrades.node, changes);
+      expect(() => validate(changed)).toThrow("Incomplete 1.2.0 upgrade and restore evidence");
     }
-    delete report.acceptance.stableUpgrades.node;
-    expect(() => validate(report)).toThrow("Incomplete 1.1.0 upgrade and restore evidence");
+    delete report.acceptance.stableUpgrades.cloudflareLocal;
+    expect(() => validate(report)).toThrow("Incomplete 1.2.0 upgrade and restore evidence");
   }));
 
 test("version 2 diagnoses incomplete, duplicated, unknown and malformed journey IDs", () =>

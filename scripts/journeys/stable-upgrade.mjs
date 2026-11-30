@@ -18,7 +18,6 @@ import { verifySdkDeclarations } from "./sdk-upgrade-compatibility.mjs";
 import release from "../../release/alpha.json" with { type: "json" };
 import { parseJsonc } from "../cloudflare-lib.mjs";
 
-const originVersion = "1.1.0";
 const targetVersion = release.version;
 const env = { CI: "true", WRANGLER_SEND_METRICS: "false" };
 const copyProject = (from, to) =>
@@ -40,10 +39,14 @@ export async function stableUpgrade(parent, kind, ops) {
     target = project("target"),
     restored = project("restored");
   const provenance = JSON.parse(await readFile(join(workspace, "release/upgrade-origin.json")));
-  assert.equal(provenance.generator, "create-lace@" + originVersion);
-  const recorded = JSON.parse(await readFile(join(workspace, "release/published-1.1.0.json")));
+  const originVersion = provenance.generator.split("@")[1];
+  const recorded = JSON.parse(
+    await readFile(join(workspace, `release/published-${originVersion}.json`)),
+  );
   assert.equal(recorded.sourceRevision, provenance.sourceRevision);
   assert.equal(recorded.generatorSha256, provenance.archiveSha256);
+  assert.equal(recorded.npm["create-lace"], provenance.registryIntegrity);
+  assert.equal(recorded.templateVersion, provenance.templateVersion);
   const images = Object.fromEntries(
     Object.entries(recorded.images).map(([name, { index }]) => [
       name,
@@ -247,10 +250,9 @@ export async function stableUpgrade(parent, kind, ops) {
     await writeFile(siteFile, JSON.stringify(site, null, 2) + "\n");
     if (edge) {
       const configFile = "worker/wrangler.jsonc";
-      const existing = parseJsonc(await readFile(join(stable, configFile), "utf8"));
-      const { queues } = parseJsonc(await readFile(join(target, configFile), "utf8"));
-      assert.equal(queues.producers[0].binding, "PUBLICATION_QUEUE");
-      await writeFile(join(stable, configFile), JSON.stringify({ ...existing, queues }, null, 2));
+      const current = await readFile(join(stable, configFile), "utf8");
+      assert.equal(current, await readFile(join(original, configFile), "utf8"));
+      assert.equal(parseJsonc(current).queues.producers[0].binding, "PUBLICATION_QUEUE");
     }
     await installPackedConsumer(stable);
     if (!edge)
@@ -262,8 +264,8 @@ export async function stableUpgrade(parent, kind, ops) {
     await migrate(stable);
     const after = await inspectCutover(stable, kind);
     assert.equal(after.state, before.state);
-    assert.notEqual(after.schema, before.schema);
-    assert.deepEqual(after.ledger.slice(0, -1), before.ledger);
+    assert.equal(after.schema, before.schema);
+    assert.deepEqual(after.ledger, before.ledger);
     const installedDb = await dbPackage(stable);
     const chain = async (root) => {
       const { entries } = JSON.parse(await readFile(join(root, "drizzle/meta/_journal.json")));
@@ -276,7 +278,7 @@ export async function stableUpgrade(parent, kind, ops) {
     };
     const migrations = await chain(installedDb);
     assert.deepEqual(migrations, await chain(join(workspace, "packages/db")));
-    assert.deepEqual(migrations.slice(0, -1), await chain(originalDatabasePackage));
+    assert.deepEqual(migrations, await chain(originalDatabasePackage));
     const migration = migrations.at(-1);
     assert.equal(migration.tag, "0007_publication_groups");
     const applied = after.ledger.at(-1);
@@ -345,7 +347,7 @@ export default {
       newMediaSha256: replacement.sha256,
       originalMediaSha256: probe.originalMediaSha256(),
       migrationsApplied: after.ledger.length - before.ledger.length,
-      appliedMigration: migration.tag,
+      appliedMigration: null,
       repeatMigrationsApplied: repeated.ledger.length - after.ledger.length,
       ledgerFingerprint: digest(JSON.stringify(before.ledger)),
       upgradedLedgerFingerprint: digest(JSON.stringify(after.ledger)),
