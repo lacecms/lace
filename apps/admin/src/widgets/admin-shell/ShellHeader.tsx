@@ -3,6 +3,7 @@ import { Link, useMatches } from "@tanstack/react-router";
 import { ChevronRight, PanelLeft } from "lucide-react";
 import { useRef, useState } from "react";
 import { adminQueryKeys, useAdminClient } from "../../shared/api/index.js";
+import { cn } from "../../shared/lib/index.js";
 import { Button } from "../../shared/ui/Button/index.js";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../../shared/ui/Sheet/index.js";
 import { breadcrumbsFor, type Breadcrumb } from "./navigation.js";
@@ -23,11 +24,19 @@ export function ShellHeader({
   readonly onSignOut: () => void;
   readonly signingOut: boolean;
 }) {
+  const overview = useMatches({
+    select: (matches) => matches.at(-1)?.routeId === "/_protected/content",
+  });
   const navTrigger = useRef<HTMLButtonElement>(null);
   const replayPending = useRef(false);
   const [navOpen, setNavOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-30 flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border bg-background px-4 py-1.5 md:rounded-t-xl md:px-6">
+    <header
+      className={cn(
+        "sticky top-0 z-30 flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border bg-background px-4 py-1.5 md:rounded-t-xl md:px-6",
+        overview && "md:hidden",
+      )}
+    >
       <Sheet onOpenChange={setNavOpen} open={navOpen}>
         <SheetTrigger asChild>
           <Button
@@ -67,7 +76,7 @@ export function ShellHeader({
           />
         </SheetContent>
       </Sheet>
-      <Breadcrumbs />
+      {!overview && <Breadcrumbs />}
       <div
         className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 empty:hidden"
         data-slot="header-actions"

@@ -14,6 +14,7 @@
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
+  --card-border: oklch(0.922 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.511 0.262 276.966);
@@ -32,7 +33,9 @@
   --warning-foreground: oklch(0.473 0.137 46.201);
   --border: oklch(0.922 0 0);
   --input: oklch(0.87 0 0);
+  --control-border: oklch(0.53 0 0);
   --ring: oklch(0.585 0.233 277.117);
+  --selection-indicator: oklch(0.511 0.262 276.966);
   --overlay: oklch(0.145 0 0 / 0.4);
 
   --sidebar: oklch(0.985 0 0);
@@ -57,10 +60,11 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --background: oklch(0.145 0 0);
+  --background: oklch(0.18 0.006 285);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
+  --card: oklch(0.255 0.008 285);
   --card-foreground: oklch(0.985 0 0);
+  --card-border: oklch(0.42 0.016 285);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.645 0.19 277);
@@ -79,14 +83,16 @@
   --warning-foreground: oklch(0.879 0.169 91.605);
   --border: oklch(0.29 0 0);
   --input: oklch(0.37 0 0);
+  --control-border: oklch(0.6 0.016 285);
   --ring: oklch(0.645 0.19 277);
+  --selection-indicator: oklch(0.77 0.13 277);
   --overlay: oklch(0 0 0 / 0.6);
 
-  --sidebar: oklch(0.205 0 0);
+  --sidebar: oklch(0.215 0.01 285);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.645 0.19 277);
   --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent: oklch(0.31 0.065 281);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.29 0 0);
   --sidebar-ring: oklch(0.645 0.19 277);
@@ -101,10 +107,14 @@
 
   --text-xs: 0.6875rem;
   --text-xs--line-height: 1rem;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
   --text-base: 0.875rem;
   --text-base--line-height: 1.375rem;
+  --text-card-title: 0.9375rem;
+  --text-card-title--line-height: 1.25rem;
   --text-lg: 1rem;
   --text-lg--line-height: 1.5rem;
   --text-xl: 1.125rem;
@@ -130,6 +140,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-card-border: var(--card-border);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -148,7 +159,9 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control-border: var(--control-border);
   --color-ring: var(--ring);
+  --color-selection-indicator: var(--selection-indicator);
   --color-overlay: var(--overlay);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);

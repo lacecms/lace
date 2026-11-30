@@ -193,7 +193,7 @@ export function CollectionEntries({
             <span>Sort</span>
             <NativeSelect
               aria-label="Sort entries"
-              className="w-48"
+              className="w-48 [&>select]:border-control-border"
               value={sort.replace(/^-/, "")}
               onChange={(event) =>
                 change({

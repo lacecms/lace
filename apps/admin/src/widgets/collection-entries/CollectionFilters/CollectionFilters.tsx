@@ -125,6 +125,7 @@ export function CollectionFilters({
             Field
             <NativeSelect
               aria-label="Field"
+              className="[&>select]:border-control-border"
               value={key}
               onChange={(event) => {
                 const next = event.target.value;
@@ -148,6 +149,7 @@ export function CollectionFilters({
             Operator
             <NativeSelect
               aria-label="Operator"
+              className="[&>select]:border-control-border"
               value={op}
               onChange={(event) => {
                 setOp(event.target.value);
@@ -167,6 +169,7 @@ export function CollectionFilters({
                 Value
                 <NativeSelect
                   aria-label="Value"
+                  className="[&>select]:border-control-border"
                   value={value}
                   onChange={(event) => setValue(event.target.value)}
                 >

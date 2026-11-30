@@ -7,7 +7,6 @@ import { NODE_LIST_QUERY_LIMITS, fitsListQueryLimits } from "@lacecms/contracts"
 import { Info, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { listQueryBudgetHint } from "../../../entities/content/index.js";
-import { cn } from "../../../shared/lib/index.js";
 import { Button } from "../../../shared/ui/Button/index.js";
 import { Input } from "../../../shared/ui/Input/index.js";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../shared/ui/Popover/index.js";
@@ -92,7 +91,7 @@ export function EntryListToolbar({
               aria-label="Search entries"
               aria-describedby={invalid ? hintId : undefined}
               aria-invalid={invalid}
-              className="pl-8"
+              className="border-control-border pl-8"
               maxLength={limits.maxSearchLength}
               onChange={(event) => changeDraft(event.currentTarget.value)}
               placeholder={searchableLabels.length ? "Search entries" : "Search title or slug"}
@@ -135,7 +134,7 @@ export function EntryListToolbar({
           return (
             <Button
               aria-pressed={pressed}
-              className={cn(pressed ? "bg-accent text-accent-foreground" : "text-muted-foreground")}
+              className="relative text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0.5 aria-pressed:after:h-0.5 aria-pressed:after:rounded-full aria-pressed:after:bg-selection-indicator forced-colors:aria-pressed:after:bg-current"
               key={option.label}
               onClick={() => onStatusChange(option.value)}
               size="sm"

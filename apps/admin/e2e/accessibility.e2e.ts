@@ -388,11 +388,13 @@ async function mockAdmin(page: Page, options: { role?: Role; signedIn?: boolean 
     }
     if (path === "/api/v1/admin/users" && method === "GET")
       return json(route, {
+        disabledCount: 1,
         items: [
           { disabled: false, email: "admin@lace.test", id: "admin-1", role: "admin" },
           { disabled: false, email: "eddie@lace.test", id: "editor-1", role: "editor" },
           { disabled: true, email: "vera@lace.test", id: "viewer-1", role: "viewer" },
         ],
+        total: 3,
       });
     if (path === "/api/v1/admin/invitations" && method === "GET")
       return json(route, { items: invitations });

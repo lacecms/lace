@@ -157,7 +157,6 @@ export function breadcrumbsFor({
 }): readonly Breadcrumb[] {
   const resource = resourceCrumbs[routeId];
   if (resource !== undefined) return [{ label: resource }];
-  if (routeId === "/_protected/content") return [{ label: "Content" }];
   const modelKey = params.modelKey;
   if (modelKey === undefined) return [];
   const model = models?.find((item) => item.key === modelKey);

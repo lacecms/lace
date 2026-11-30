@@ -29,6 +29,11 @@ The navigation groups Pages, Collections and Globals follow the order in the
 site configuration within each group. Select a group heading to collapse or
 expand it; groups start expanded when navigation opens.
 
+On **Content**, select a card to open its page, global or collection.
+Collection cards show the total and the statuses with entries. Drafts and
+published entries with changes are emphasized. An empty collection shows
+**No entries** and still opens its list.
+
 ## Create an entry
 
 Pages and globals already have their draft. In a collection, choose **Create
@@ -274,8 +279,11 @@ reported as accepted does not prove that a deployment completed.
 ## Search, sort and filter collections
 
 A collection list shows each entry's title, slug (for collections with a
-route), status, the configured columns, publication date and last edit. Above
-it you can:
+route), status, the configured columns, publication date and last edit.
+When the columns exceed the available width, scroll horizontally inside the
+table. With a keyboard, Tab to the table's labeled region and use the arrow
+keys to scroll. Select an entry title to open its complete fields, including
+text shortened in the list. Above the table you can:
 
 - **Search** titles and slugs, plus any extra fields the model enables. The
   information button beside the box describes what is searched and the active

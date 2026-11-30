@@ -33,6 +33,7 @@ import {
 
 const features = tableFeatures({ rowSortingFeature });
 const column = createColumnHelper<typeof features, ContentEntrySummaryDto>();
+const titleColumnClass = "w-1/3 min-w-44 whitespace-normal wrap-anywhere";
 
 function Timestamp({ iso, children }: { readonly children: string; readonly iso: string }) {
   const absolute = formatAbsoluteTime(iso);
@@ -121,7 +122,7 @@ export function EntryListTable({
                 row.original.listValues[listColumn.key],
               );
               return (
-                <span className="block max-w-48 truncate" title={text}>
+                <span className="block max-w-40 truncate" title={text}>
                   {text}
                 </span>
               );
@@ -197,7 +198,11 @@ export function EntryListTable({
   });
 
   return (
-    <Table aria-busy={busy} aria-label={`${label} entries`}>
+    <Table
+      aria-busy={busy}
+      aria-label={`${label} entries`}
+      scrollRegionLabel={`${label} entries table`}
+    >
       <TableHeader>
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id}>
@@ -227,7 +232,10 @@ export function EntryListTable({
               const sorted = header.column.getIsSorted();
               if (!header.column.getCanSort())
                 return (
-                  <TableHead key={header.id}>
+                  <TableHead
+                    className={header.column.id === "status" ? "w-px" : undefined}
+                    key={header.id}
+                  >
                     <table.FlexRender header={header} />
                     {listColumns.find((column) => `field:${column.key}` === header.column.id)
                       ?.filterable && onFilterField ? (
@@ -249,6 +257,7 @@ export function EntryListTable({
                   aria-sort={
                     sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none"
                   }
+                  className={header.column.id === "title" ? titleColumnClass : undefined}
                   key={header.id}
                 >
                   <Button
@@ -297,7 +306,10 @@ export function EntryListTable({
               </TableCell>
             )}
             {row.getAllCells().map((cell) => (
-              <TableCell key={cell.id}>
+              <TableCell
+                className={cell.column.id === "title" ? titleColumnClass : undefined}
+                key={cell.id}
+              >
                 <table.FlexRender cell={cell} />
                 {cell.column.id === "title" && selection?.issue(row.original.id) && (
                   <span className="text-sm text-destructive">
