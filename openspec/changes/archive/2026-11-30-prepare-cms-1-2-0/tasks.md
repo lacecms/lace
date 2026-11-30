@@ -19,6 +19,8 @@
 On 2026-11-29 the preparer completed from `a55d9ebc5bed229771dc19328f5651e3db83ef5d`.
 It saved sixteen npm archives and four API/builder image archives. Both images passed the built-in smoke on each of linux/amd64 and linux/arm64. The SHA-256 of `.release-artifacts/1.2.0/inventory.json` is `d49ed338446a328e477991441b599339a87a31c70e8665f705da30b2fbe48c0e`. Independent qualification, staging, approval and publication are pending.
 
+For publication and qualification status after this handoff, see the [1.2.0 release record](../../../../release/published-1.2.0.json) and [compatibility note](../../../../docs/compatibility.md#120-publication-and-qualification).
+
 ### Owner verification after the build
 
 Run from the clean shipping checkout. The existing source qualification gates also cover the dependency and license audit.

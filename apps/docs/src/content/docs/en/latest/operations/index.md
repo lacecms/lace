@@ -11,7 +11,7 @@ Running Lace means keeping its database, media and configuration consistent, tel
 
 - A deployed installation on [Docker/VPS](../deployment/node/) or [Cloudflare](../deployment/cloudflare/).
 - Your project in version control: site source, `lace.config.ts`, `.lace/manifest.json` and package locks. Keep environment files, the authentication secret, build tokens and remote management credentials private and outside version control.
-- For upgrades: a fully migrated and synchronized **0.1.0-rc5** installation (template 0.50.0).
+- For upgrades to 1.2.0: a fully migrated and synchronized **1.1.0** installation (template 0.53.0).
 
 ## Observe the system
 
@@ -219,9 +219,11 @@ before cutover. CMS-only installations verify sign-in, content and media.
 
 ## Upgrade and roll back
 
-Upgrade a fully migrated and synchronized **1.1.0** installation from template **0.53.0** to **0.54.0**. Rehearse the upgrade and recovery on a private copy with verified backups. 1.0.0 installations first follow the [published 1.1.0 upgrade procedure](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100).
+Upgrade a fully migrated and synchronized **1.1.0** installation from template **0.53.0** to **0.54.0**. Rehearse the upgrade and recovery on a private copy with verified backups. Installations on RC5 first follow the [published upgrade to 1.0.0](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md#upgrading-from-rc5). Installations on 1.0.0 follow the [published upgrade to 1.1.0](https://github.com/lacecms/lace/blob/v1.1.0/docs/compatibility.md#upgrading-from-100) before continuing here.
 
-1. **Back up** the last served site output, configuration, source, package locks, deployment settings, the database and media objects together, as above.
+1. **Back up and verify an isolated restore with 1.1.0** before changing packages or migrating. Keep the release, last served site output, configuration, source, package locks, deployment settings, database and original media from the same recovery point.
+   - **Docker/VPS:** Follow the [1.1.0 SQLite and object storage backup procedure](https://github.com/lacecms/lace/blob/v1.1.0/packages/create-lace/templates/docs/lace-operations.md#coordinated-sqlite-and-object-storage-backup). Verify the restore with a separate Compose project, database, bucket, origin and build output.
+   - **Cloudflare:** Follow the [1.1.0 D1 and R2 backup procedure](https://github.com/lacecms/lace/blob/v1.1.0/packages/create-lace/templates/docs/lace-operations.md#local-d1r2-snapshot-and-remote-owner-procedure). For a deployed Worker, use the remote owner procedure and verify the restore with a separate empty D1 database and R2 bucket. Use the Wrangler persistence snapshot for local development.
 2. **Update managed project files.** Generate a pristine project with the target `create-lace` release in a separate directory, using the same project name, site mode and `--cloudflare` choice. From your project, review the plan, then apply it:
 
    ```sh

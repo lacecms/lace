@@ -546,9 +546,21 @@ runtime applied zero steps. Real staging and publication are owner actions.
 
 ## CMS 1.2.0 release preparation
 
-After EX8A, EX8B and BP1, select 1.2.0 and template 0.54.0. The direct
-upgrade from 1.1.0 applies 0007 on SQLite and D1. The owner qualifies the
-saved artifacts before publication. [Release change](../openspec/changes/prepare-cms-1-2-0/proposal.md).
+After EX8A, EX8B and BP1, Lace 1.2.0 and template 0.54.0 shipped on
+2026-11-29 from `a55d9ebc`. The direct upgrade from 1.1.0 applies 0007 on
+SQLite and D1. The saved artifacts passed local upgrade and isolated restore
+on both runtimes. Deployment and coordinated restore on a real VPS and
+remote Cloudflare remain unverified for 1.2.0.
+[Publication record](../release/published-1.2.0.json) ·
+[GitHub release and assets](https://github.com/lacecms/lace/releases/tag/v1.2.0) ·
+[Qualification status](compatibility.md#120-publication-and-qualification) ·
+[Dated preparation handoff](../openspec/changes/archive/2026-11-30-prepare-cms-1-2-0/tasks.md#prepared-artifact-set).
+
+On 2026-11-30, the [documentation reconciliation](../openspec/changes/archive/2026-11-30-reconcile-1-2-0-upgrade-and-release-docs/proposal.md)
+corrected the pre-upgrade recovery instructions and synchronized the five
+affected capability specs with publication and local qualification evidence.
+The initial cache state for [RC5 exact-artifact acceptance](../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
+remains unverified.
 
 ## Step EX8 — Coordinated backup and recovery
 

@@ -39,7 +39,7 @@ mixing artifacts from different versions is unsupported.
 
 | Release | Template | Status |
 | --- | --- | --- |
-| `1.2.0` | `0.54.0` | Selected candidate |
+| `1.2.0` | `0.54.0` | [Published 2026-11-29](#120-publication-and-qualification) |
 | `1.1.0` | `0.53.0` | Published direct upgrade origin for 1.2.0 |
 | `1.0.0` | `0.52.0` | Published direct upgrade origin for 1.1.0 |
 | `0.1.0-rc5` | `0.50.0` | Published direct upgrade origin for 1.0.0 |
@@ -47,9 +47,42 @@ mixing artifacts from different versions is unsupported.
 | `0.1.0-rc3` | `0.48.0` | Published release |
 | `0.1.0-rc2` | `0.47.0` | Historical release |
 
-A candidate becomes published only when the owner publishes it. Each version is
-recorded in `publishedVersions` after that publication, before the next
-candidate is selected.
+After GitHub finalization, record publication in `release/published-<version>.json`.
+The release definition keeps the published version selected until the next
+candidate is chosen. In that selection change, append the previous version to
+`publishedVersions` and advance the selected version together. The release
+validator rejects a selected version already in `publishedVersions`.
+
+### 1.2.0 publication and qualification
+
+GitHub published `v1.2.0` on 2026-11-29 from artifact source
+`a55d9ebc5bed229771dc19328f5651e3db83ef5d`. The inventory SHA-256 is
+`d49ed338446a328e477991441b599339a87a31c70e8665f705da30b2fbe48c0e`.
+The release record contains all sixteen npm integrities, the generator archive
+SHA-256 and the API and builder index and platform digests.
+[Versioned record](../release/published-1.2.0.json) ·
+[GitHub release](https://github.com/lacecms/lace/releases/tag/v1.2.0) ·
+[Inventory](https://github.com/lacecms/lace/releases/download/v1.2.0/inventory.json) ·
+[npm verification](https://github.com/lacecms/lace/releases/download/v1.2.0/publication-npm.json) ·
+[GHCR verification](https://github.com/lacecms/lace/releases/download/v1.2.0/publication-images.json).
+
+The acceptance harness ran from `7b740626d7a36450db709f3ebc61cd10d492afc1`
+against the saved artifacts on `linux/arm64`. It passed 32 journeys and
+verified populated 1.1.0 upgrades and isolated restores on Node/SQLite/SILO
+and Worker/local D1/R2. Both upgrades applied 0007 once and applied zero
+migrations on repeat. API and builder smoke checks passed on `linux/amd64`
+and `linux/arm64`. [Acceptance receipt](https://github.com/lacecms/lace/releases/download/v1.2.0/acceptance.json).
+
+| Owner-operated environment | 1.2.0 deployment | 1.2.0 coordinated restore |
+| --- | --- | --- |
+| Real VPS with SQLite and S3 | Unverified | Unverified |
+| Remote Cloudflare with D1 and R2 | Unverified | Unverified |
+
+The release evidence covers local acceptance. The owner verification record
+contains an attestation for `0.1.0-alpha.4`; the 1.2.0 preparation handoff
+lists the real-environment checks as pending.
+[Owner verification](verification.md#owner-checks-on-real-infrastructure) ·
+[Dated preparation handoff](../openspec/changes/archive/2026-11-30-prepare-cms-1-2-0/tasks.md#prepared-artifact-set).
 
 ## Minimum requirements and tested versions
 

@@ -4,7 +4,7 @@ Lace 1.2.0 ships collection bulk publication, coordinated backups, and fixes to 
 
 ## What Changes
 
-- Add one release-preparation session after EX8A, EX8B and BP1 on the [roadmap](../../../docs/extensibility-roadmap.md). Select 16 public npm packages on `latest`, two dual-platform images and ownership template `0.54.0`.
+- Add one release-preparation session after EX8A, EX8B and BP1 on the [roadmap](../../../../docs/extensibility-roadmap.md). Select 16 public npm packages on `latest`, two dual-platform images and ownership template `0.54.0`.
 - Base generated upgrade instructions and acceptance fixtures on published 1.1.0. Cover the one forward migration, user-owned Worker configuration, and recovery on Node and Cloudflare.
 - Prepare the release sources, then build one clean local artifact set. Hand off verification and publication commands for that exact inventory. Publication, deployment, additional features and an independent verification run are outside the requested build.
 
@@ -22,4 +22,4 @@ Lace 1.2.0 ships collection bulk publication, coordinated backups, and fixes to 
 
 ## Impact
 
-[Architecture §§7, 22, 25](../../../docs/architecture/distribution.md) govern template ownership, compatibility and publication. Release metadata, manifests, generated files, upgrade fixtures, acceptance scripts, the documentation catalog and operator guides advance together. The existing database migration, queue processor and backup tooling are the shipped implementations.
+[Architecture §§7, 22, 25](../../../../docs/architecture/distribution.md) govern template ownership, compatibility and publication. Release metadata, manifests, generated files, upgrade fixtures, acceptance scripts, the documentation catalog and operator guides advance together. The existing database migration, queue processor and backup tooling are the shipped implementations.

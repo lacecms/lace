@@ -1,0 +1,20 @@
+## Context
+
+Architecture §22 specifies a single forward migration for the direct 1.1.0 upgrade. The completed [preparation change](../2026-11-30-prepare-cms-1-2-0/proposal.md) contains five pending spec deltas. Its dated handoff predates [publication on 29 November 2026](https://github.com/lacecms/lace/releases/tag/v1.2.0). The artifact source is `a55d9ebc5bed229771dc19328f5651e3db83ef5d`, and the inventory SHA-256 is `d49ed338446a328e477991441b599339a87a31c70e8665f705da30b2fbe48c0e`.
+
+## Goals / Non-Goals
+
+The operator should be able to prepare for a failed cutover while still running 1.1.0. The maintainer should be able to establish what shipped from a clean checkout and the public release assets. This session concerns documentation and evidence. Runtime code, package versions, release scripts, shipped archives and remote deployments are outside scope.
+
+## Decisions
+
+1. **Use the tagged source-release guide.** Link the Operations backup step directly to the published [SQLite/S3 procedure](https://github.com/lacecms/lace/blob/v1.1.0/packages/create-lace/templates/docs/lace-operations.md#coordinated-sqlite-and-object-storage-backup) and the [D1/R2 procedure](https://github.com/lacecms/lace/blob/v1.1.0/packages/create-lace/templates/docs/lace-operations.md#local-d1r2-snapshot-and-remote-owner-procedure). The latter has separate local and remote instructions. Copying those commands into latest would introduce another maintained version. The existing backup chapter still serves operators already running 1.2.0. Link older origins to their historical steps via the permanent compatibility guide.
+2. **Match the published bytes before summarizing them.** Use the public tag and its inventory, acceptance, npm and image reports. Compare them to the recorded source and inventory digest, validate the receipt with the existing validator, and reuse the `release/published-1.1.0.json` identity format for `release/published-1.2.0.json`. Record dates, links, the receipt's consumer platform and what its two local upgrade proofs cover. The published package and image reports are distinct from a real deployment rehearsal. Keep private infrastructure evidence private.
+3. **Document the published version without selecting a new candidate.** Link the record from the roadmap, compatibility table and release runbook. The runbook asks for an append to `publishedVersions` after publication, while `validateReleaseModel` rejects a selected version already present. Record publication immediately in the versioned evidence file. Document appending 1.2.0 to the immutable history together with the next explicit candidate selection, as part of that future release session. The current guard and saved inventory keep their existing semantics.
+4. **Synchronize in dependency order.** Verify and sync the five preparation deltas first. They own the upgrade baseline and its original acceptance contract. This follow-up adds distinct requirements under two existing capabilities. Compare the merged specs to both deltas, retaining other accepted scenarios. A dated post-publication note may point forward from the preparation handoff. Archiving either change is a separate owner request. The [RC5 task](../../stabilize-rc5-release-preparation/tasks.md) already distinguishes the verified receipt from the unknown initial cache state.
+
+## Risks / Trade-offs
+
+- A page can mention the correct versions further down while its prerequisites or first backup link are wrong. Scope regression assertions to those sections and exercise stale RC5 text, a target-only backup reference and a missing deployment-specific link.
+- Local reports can disappear during artifact cleanup. Verify the public attachments at implementation time and use stable public references in maintained records. If identities disagree, retain the discrepancy and withhold the affected claim.
+- A completed task list indicates the scope of the preparation handoff. Record missing owner evidence independently for each environment even after the repository records publication.

@@ -1,10 +1,13 @@
 # Preparing and publishing Lace 1.2.0
 
-The selected release is `1.2.0` on npm `latest`, ownership template `0.54.0`.
-The direct upgrade origin is published 1.1.0. The 2026-11-29 registry check
-verified the origin and found the 1.2.0 coordinates available.
-The owner approves the exact qualified artifacts before publication.
-See [compatibility](compatibility.md#upgrading-from-110).
+Lace `1.2.0` was published on 2026-11-29 to npm `latest` with ownership
+template `0.54.0`. The direct upgrade origin is published 1.1.0. The
+publication record contains the artifact source and inventory digest, with
+links to the public acceptance and registry reports.
+[Publication record](../release/published-1.2.0.json) ·
+[GitHub release and assets](https://github.com/lacecms/lace/releases/tag/v1.2.0) ·
+[Qualification status](compatibility.md#120-publication-and-qualification) ·
+[Upgrade compatibility](compatibility.md#upgrading-from-110).
 
 ## Coordinates and ownership
 
@@ -23,7 +26,17 @@ publication. Local artifact preparation does not need publishing credentials.
 
 ### Selecting the next version
 
-Choose a release version that is not in `publishedVersions` and is unused in the registries. Update `release/alpha.json`, every public manifest, generated dependencies and image defaults, the Dockerfile `LACE_VERSION` defaults, versioned guide commands, and the block registry's package requirements together. Advance the ownership template version with upgrade instructions. Match the documentation catalog's `latest` target in `apps/docs/src/catalog.json` to the new release. Run `pnpm release:check` and `pnpm docs:check` to detect stale coordinates. After the owner publishes a version, append it to `publishedVersions`.
+Choose an unused registry version outside `publishedVersions`. When selecting
+it, append the previous published version to `publishedVersions` and advance
+the selected version in the same change to `release/alpha.json`. The release
+validator rejects a selected version already in `publishedVersions`.
+
+Update every public manifest, generated dependencies and image defaults, the
+Dockerfile `LACE_VERSION` defaults, versioned guide commands, and the block
+registry's package requirements together. Advance the ownership template
+version with upgrade instructions. Match the documentation catalog's `latest`
+target in `apps/docs/src/catalog.json` to the new release. Run
+`pnpm release:check` and `pnpm docs:check` to detect stale coordinates.
 
 The scoped packages are `content`, `config`, `domain`, `application`, `auth`, `db`, `contracts`, `server`, `platform-cloudflare`, `platform-node`, `cli`, `sdk`, `render`, `astro`, and `mcp`. The inventory lists their dependency-safe publication order, followed by the generator. Root, applications and test-utils remain private. The admin is shipped inside the API image; generated projects have no editable admin source.
 
@@ -271,6 +284,11 @@ A successful finalization writes publication-github.json locally with the URL,
 source, notes revision and remote asset hashes. Missing/blocked prerequisites
 produce a nonzero exit and never cause publication or deletion. The current dist-tag may
 have advanced; identity checks use immutable version coordinates.
+
+After finalization, record the publication immediately in
+`release/published-<version>.json` and link it from the compatibility note
+and roadmap. Append the version to `publishedVersions` when selecting the
+next candidate.
 
 ### Preview and clean local release files
 
