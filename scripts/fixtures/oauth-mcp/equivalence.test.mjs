@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { openMcpRuntime } from "./runtime.mjs";
 const data = {
   title: "Shared entry",
@@ -171,7 +171,21 @@ for (const kind of ["SQLite", "D1"]) {
     let client;
     try {
       await f.login();
-      client = await f.connect(await f.authorize(true, true));
+      const tokens = await f.authorize(true, true);
+      const publicationRequests = [];
+      client = await f.connect(tokens, (tool, response) => {
+        if (tool === "publish_entry")
+          publicationRequests.push(response.headers.get("x-request-id"));
+      });
+      const completion = async () => {
+        const requestId = publicationRequests.at(-1);
+        expect(requestId).toBeTypeOf("string");
+        return vi.waitFor(() => {
+          const matching = f.logs.filter((record) => record.requestId === requestId);
+          expect(matching).toHaveLength(1);
+          return matching[0];
+        });
+      };
       const names = (await client.listTools()).tools.map((t) => t.name);
       expect(names).toHaveLength(6);
       expect(names).toContain("publish_entry");
@@ -187,11 +201,38 @@ for (const kind of ["SQLite", "D1"]) {
       };
       const published = result(await client.callTool({ name: "publish_entry", arguments: args }));
       expect(published.publication).toBe("published");
+      expect(published.build).not.toHaveProperty("eventId");
+      const committed = await completion();
+      expect(committed).toEqual({
+        requestId: publicationRequests.at(-1),
+        path: "/mcp",
+        method: "POST",
+        status: 200,
+        durationMs: expect.any(Number),
+        actorId: f.admin.id,
+        tool: "publish_entry",
+        outcome: "success",
+        operation: "publish",
+        mutationOutcome: "committed",
+        entryId: created.id,
+        modelKey: "posts",
+        eventId: expect.any(String),
+        targetVersion: published.build.targetVersion,
+      });
       const publicEntry = await f.runtime.repository.loadPublic("/blog/shared-entry");
       expect(publicEntry.entry.published.title).toBe(data.title);
       expect(publicEntry.entry.published.id).toBe(published.entry.published.id);
       expect(published.entry).toEqual((await f.rest(`/api/v1/admin/entries/${created.id}`)).body);
       const replay = result(await client.callTool({ name: "publish_entry", arguments: args }));
+      const replayed = await completion();
+      expect(replayed).toMatchObject({
+        outcome: "success",
+        mutationOutcome: "replayed",
+        entryId: created.id,
+        modelKey: "posts",
+      });
+      expect(replayed).not.toHaveProperty("eventId");
+      expect(replayed).not.toHaveProperty("targetVersion");
       const restReplay = await f.rest(`/api/v1/admin/entries/${created.id}/publish`, {
         method: "POST",
         json: { expectedRevision: 1 },
@@ -218,7 +259,12 @@ for (const kind of ["SQLite", "D1"]) {
         await f.rows(
           "select id from outbox_events where type='site.build.requested' and processed_at is null",
         ),
-      ).toHaveLength(1);
+      ).toEqual([{ id: committed.eventId }]);
+      expect(await completion()).toMatchObject({
+        eventId: committed.eventId,
+        entryId: second.id,
+        targetVersion: committed.targetVersion + 1,
+      });
       const version = await f.runtime.repository.publishedContentVersion();
       const duplicate = (
         await f.rest("/api/v1/admin/models/posts/entries", { method: "POST", json: data })
@@ -258,6 +304,10 @@ for (const kind of ["SQLite", "D1"]) {
         expect(rest.response.status).toBeGreaterThanOrEqual(400);
         expect(mcp.isError).toBe(true);
         expect(result(mcp)).toEqual(rest.body);
+        const rejected = await completion();
+        expect(rejected).toMatchObject({ tool: "publish_entry", outcome: "error", status: 200 });
+        expect(rejected).not.toHaveProperty("entryId");
+        expect(rejected).not.toHaveProperty("eventId");
         expect(await f.runtime.repository.publishedContentVersion()).toBe(version);
       }
       expect(
@@ -265,7 +315,12 @@ for (const kind of ["SQLite", "D1"]) {
           "select id from outbox_events where type='site.build.requested' and processed_at is null",
         ),
       ).toHaveLength(1);
-      expect(JSON.stringify(f.logs)).not.toMatch(/access_token|refresh_token|code_verifier/);
+      const captured = JSON.stringify(f.logs);
+      expect(captured).not.toMatch(
+        /access_token|refresh_token|code_verifier|shared-publication|Shared entry/,
+      );
+      expect(captured).not.toContain(tokens.access_token);
+      expect(captured).not.toContain(f.cookie);
     } finally {
       await client?.close();
       await f.close();

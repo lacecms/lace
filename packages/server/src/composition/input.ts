@@ -4,6 +4,7 @@ import type {
   PublicationGroupAccess,
   ApiTokenUseCases,
   ContentUseCases,
+  ContentMutation,
   ContentLinkUseCases,
   ContentReferenceUseCases,
   OAuthConnectionUseCases,
@@ -54,16 +55,27 @@ export interface RequestRateLimiter {
 }
 
 export interface ServerLogger {
-  log(entry: {
-    readonly actorId?: string;
-    readonly durationMs: number;
-    readonly method: string;
-    readonly path: string;
-    readonly requestId: string;
-    readonly status: number;
-    readonly tool?: string;
-    readonly outcome?: "success" | "error";
-  }): void;
+  log(
+    entry: {
+      readonly actorId?: string;
+      readonly durationMs: number;
+      readonly method: string;
+      readonly path: string;
+      readonly requestId: string;
+      readonly status: number;
+      readonly tool?: string;
+      readonly outcome?: "success" | "error";
+      readonly operation?: ContentMutation["operation"] | "submitPublicationGroup";
+      readonly modelKey?: string;
+      readonly groupId?: string;
+    } & Partial<Omit<ContentMutation, "operation" | "modelKey">>,
+  ): void;
+}
+
+export interface McpRequestCompletion {
+  readonly tool: string;
+  readonly outcome: "success" | "error";
+  readonly mutation?: ContentMutation;
 }
 
 export interface ReadinessProbe {
@@ -123,7 +135,8 @@ export interface LaceAppInput {
     fetch(
       request: Request,
       actor: Actor,
-      completed: (event: { readonly tool: string; readonly outcome: "success" | "error" }) => void,
+      completed: (event: McpRequestCompletion) => void,
+      observeToolWork?: (work: Promise<void>) => void,
     ): Promise<Response>;
   };
   readonly actors: ActorResolver;

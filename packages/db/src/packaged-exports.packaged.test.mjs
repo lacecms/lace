@@ -110,6 +110,7 @@ test("packaged entry point keeps its public exports", async () => {
     "chunks",
     "claimedSiteBuilds",
     "collectionListPlan",
+    "committedPublicationBuild",
     "completeDispatcherPlan",
     "completeMediaDeletionWritePlan",
     "completeTrackedBuildPlan",

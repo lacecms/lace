@@ -270,6 +270,11 @@ export interface ContentCommandResult {
   readonly status: ContentCommandStatus;
 }
 
+export interface DeleteContentEntryResult extends ContentCommandResult {
+  readonly eventId?: string;
+  readonly targetVersion?: number;
+}
+
 /** A publication result distinguishes a fresh commit from an idempotent replay. */
 export type PublishContentEntryResult =
   | Readonly<{
@@ -277,6 +282,7 @@ export type PublishContentEntryResult =
       readonly outcome: "published";
       readonly status: "published";
       readonly targetVersion: number;
+      readonly eventId?: string;
     }>
   | Readonly<{
       readonly entry: ContentEntry;
@@ -291,6 +297,7 @@ export type UnpublishContentEntryResult =
       readonly outcome: "unpublished";
       readonly status: "unpublished";
       readonly targetVersion: number;
+      readonly eventId?: string;
     }>
   | Readonly<{
       readonly entry: ContentEntry;
@@ -304,7 +311,7 @@ export type UnpublishContentEntryResult =
  */
 export interface ContentEntryCommandPort {
   create(input: CreateContentEntryInput): Promise<ContentCommandResult>;
-  delete(input: DeleteContentEntryInput): Promise<ContentCommandResult>;
+  delete(input: DeleteContentEntryInput): Promise<DeleteContentEntryResult>;
   publish(input: PublishContentEntryCommand): Promise<PublishContentEntryResult>;
   /** Copies the current publication into the draft and aligns both revisions. */
   revertDraft(input: RevertContentDraftCommand): Promise<ContentCommandResult>;

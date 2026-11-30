@@ -15,6 +15,7 @@ import type {
   ClaimDispatcherEventsInput,
   CompleteDispatcherLeaseInput,
   ContentCommandResult,
+  DeleteContentEntryResult,
   ContentLinkReadPort,
   ContentReferenceReadPort,
   ReferenceTargetQuery,
@@ -241,7 +242,7 @@ export class NodeContentRepository
 
   public async delete(
     input: import("@lacecms/application").DeleteContentEntryInput,
-  ): Promise<ContentCommandResult> {
+  ): Promise<DeleteContentEntryResult> {
     return this.entries.delete(input);
   }
 

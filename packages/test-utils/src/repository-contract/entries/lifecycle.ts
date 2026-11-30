@@ -79,10 +79,11 @@ contract("unpublishes a publication and keeps the draft", async (runtime, expect
   expect(
     await count(sql, "select count(*) as count from content_snapshots where id = 'post-published'"),
   ).toBe(0);
-  const pending = await sql.all<{ payload_json: string }>(
-    "select payload_json from outbox_events where type = 'site.build.requested' and processed_at is null",
+  const pending = await sql.all<{ id: string; payload_json: string }>(
+    "select id, payload_json from outbox_events where type = 'site.build.requested' and processed_at is null",
   );
   expect(pending).toHaveLength(1);
+  expect(result).toHaveProperty("eventId", pending[0]!.id);
   expect(JSON.parse(pending[0]!.payload_json)).toMatchObject({
     reason: "publication",
     requestedAt: 5,
@@ -328,7 +329,10 @@ contract("guards deletions by draft revision and publication identity", async (r
   await expect(remove(0, 21)).rejects.toMatchObject({ code: "CONTENT_REVISION_CONFLICT" });
   expect(await repository.load({ entryId: post.id })).not.toBeNull();
 
-  await repository.publish(publish("guarded-post", 1, 22, "guarded-post-published"));
+  const published = await repository.publish(
+    publish("guarded-post", 1, 22, "guarded-post-published"),
+  );
+  if (published.outcome !== "published") throw new Error("expected publication");
   const version = (await readAllBuildContentPages(repository)).version;
   await expect(remove(1, 23)).rejects.toMatchObject({ code: "CONTENT_REVISION_CONFLICT" });
   await expect(remove(2, 23, "guarded-post-published")).rejects.toMatchObject({
@@ -337,7 +341,11 @@ contract("guards deletions by draft revision and publication identity", async (r
   expect((await readAllBuildContentPages(repository)).version).toBe(version);
   expect(await repository.loadPublic("/blog/guarded-post")).not.toBeNull();
 
-  await expect(remove(1, 24, "guarded-post-published")).resolves.toEqual({ status: "deleted" });
+  await expect(remove(1, 24, "guarded-post-published")).resolves.toEqual({
+    status: "deleted",
+    eventId: published.eventId,
+    targetVersion: version + 1,
+  });
   expect(await repository.load({ entryId: post.id })).toBeNull();
   expect(await repository.loadPublic("/blog/guarded-post")).toBeNull();
   expect(await repository.publishedContentVersion()).toBe(version + 1);

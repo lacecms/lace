@@ -17,9 +17,38 @@ Running Lace means keeping its database, media and configuration consistent, tel
 
 Settings → Site status → **CMS version** identifies the running API package; compare it with your selected release. Read `/health/ready` and sanitized structured logs alongside Admin **Builds**. Readiness checks the migration ledger only: it does not prove configuration sync, storage, authentication or that your static site reflects the latest publication. Check the final site URL and the expected content.
 
-Build states have distinct meanings. **Accepted** means a provider took a deploy-hook request; only **Succeeded** proves the release changed. Failed, Cancelled and Unknown builds can be retried after diagnosing the trigger, source, token or provider. `pnpm content:sync --check` compares code configuration with the stored models without writing.
+Failed, Cancelled and Unknown builds can be retried after diagnosing the trigger, source, token or provider. `pnpm content:sync --check` compares code configuration with the stored models without writing.
 
 Credentials are separate: a builder credential authorizes private build requests, a read-only build token reads the published export, and the authentication secret signs sessions.
+
+### Follow a publication to its build
+
+Copy `x-request-id` from the publication response and find the matching `requestId` in the API logs. On Compose, inspect `docker compose logs api dispatcher`. On Cloudflare, use the Worker's logs. The following example uses redacted identifiers and shows only the fields needed for lookup.
+
+```json
+{
+  "requestId": "req-example",
+  "operation": "publish",
+  "entryId": "entry-example",
+  "modelKey": "posts",
+  "mutationOutcome": "committed",
+  "eventId": "build-example",
+  "targetVersion": 17
+}
+```
+
+Open the matching ID in Admin **Builds** or request `GET /api/v1/admin/site-builds/build-example` with an administrator session. Detail first appears when the dispatcher claims the event. Before the first claim, the response can be `404`. Publications can share a pending event ID. Each request records its version at commit, and later publications can advance the version the build covers. A replay records `mutationOutcome: "replayed"` and omits the build fields.
+
+Use the build's recorded state to check the outcome. **Accepted** confirms that the provider accepted the hook request. **Succeeded** confirms completion reported by the local builder or tracked deployment. For a failed build, search dispatcher logs for the same `buildId` and its reason, such as `build_failed`. Check the served URL for the expected content.
+
+For collection publication, follow the `groupId` from the submission request to the group's result or the `publication-group` closure record for that ID. Here the group closed with a covering build.
+
+```json
+{"requestId":"req-group-example","operation":"submitPublicationGroup","modelKey":"posts","groupId":"group-example"}
+{"component":"publication-group","groupId":"group-example","outcome":"closed","eventId":"build-group-example","targetVersion":19}
+```
+
+The submitting administrator can also read `GET /api/v1/admin/collections/posts/publication-groups/group-example` and use `receipt.eventId` for the same build lookup. A closed group with no newly published entries has a null receipt. Availability of request and closure records depends on log retention and the running version. A complete durable mutation history is unavailable.
 
 ## Back up and restore
 

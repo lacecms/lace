@@ -16,8 +16,10 @@ function delivery(body: unknown, attempts = 1) {
 
 async function setup() {
   const send = vi.fn(async (_body: unknown, _options?: { delaySeconds: number }) => {});
+  const info = vi.fn<(record: Record<string, string>) => void>();
   const fixture = await createWorkerFixture(createCloudflareWorker, cleanups, {
     env: { PUBLICATION_QUEUE: { send } },
+    operationalLogger: { info, error() {} },
   });
   await fixture.signIn();
   const created = await fixture.call("/api/v1/admin/models/notes/entries", {
@@ -39,7 +41,7 @@ async function setup() {
     await fixture.worker.queue({ messages: [msg] }, env, fixture.ctx);
     return msg;
   };
-  return { ...fixture, send, submit, consume };
+  return { ...fixture, send, submit, consume, info };
 }
 
 test("indexed recovery survives a lost send, an interrupted row and exhausted transport retries", async () => {
@@ -76,6 +78,22 @@ test("indexed recovery survives a lost send, an interrupted row and exhausted tr
     counts: { pending: 0, published: 1 },
     receipt: { eventId: expect.any(String) },
   });
+  const receipt = object(closed.receipt);
+  expect(f.info.mock.calls).toEqual([
+    [
+      {
+        component: "publication-group",
+        groupId,
+        outcome: "closed",
+        published: "1",
+        current: "0",
+        failed: "0",
+        retries: "0",
+        eventId: receipt.eventId,
+        targetVersion: String(receipt.targetVersion),
+      },
+    ],
+  ]);
   await f.consume(body);
   await cron();
   expect(await page()).toEqual(closed);
@@ -147,4 +165,17 @@ test("storage failures use the SQL retry clock independently of transport attemp
     items: [{ reason: "STORAGE_RETRY_EXHAUSTED" }],
     receipt: null,
   });
+  expect(f.info.mock.calls).toEqual([
+    [
+      {
+        component: "publication-group",
+        groupId,
+        outcome: "closed",
+        published: "0",
+        current: "0",
+        failed: "1",
+        retries: "3",
+      },
+    ],
+  ]);
 });

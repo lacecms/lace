@@ -579,6 +579,7 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
+| 2026-11-30 | Maintenance after EX3 | [Correlate content mutations and builds](../openspec/changes/archive/2026-11-30-correlate-content-mutations-and-builds/tasks.md) | Node/SQLite and Worker/local D1 request IDs lead to the exact successful or failed build. Group admission leads to the stored group receipt and closure summary. [Local operations evidence](verification.md#publication-and-build-correlation). |
 | 2026-11-28 | BP1D | [Collection publication in Chromium](verification.md#bp1d-collection-publication-in-chromium) | BP1 archived with five specs synchronized. Verified mixed results after tab closure, a reviewed single-row retry and both covering builds on Node/SQLite and local Worker/D1. |
 | 2026-11-28 | BP1C | [Cloudflare Queue delivery](verification.md#bp1c-publication-groups-on-local-d1) | Verified both local Worker entry points, lost and duplicate delivery, backup drain and the complete D1 recovery cron. |
 | 2026-11-28 | BP1B | [Collection publication groups](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |

@@ -7,6 +7,7 @@ import {
   seedModels,
   seedMedia,
   heroEntry,
+  entry,
   references,
   publish,
   registerContract,
@@ -22,6 +23,12 @@ for (const fault of ["mutation", "commit"] as const) {
       const { repository, sql } = await runtime.open({ resolveModel: resolveRoute });
       await seedModels(sql, "posts");
       await seedMedia(sql, "media-1");
+      await repository.create({
+        entry: entry("unrelated", "posts", { slug: "unrelated", updatedAt: 1 }),
+        mediaReferences: [],
+      });
+      await repository.publish(publish("unrelated", 1, 1));
+      const pending = await sql.get<{ id: string }>("select id from outbox_events");
       await repository.create({
         entry: heroEntry("post", "posts", 1),
         mediaReferences: references("post-block"),
@@ -64,9 +71,14 @@ for (const fault of ["mutation", "commit"] as const) {
       expect(await snapshot()).toEqual(before);
       if (fault === "commit") expect(await sql.all("select * from fault_commit")).toEqual([]);
       await sql.run("drop trigger injected_sql_failure");
-      await repository.publish(publish("post", 1, 3, "retry-published"));
+      await expect(
+        repository.publish(publish("post", 1, 3, "retry-published")),
+      ).resolves.toMatchObject({
+        eventId: pending!.id,
+        targetVersion: 2,
+      });
       expect((await repository.load({ entryId: contentEntryId("post") }))?.published).toBeDefined();
-      expect(await count(sql, "select count(*) as count from published_routes")).toBe(1);
+      expect(await count(sql, "select count(*) as count from published_routes")).toBe(2);
     },
   );
 }

@@ -20,6 +20,7 @@ import type {
   ConfigurationSyncSnapshotScanInput,
   ConfigurationSyncStateReadPort,
   ContentCommandResult,
+  DeleteContentEntryResult,
   ContentLinkReadPort,
   ContentReferenceReadPort,
   ReferenceTargetQuery,
@@ -354,7 +355,7 @@ export class D1ContentRepository
     return this.entries.revertDraft(input);
   }
 
-  public async delete(input: DeleteContentEntryInput): Promise<ContentCommandResult> {
+  public async delete(input: DeleteContentEntryInput): Promise<DeleteContentEntryResult> {
     return this.entries.delete(input);
   }
 

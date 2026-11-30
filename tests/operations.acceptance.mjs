@@ -1,6 +1,6 @@
 import release from "../release/alpha.json" with { type: "json" };
 import { expect, test, vi } from "vitest";
-import { openProductRuntime } from "./support/cross-runtime-fixture.mjs";
+import { openProductRuntime, password } from "./support/cross-runtime-fixture.mjs";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -133,6 +133,113 @@ async function verifyObjects(f, expected) {
 }
 
 for (const kind of ["node", "worker"]) {
+  test(`Operations ${kind}: publication request identifies the exact successful or failed build`, async () => {
+    const requests = [];
+    const dispatcher = [];
+    const recordFailure = (entry) => {
+      if (entry?.component === "site-build") dispatcher.push(entry);
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation((line) => {
+      if (typeof line === "string" && line.startsWith("{")) recordFailure(JSON.parse(line));
+    });
+    let fixture;
+    let result = { status: "succeeded" };
+    try {
+      const f = (fixture = await openProductRuntime(kind, {
+        logger: { log: (entry) => requests.push(entry) },
+        operationalLogger: { error: recordFailure },
+        buildTrigger: { trigger: async () => result },
+      }));
+      await f.dispatch();
+      const cookie = f.cookies.admin;
+      const evidence = [];
+      const title = "private-operations-title-sentinel";
+      const author = "private-operations-draft-sentinel";
+      const key = "private-operations-key-sentinel";
+      for (const status of ["succeeded", "failed"]) {
+        result = status === "failed" ? { status, reason: "build_failed" } : { status };
+        const created = await f.call("/api/v1/admin/models/posts/entries", {
+          cookie,
+          method: "POST",
+          json: {
+            slug: `correlation-${status}`,
+            title,
+            fields: { author, publishedAt: "2026-11-30" },
+            blocks: [],
+          },
+        });
+        expect(created.status).toBe(201);
+        const entry = await created.json();
+        const path = `/api/v1/admin/entries/${entry.id}/publish`;
+        const published = await f.call(path, {
+          cookie,
+          method: "POST",
+          headers: { "idempotency-key": key },
+          json: { expectedRevision: entry.draft.revision },
+        });
+        expect(published.status).toBe(200);
+        const body = await published.json();
+        const targetVersion = await f.runtime.repository.publishedContentVersion();
+        expect(body.build).toEqual({ status: "queued", targetVersion });
+        const requestId = published.headers.get("x-request-id");
+        expect(requestId).toBeTypeOf("string");
+        const matching = requests.filter((record) => record.requestId === requestId);
+        expect(matching).toHaveLength(1);
+        const [request] = matching;
+        expect(request).toEqual({
+          requestId,
+          actorId: entry.updatedBy.id,
+          durationMs: expect.any(Number),
+          method: "POST",
+          path,
+          status: 200,
+          operation: "publish",
+          mutationOutcome: "committed",
+          entryId: entry.id,
+          modelKey: entry.model.key,
+          eventId: expect.any(String),
+          targetVersion,
+        });
+        const buildPath = `/api/v1/admin/site-builds/${request.eventId}`;
+        let build;
+        for (let attempt = 0; attempt < 12; attempt++) {
+          await f.dispatch();
+          const detail = await f.call(buildPath, { cookie });
+          expect(detail.status).toBe(200);
+          build = await detail.json();
+          if (build.status === status) break;
+        }
+        expect(build).toMatchObject({ status, id: request.eventId, targetVersion });
+        const failure = dispatcher.find(({ buildId }) => buildId === build.id);
+        if (status === "failed") {
+          expect(build.error).toBe("build_failed");
+          expect(failure).toEqual({
+            component: "site-build",
+            buildId: build.id,
+            reason: build.error,
+          });
+        } else expect(failure).toBeUndefined();
+        evidence.push({
+          request,
+          build: { id: build.id, status: build.status, targetVersion: build.targetVersion },
+          ...(failure === undefined ? {} : { failure }),
+        });
+      }
+      const captured = JSON.stringify({ requests, dispatcher });
+      for (const sentinel of [title, author, key, password, ...Object.values(f.cookies)])
+        expect(captured).not.toContain(sentinel);
+      expect(evidence[0].build.id).not.toBe(evidence[1].build.id);
+      if (evidenceDirectory)
+        await writeFile(
+          join(evidenceDirectory, `${kind}-publication-correlation.json`),
+          JSON.stringify(evidence, null, 2) + "\n",
+        );
+    } finally {
+      errors.mockRestore();
+      await fixture?.close();
+    }
+  });
+
   test(`Operations ${kind}: health, migration failure, release identity and safe structured logs`, async () => {
     const logs = [];
     const f = await openProductRuntime(kind, { logger: { log: (entry) => logs.push(entry) } });

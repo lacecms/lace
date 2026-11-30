@@ -1,3 +1,4 @@
+import { contentMutationObserver } from "../shared/mutation-log.js";
 import { entryId, snapshotId } from "../shared/application-input.js";
 import { bodyResponse, invalid, noStore, notFound, parse, response } from "../shared/http.js";
 import {
@@ -191,15 +192,18 @@ export function createContentRoutes(routeContext: RouteContext) {
         const body = context.req.valid("json");
         const { blocks, fields, seo, slug, title } = body;
         const resolvedActor = await actor(context);
-        const entry = await capabilities.content.create({
-          actor: resolvedActor,
-          modelKey,
-          blocks: blocks.map(blockInput),
-          fields,
-          ...(seo === undefined ? {} : { seo }),
-          ...(slug === undefined ? {} : { slug }),
-          title,
-        });
+        const entry = await capabilities.content.create(
+          {
+            actor: resolvedActor,
+            modelKey,
+            blocks: blocks.map(blockInput),
+            fields,
+            ...(seo === undefined ? {} : { seo }),
+            ...(slug === undefined ? {} : { slug }),
+            title,
+          },
+          contentMutationObserver(context),
+        );
         return response(adminContentEntrySchema, await adminEntryDto(resolvedActor, entry), 201);
       },
     )
@@ -367,16 +371,19 @@ export function createContentRoutes(routeContext: RouteContext) {
       async (context) => {
         const body = context.req.valid("json");
         const resolvedActor = await actor(context);
-        const entry = await capabilities.content.save({
-          actor: resolvedActor,
-          blocks: body.blocks.map(blockInput),
-          entryId: entryId(context.req.valid("param").entryId),
-          expectedRevision: revision(body, context.req.raw),
-          fields: body.fields,
-          ...(body.seo === undefined ? {} : { seo: body.seo }),
-          ...(body.slug === undefined ? {} : { slug: body.slug }),
-          title: body.title,
-        });
+        const entry = await capabilities.content.save(
+          {
+            actor: resolvedActor,
+            blocks: body.blocks.map(blockInput),
+            entryId: entryId(context.req.valid("param").entryId),
+            expectedRevision: revision(body, context.req.raw),
+            fields: body.fields,
+            ...(body.seo === undefined ? {} : { seo: body.seo }),
+            ...(body.slug === undefined ? {} : { slug: body.slug }),
+            title: body.title,
+          },
+          contentMutationObserver(context),
+        );
         return response(adminContentEntrySchema, await adminEntryDto(resolvedActor, entry));
       },
     )
@@ -410,12 +417,15 @@ export function createContentRoutes(routeContext: RouteContext) {
         const body = context.req.valid("json");
         const idempotencyKey = optionalIdempotencyKey(context.req.raw);
         const resolvedActor = await actor(context);
-        const published = await capabilities.content.publish({
-          actor: resolvedActor,
-          entryId: entryId(context.req.valid("param").entryId),
-          expectedRevision: revision(body, context.req.raw),
-          ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-        });
+        const published = await capabilities.content.publish(
+          {
+            actor: resolvedActor,
+            entryId: entryId(context.req.valid("param").entryId),
+            expectedRevision: revision(body, context.req.raw),
+            ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+          },
+          contentMutationObserver(context),
+        );
         return response(
           publishContentEntryResultSchema,
           toPublishContentEntryResultDto(
@@ -459,13 +469,16 @@ export function createContentRoutes(routeContext: RouteContext) {
         const body = context.req.valid("json");
         const idempotencyKey = optionalIdempotencyKey(context.req.raw);
         const resolvedActor = await actor(context);
-        const unpublished = await capabilities.content.unpublish({
-          actor: resolvedActor,
-          entryId: entryId(context.req.valid("param").entryId),
-          expectedPublishedSnapshotId: snapshotId(body.expectedPublishedSnapshotId),
-          ...(body.linkImpact === undefined ? {} : { linkImpact: body.linkImpact }),
-          ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
-        });
+        const unpublished = await capabilities.content.unpublish(
+          {
+            actor: resolvedActor,
+            entryId: entryId(context.req.valid("param").entryId),
+            expectedPublishedSnapshotId: snapshotId(body.expectedPublishedSnapshotId),
+            ...(body.linkImpact === undefined ? {} : { linkImpact: body.linkImpact }),
+            ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+          },
+          contentMutationObserver(context),
+        );
         return response(
           unpublishContentEntryResultSchema,
           toUnpublishContentEntryResultDto({
@@ -510,11 +523,14 @@ export function createContentRoutes(routeContext: RouteContext) {
           await optionalJsonBody(context.req.raw),
         );
         const resolvedActor = await actor(context);
-        const entry = await capabilities.content.revertDraft({
-          actor: resolvedActor,
-          entryId: entryId(context.req.valid("param").entryId),
-          expectedRevision: revision(body, context.req.raw),
-        });
+        const entry = await capabilities.content.revertDraft(
+          {
+            actor: resolvedActor,
+            entryId: entryId(context.req.valid("param").entryId),
+            expectedRevision: revision(body, context.req.raw),
+          },
+          contentMutationObserver(context),
+        );
         return response(adminContentEntrySchema, await adminEntryDto(resolvedActor, entry));
       },
     )
@@ -550,11 +566,14 @@ export function createContentRoutes(routeContext: RouteContext) {
         );
         const expectedRevision = optionalRevision(body, context.req.raw);
         const resolvedActor = await actor(context);
-        const entry = await capabilities.content.duplicate({
-          actor: resolvedActor,
-          entryId: entryId(context.req.valid("param").entryId),
-          ...(expectedRevision === undefined ? {} : { expectedRevision }),
-        });
+        const entry = await capabilities.content.duplicate(
+          {
+            actor: resolvedActor,
+            entryId: entryId(context.req.valid("param").entryId),
+            ...(expectedRevision === undefined ? {} : { expectedRevision }),
+          },
+          contentMutationObserver(context),
+        );
         return response(adminContentEntrySchema, await adminEntryDto(resolvedActor, entry), 201);
       },
     )
@@ -587,13 +606,18 @@ export function createContentRoutes(routeContext: RouteContext) {
           deleteContentEntryRequestSchema,
           await optionalJsonBody(context.req.raw),
         );
-        await capabilities.content.delete({
-          actor: await actor(context),
-          entryId: entryId(context.req.valid("param").entryId),
-          expectedRevision: revision(body, context.req.raw),
-          ...(body.linkImpact === undefined ? {} : { linkImpact: body.linkImpact }),
-          ...(body.referenceImpact === undefined ? {} : { referenceImpact: body.referenceImpact }),
-        });
+        await capabilities.content.delete(
+          {
+            actor: await actor(context),
+            entryId: entryId(context.req.valid("param").entryId),
+            expectedRevision: revision(body, context.req.raw),
+            ...(body.linkImpact === undefined ? {} : { linkImpact: body.linkImpact }),
+            ...(body.referenceImpact === undefined
+              ? {}
+              : { referenceImpact: body.referenceImpact }),
+          },
+          contentMutationObserver(context),
+        );
         return bodyResponse(null, 204);
       },
     );

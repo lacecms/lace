@@ -3,8 +3,10 @@ import { withPublishedProjection } from "@lacecms/application";
 import type { PublishContentEntryCommand } from "@lacecms/application";
 import { contentPublicPath, DomainError } from "@lacecms/domain";
 import type { ContentEntry } from "@lacecms/domain";
-import { publicStateIncrementStatement } from "../write-plan/build-enqueue.js";
-import { enqueueRequests } from "../write-plan/enqueue-events.js";
+import {
+  publicationBuildStatements,
+  publicStateIncrementStatement,
+} from "../write-plan/build-enqueue.js";
 import { BLOCK_COPY_COLUMNS_SQL } from "../content/blocks.js";
 import {
   deleteSupersededSnapshotsStatement,
@@ -245,14 +247,7 @@ export function publishWritePlan(
       s.push(
         invalidatePreviews("entry", input.entryId, input.publishedAt, condition),
         publicStateIncrementStatement(condition, input.publishedAt),
-        ...enqueueRequests(input.events, eventIds, condition).filter(
-          (statement) => statement.slot !== "queue",
-        ),
-        {
-          slot: "build",
-          sql: "select coalesce((select version from published_state where singleton_key=1),0) as version",
-          params: [],
-        },
+        ...publicationBuildStatements(input.events, eventIds, condition),
       );
       if (idem !== undefined) {
         const expired = deleteExpiredIdempotencyRecordStatement(

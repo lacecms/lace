@@ -291,15 +291,44 @@ Saving a draft never requests a build. Publishing makes the saved revision the p
 
 Settings → Site status → **CMS version** identifies the running API platform package, including its prerelease suffix. Compare it with the selected release inventory, not the site's package version or the ownership template. Deploy API/contracts/admin together; older strict clients may reject the extended status response. A failed refresh shows the last confirmed values as stale; sign in again after session expiration.
 
-| Observe                                                                           | Meaning and next action                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `curl --fail http://localhost:3000/health/live`                                   | Process responds; this does not prove data or object access.                                                                                                                                                                                                                                                                                                        |
-| `curl --fail http://localhost:3000/health/ready`                                  | Migration-ledger readiness; not config sync, storage, authentication or deployment. Local Worker uses port 8787. Missing ledger/database makes readiness unavailable; invalid startup settings may prevent any listener.                                                                                                                                            |
-| `docker compose ps` and `docker compose logs --tail=100 api dispatcher builder`   | Inspect privately. Request completion records contain request ID, method, path, status, duration and resolved actor ID; dispatcher records identify component/reason. Correlate the response request ID with its log. These are not a full content audit trail: entry/model/publication IDs are not guaranteed. Never attach raw credentials or backups to reports. |
-| `pnpm content:sync --check` with API/dispatcher stopped                           | Compares code-first configuration with the stored projection. Drift requires review and explicit sync before restart. It does not apply changes.                                                                                                                                                                                                                    |
-| `pnpm exec lace doctor --target node --mode compose --stage setup` before startup | Read-only setup checks. Doctor is not a running SQLite health probe; the ready stage cannot inspect a live WAL database.                                                                                                                                                                                                                                            |
-| Media upload followed by its public URL and a downloaded-byte checksum            | Confirms object write/read at the configured origin. SQL rows alone do not prove that referenced bytes exist. Test using a disposable installation or unreferenced sample.                                                                                                                                                                                          |
-| Builds latest record plus actual served HTML                                      | Distinguish pending/running/accepted from proven succeeded. Hook acceptance is not deployment success. A failed build keeps the previous complete release served. Correct the cause, then Retry build.                                                                                                                                                              |
+| Observe                                                                           | Meaning and next action                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `curl --fail http://localhost:3000/health/live`                                   | Process responds; this does not prove data or object access.                                                                                                                                                             |
+| `curl --fail http://localhost:3000/health/ready`                                  | Migration-ledger readiness; not config sync, storage, authentication or deployment. Local Worker uses port 8787. Missing ledger/database makes readiness unavailable; invalid startup settings may prevent any listener. |
+| `docker compose ps` and `docker compose logs --tail=100 api dispatcher builder`   | Inspect privately. Use the response request ID to find the completion record. Follow committed publication events and collection group IDs using the lookup below. Never attach raw credentials or backups to reports.   |
+| `pnpm content:sync --check` with API/dispatcher stopped                           | Compares code-first configuration with the stored projection. Drift requires review and explicit sync before restart. It does not apply changes.                                                                         |
+| `pnpm exec lace doctor --target node --mode compose --stage setup` before startup | Read-only setup checks. Doctor is not a running SQLite health probe; the ready stage cannot inspect a live WAL database.                                                                                                 |
+| Media upload followed by its public URL and a downloaded-byte checksum            | Confirms object write/read at the configured origin. SQL rows alone do not prove that referenced bytes exist. Test using a disposable installation or unreferenced sample.                                               |
+| Builds latest record plus actual served HTML                                      | Distinguish pending/running/accepted from proven succeeded. Hook acceptance is not deployment success. A failed build keeps the previous complete release served. Correct the cause, then Retry build.                   |
+
+### Follow a publication to its build
+
+Copy `x-request-id` from the response. Search the API or Worker logs for that `requestId`. For example, a single publication can give this redacted lookup.
+
+```json
+{
+  "requestId": "req-example",
+  "operation": "publish",
+  "entryId": "entry-example",
+  "modelKey": "posts",
+  "mutationOutcome": "committed",
+  "eventId": "build-example",
+  "targetVersion": 17
+}
+```
+
+With an administrator session, open `build-example` in **Builds** or read `GET /api/v1/admin/site-builds/build-example`. The detail can return `404` until the first claim. Publications that coalesce share the pending event ID, and the build can cover a later version than the one recorded at this mutation's commit. A replay omits the build fields.
+
+For collection publication, a redacted submission record and its later closure could look like this.
+
+```json
+{"requestId":"req-group-example","operation":"submitPublicationGroup","modelKey":"posts","groupId":"group-example"}
+{"component":"publication-group","groupId":"group-example","outcome":"closed","eventId":"build-group-example","targetVersion":19}
+```
+
+The submitting administrator can use the same group ID to read `GET /api/v1/admin/collections/posts/publication-groups/group-example`. Follow `receipt.eventId` to the build. If no member newly published, the closed result has a null receipt.
+
+**Accepted** confirms that a provider took the deploy-hook request. **Succeeded** confirms completion reported by the builder or tracked deployment. For **Failed**, match the dispatcher log by `buildId` and compare its reason with the build detail. Verify the served URL. Older runtime versions may omit these correlation fields, and log retention limits this lookup. A complete durable mutation history is unavailable.
 
 ### Create a backup from Admin
 

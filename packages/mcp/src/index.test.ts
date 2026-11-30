@@ -12,7 +12,7 @@ import type { McpToolCompletion } from "./index.js";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createMcpContentHandler } from "./index.js";
-import { ContentUseCases } from "@lacecms/application";
+import { ContentUseCases, type ContentMutation } from "@lacecms/application";
 import { actorId, attenuateActor, contentEntryId, unixMilliseconds } from "@lacecms/domain";
 import { defineConfig, defineCollection, defineGlobal, definePage } from "@lacecms/config";
 import { field } from "@lacecms/content";
@@ -67,6 +67,7 @@ async function fixture(typedReferences = false) {
   });
   const handler = createMcpContentHandler({ content, version: "0.0.0-test" });
   const events: McpToolCompletion[] = [];
+  const mutations: ContentMutation[] = [];
   const connect = async (identity: Actor) => {
     seedSqliteActorProfile(connection, identity.id, identity.id, identity.role);
     const client = new Client({ name: "lace-content-test", version: "0.0.0" });
@@ -85,14 +86,17 @@ async function fixture(typedReferences = false) {
           return handler.fetch(
             new Request(url, { ...init, ...(body === undefined ? {} : { body }) }),
             identity,
-            (event) => events.push(event),
+            (event) => {
+              events.push(event);
+              if (event.mutation !== undefined) mutations.push(event.mutation);
+            },
           );
         },
       }),
     );
     return client;
   };
-  return { store, content, connect, events };
+  return { store, content, connect, events, mutations };
 }
 const draft = { modelKey: "posts", title: "Draft from MCP", fields: {}, blocks: [] };
 const protocolResult = v.object({
@@ -167,6 +171,14 @@ test("SDK client discovers derived schemas and executes all five shared content 
     "list_entries",
   ]);
   expect(JSON.stringify(f.events)).not.toContain("Draft from MCP");
+  expect(f.mutations).toEqual(
+    ["create", "save"].map((operation) => ({
+      operation,
+      entryId: created.id,
+      modelKey: "posts",
+      mutationOutcome: "committed",
+    })),
+  );
 });
 
 test("SDK calls preserve safe validation, known application, protocol and internal errors", async () => {
@@ -263,6 +275,7 @@ test("publish tool shares publication, replay and guards while lifecycle bans re
   );
   expect(published.publication).toBe("published");
   expect(published.build).toMatchObject({ status: "queued" });
+  expect(published.build).not.toHaveProperty("eventId");
   expect(published.entry.published).toBeDefined();
   expect(await f.store.loadPublished({ entryId: contentEntryId(created.id) })).toMatchObject({
     updatedBy: { id: identity.id, role: "admin" },
@@ -305,6 +318,26 @@ test("publish tool shares publication, replay and guards while lifecycle bans re
       issues: [expect.objectContaining({ code, path: "/fields/link" })],
     });
   }
+  expect(f.mutations.filter(({ operation }) => operation === "publish")).toEqual([
+    {
+      operation: "publish",
+      entryId: created.id,
+      modelKey: "posts",
+      mutationOutcome: "committed",
+      eventId: expect.any(String),
+      targetVersion: version,
+    },
+    {
+      operation: "publish",
+      entryId: created.id,
+      modelKey: "posts",
+      mutationOutcome: "replayed",
+    },
+  ]);
+  expect(
+    f.events.filter(({ tool }) => tool === "publish_entry").map(({ outcome }) => outcome),
+  ).toEqual(["success", "success", "error", "error", "error", "error"]);
+  expect(JSON.stringify(f.mutations)).not.toMatch(/Draft from MCP|publication-retry/);
 });
 
 test("tools describe conditional fields and publish their projection", async () => {
