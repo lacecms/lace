@@ -1,3 +1,4 @@
+import { packedSitePolicy } from "./acceptance-pnpm.mjs";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { createHash } from "node:crypto";
@@ -47,12 +48,11 @@ export async function buildSiteJourney(context, session, operations) {
         join(root, "package.json"),
         JSON.stringify({ name: "external-installation", private: true, type: "module" }),
       );
-    const workspaceYaml = await readFile(join(context.project, "pnpm-workspace.yaml"), "utf8");
-    const overrides = workspaceYaml.slice(workspaceYaml.indexOf("overrides:"));
+    const policy = await packedSitePolicy(run, context.project);
     // Standalone has no package list; YAML is only disposable tarball/build policy.
     await writeFile(
       join(root, "pnpm-workspace.yaml"),
-      `${kind === "workspace" ? "packages:\n  - web\n" : ""}allowBuilds:\n  esbuild: true\n${overrides}\n`,
+      `${kind === "workspace" ? "packages:\n  - web\n" : ""}allowBuilds:\n  esbuild: true\n${policy}`,
     );
     const marker = `SELECTED-EXTERNAL-${kind.toUpperCase()}`;
     const page = join(site, "src/pages/index.astro");

@@ -7,7 +7,7 @@ import {
 import { backupComposeJourney } from "./journeys/backup-compose.mjs";
 import { stableUpgrade } from "./journeys/stable-upgrade.mjs";
 import { packedPreviewJourney } from "./journeys/packed-preview.mjs";
-import { pinAcceptancePnpm } from "./acceptance-pnpm.mjs";
+import { configurePackedWorkspace, pinAcceptancePnpm } from "./acceptance-pnpm.mjs";
 import { packedOperationsCases, runAcceptanceVerification } from "./acceptance-verification.mjs";
 import { verifyPrebuiltWorkspace } from "./ci-workspace-build.mjs";
 import { createReleaseJourneyRecorder } from "./release-journeys.mjs";
@@ -1052,8 +1052,6 @@ async function installPackedConsumer(
     }
     await writeFile(path, `${JSON.stringify(packageJson, null, 2)}\n`);
   }
-  const workspaceFile = join(project, "pnpm-workspace.yaml");
-  const workspaceYaml = await readFile(workspaceFile, "utf8");
   // A global file: override of a package the site importer also declares makes
   // pnpm's frozen check compare root- and site-relative paths, so those packages
   // are overridden only where another Lace package depends on them.
@@ -1071,24 +1069,8 @@ async function installPackedConsumer(
   const overrides = [
     ...[...references].filter(([name]) => !siteDirect.has(name)),
     ...scoped.sort(([left], [right]) => left.localeCompare(right)),
-  ]
-    .map(([name, file]) => `  '${name}': '${file}'`)
-    .join("\n");
-  // pnpm verifies the workspace lockfile before resolving the packed consumer.
-  // Carry its approved release-age exceptions into the disposable project.
-  const minimumReleaseAgeExclude = JSON.parse(
-    await run("install-release-age-exclusions", "pnpm", [
-      "config",
-      "get",
-      "minimumReleaseAgeExclude",
-      "--location=project",
-      "--json",
-    ]),
-  );
-  const releaseAgePolicy = minimumReleaseAgeExclude?.length
-    ? `\nminimumReleaseAgeExclude: ${JSON.stringify(minimumReleaseAgeExclude)}\n`
-    : "";
-  await writeFile(workspaceFile, `${workspaceYaml}\noverrides:\n${overrides}\n${releaseAgePolicy}`);
+  ];
+  await configurePackedWorkspace(run, workspace, project, overrides);
   await copyFile(join(workspace, "pnpm-lock.yaml"), join(project, "pnpm-lock.yaml"));
   await run("install", "pnpm", ["install", "--no-frozen-lockfile"], {
     cwd: project,

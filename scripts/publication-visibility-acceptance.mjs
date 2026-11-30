@@ -1,3 +1,4 @@
+import { packedSitePolicy } from "./acceptance-pnpm.mjs";
 import { spawn } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -127,10 +128,10 @@ export async function publicationVisibilityJourney(context, session, operations)
     join(independent, ".lace/acceptance-packages"),
     { recursive: true },
   );
-  const workspaceYaml = await readFile(join(context.project, "pnpm-workspace.yaml"), "utf8");
+  const policy = await packedSitePolicy(run, context.project);
   await writeFile(
     join(independent, "pnpm-workspace.yaml"),
-    `allowBuilds:\n  esbuild: true\n${workspaceYaml.slice(workspaceYaml.indexOf("overrides:"))}\n`,
+    `allowBuilds:\n  esbuild: true\n${policy}`,
   );
   await writeFile(
     join(independent, "package.json"),

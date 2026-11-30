@@ -31,3 +31,41 @@ export async function pinAcceptancePnpm(workspace, temporaryRoot, run) {
   if (actual !== version) throw new Error(`Acceptance requires pnpm ${version}, found ${actual}`);
   console.info(`Acceptance uses pnpm ${actual}`);
 }
+
+async function projectSetting(run, project, name) {
+  const output = await run(
+    `read-${name}`,
+    "pnpm",
+    ["config", "get", name, "--location=project", "--json"],
+    { cwd: project },
+  );
+  return JSON.parse(output);
+}
+
+export async function configurePackedWorkspace(run, workspace, project, overrides) {
+  const currentOverrides = await projectSetting(run, project, "overrides");
+  const existing = await projectSetting(run, project, "minimumReleaseAgeExclude");
+  const approved = await projectSetting(run, workspace, "minimumReleaseAgeExclude");
+  const exclusions = [...new Set([...(existing ?? []), ...(approved ?? [])])];
+  const set = (name, value) =>
+    run(
+      `write-${name}`,
+      "pnpm",
+      ["config", "set", name, JSON.stringify(value), "--location=project", "--json"],
+      { cwd: project },
+    );
+
+  await set("overrides", { ...currentOverrides, ...Object.fromEntries(overrides) });
+  if (exclusions.length) await set("minimumReleaseAgeExclude", exclusions);
+}
+
+// Independent sites share the packed dependency policy with their CMS, but
+// select their own workspace packages and allowed build scripts.
+export async function packedSitePolicy(run, project) {
+  const overrides = await projectSetting(run, project, "overrides");
+  const exclusions = await projectSetting(run, project, "minimumReleaseAgeExclude");
+  return (
+    `overrides: ${JSON.stringify(overrides ?? {})}\n` +
+    (exclusions?.length ? `minimumReleaseAgeExclude: ${JSON.stringify(exclusions)}\n` : "")
+  );
+}
