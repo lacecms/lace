@@ -13,6 +13,15 @@ function log(event: CacheEvent, reason?: string): void {
   );
 }
 
+export async function dropAstroCache(root: string): Promise<void> {
+  try {
+    await rm(join(root, "astro"), { recursive: true, force: true });
+    log("cleared", "build_failed");
+  } catch {
+    log("cleanup_failed");
+  }
+}
+
 /** Persistent caches for one build; every operation degrades to an uncached build. */
 export interface BuildCache {
   /** pnpm package store passed to the fixed install. */
@@ -91,8 +100,7 @@ export async function prepareBuildCache(
       }
     },
     async dropAstro() {
-      await remove(astroDirectory);
-      log("cleared", "build_failed");
+      await dropAstroCache(root);
     },
   };
 }

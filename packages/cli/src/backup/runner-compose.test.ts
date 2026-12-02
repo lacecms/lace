@@ -11,6 +11,9 @@ const ids = {
   web: "d".repeat(64),
   capture: "e".repeat(64),
   replacement: "f".repeat(64),
+  builder: "7".repeat(64),
+  "publication-executor": "8".repeat(64),
+  "preview-executor": "9".repeat(64),
 };
 const hash = "1".repeat(64);
 const claim = { id: "run-1", generation: "generation" };
@@ -29,7 +32,7 @@ const config = {
   captureSeconds: 10,
 } satisfies RunnerConfig;
 
-async function fixture() {
+async function fixture(withExecutors = false) {
   const release = await selectedRelease();
   const state = new Map<string, unknown>();
   const journal: RunnerJournal = {
@@ -44,6 +47,13 @@ async function fixture() {
     [ids.dispatcher, false],
     [ids.minio, true],
     [ids.web, true],
+    ...(withExecutors
+      ? ([
+          [ids.builder, true],
+          [ids["publication-executor"], true],
+          [ids["preview-executor"], true],
+        ] as const)
+      : []),
   ]);
   const actions: string[] = [];
   let runningApi = ids.api;
@@ -54,7 +64,17 @@ async function fixture() {
       if (args.includes("--format") && args.includes("config"))
         return JSON.stringify({
           name: "lace",
-          services: { api: { image: "lace-api" }, minio: {}, web: {}, dispatcher: {} },
+          services: {
+            api: { image: "lace-api" },
+            minio: {},
+            web: {},
+            dispatcher: {},
+            ...(withExecutors && {
+              builder: {},
+              "publication-executor": {},
+              "preview-executor": {},
+            }),
+          },
         });
       if (args.includes("--hash")) return args.at(-1) + " " + hash;
       if (args.includes("ps")) return [...running.keys()].join("\n");
@@ -168,4 +188,24 @@ test("a restarted runner keeps writers stopped until the recorded capture contai
   expect(await adapter.settled(claim, signal)).toBe(true);
   expect(await adapter.resume(claim, signal, false)).toBe(true);
   expect(ops.actions).toEqual(["stop:api", "capture", "start:api"]);
+});
+
+test("backup stops both executor roles before capture and restarts them before the coordinator", async () => {
+  const ops = await fixture(true);
+  const adapter = await ops.build();
+  expect(await adapter.available(signal)).toBe(true);
+  await adapter.prepare(claim, signal);
+  await adapter.capture(claim, "/archives/run-1", signal);
+  expect(await adapter.resume(claim, signal, false)).toBe(true);
+  expect(ops.actions).toEqual([
+    "stop:builder",
+    "stop:publication-executor",
+    "stop:preview-executor",
+    "stop:api",
+    "capture",
+    "start:api",
+    "start:preview-executor",
+    "start:publication-executor",
+    "start:builder",
+  ]);
 });

@@ -2,11 +2,29 @@ import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FixedCommandBuilder } from "../runner/runner.js";
+import type { ExecuteBuild } from "../runner/job.js";
+import { executePublication, type PublicationEnvironment } from "../runner/publication-executor.js";
+import { copyBuildTree } from "../runner/result-tree.js";
+
+export function localPublication(settings: Partial<PublicationEnvironment>): ExecuteBuild {
+  return async (job, destination, signal) => {
+    if (job.role !== "publication") throw new Error("Unexpected preview job");
+    const { status, output } = await executePublication(
+      job,
+      { apiBaseUrl: "http://api.test/", buildToken: "build-token", ...settings },
+      signal,
+    );
+    if (output) await copyBuildTree(output, destination, signal, { result: true });
+    return status;
+  };
+}
 
 export async function builderFixture(
   Builder: typeof FixedCommandBuilder,
   cleanup: (() => Promise<void>)[],
-  extra: Partial<ConstructorParameters<typeof FixedCommandBuilder>[0]> = {},
+  extra: Partial<
+    ConstructorParameters<typeof FixedCommandBuilder>[0] & PublicationEnvironment
+  > = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "lace-builder-test-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
@@ -69,7 +87,7 @@ echo '<h1>ok</h1>' > apps/site/dist/index.html
     outputRoot: join(root, "output"),
     apiBaseUrl: "http://api.test/",
     buildToken: "build-token",
-    toolPath: tool,
+    execute: localPublication({ toolPath: tool, ...extra }),
     versionReader: async () => version,
     ...extra,
   });

@@ -10,8 +10,14 @@ import { openRunnerSocket } from "./runner-socket.js";
 import type { RunnerAdapter, RunnerClaim } from "./runner.js";
 
 type Config = Extract<RunnerConfig, { target: "node" }>;
-type Service = "dispatcher" | "builder" | "api";
-const stopOrder = ["dispatcher", "builder", "api"] as const;
+const stopOrder = [
+  "dispatcher",
+  "builder",
+  "publication-executor",
+  "preview-executor",
+  "api",
+] as const;
+type Service = (typeof stopOrder)[number];
 const knownServices = new Set([
   ...stopOrder,
   "web",

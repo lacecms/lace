@@ -30,6 +30,7 @@ export async function runBuildProcess(input: {
   readonly phase: string;
   readonly stdin?: string;
   readonly processGroup?: boolean;
+  readonly waitForPipes?: boolean;
 }): Promise<{ readonly success: boolean; readonly output: string }> {
   if (input.signal.aborted) return { success: false, output: "" };
   const child = spawn(input.executable, input.args, {
@@ -63,7 +64,11 @@ export async function runBuildProcess(input: {
       child.once("exit", (code, signal) => {
         // Descendants may still hold a pipe after their direct parent exits.
         stop();
-        child.once("close", () => resolve({ code, signal }));
+        if (input.waitForPipes === false) {
+          child.stdout.destroy();
+          child.stderr.destroy();
+          resolve({ code, signal });
+        } else child.once("close", () => resolve({ code, signal }));
       });
     });
     if (pid !== undefined) {

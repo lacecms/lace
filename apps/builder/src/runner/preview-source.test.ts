@@ -21,11 +21,38 @@ test("preview stages the pinned Git tree and excludes worktree runtime data", as
     await writeFile(join(root, ".env"), "tracked secret");
     await writeFile(join(root, "package.json"), '{"dependencies":{"astro":"7.4.12"}}');
     await writeFile(join(root, "pnpm-lock.yaml"), "first lock");
-    git("add", ".");
+    const privatePaths = [
+      "cms/.lace/cloudflare-operator.env",
+      "cms/worker/.dev.vars",
+      "cms/worker/.dev.vars.staging",
+      "cms/.lace/tls/cert.crt",
+      "cms/.wrangler/state/db",
+      "cms/.lace-env-interrupted/prepared",
+      "cms/.lace/.env.backup.local",
+      "cms/restore.env",
+      "public/credential.pem",
+      "cms/db.sqlite-wal",
+    ];
+    const publicPaths = [
+      "cms/worker/.dev.vars.example",
+      "cms/docs/cloudflare-operator.env.example",
+      "packages/shared/src/theme.ts",
+      "public/wrangler.svg",
+    ] as const;
+    for (const path of [...privatePaths, ...publicPaths]) {
+      const file = join(root, path);
+      await mkdir(join(file, ".."), { recursive: true });
+      await writeFile(file, path);
+    }
+    git("add", "-f", ".");
     git("commit", "-m", "Initial source");
     await writeFile(join(root, ".env"), "changed secret");
     await writeFile(join(root, ".lace/data", "db"), "private data");
+    for (const path of privatePaths) await writeFile(join(root, path), "changed secret");
     const first = await pinPreviewSource(root, selection);
+    await writeFile(join(root, publicPaths[0]), "changed example");
+    await expect(pinPreviewSource(root, selection)).rejects.toMatchObject({ detail: "dirty" });
+    git("restore", "--", publicPaths[0]);
     await writeFile(join(root, "pnpm-lock.yaml"), "second lock");
     await expect(pinPreviewSource(root, selection)).rejects.toMatchObject({ detail: "dirty" });
     git("add", "pnpm-lock.yaml");
@@ -35,8 +62,10 @@ test("preview stages the pinned Git tree and excludes worktree runtime data", as
     await expect(pinPreviewSource(root, selection)).rejects.toMatchObject({ detail: "dirty" });
     await stagePreviewSource(root, first, project, selection, new AbortController().signal);
     expect(await readFile(join(project, "pnpm-lock.yaml"), "utf8")).toBe("first lock");
-    for (const path of [".git", ".env", ".lace/data/db", "untracked.astro"])
+    for (const path of [".git", ".env", ".lace/data/db", "untracked.astro", ...privatePaths])
       await expect(readFile(join(project, path))).rejects.toMatchObject({ code: "ENOENT" });
+
+    for (const path of publicPaths) expect(await readFile(join(project, path), "utf8")).toBe(path);
 
     await symlink("package.json", join(root, "linked.json"));
     git("add", "untracked.astro", "linked.json");

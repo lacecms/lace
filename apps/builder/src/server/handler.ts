@@ -78,6 +78,7 @@ export function createBuilderHandler(
     readonly preview?: {
       readonly secret: string;
       readonly pin: () => Promise<string>;
+      readonly confirmStopped?: () => Promise<void>;
       readonly execute: (job: PreviewJob, commit: string, signal: AbortSignal) => Promise<void>;
     };
   } & (
@@ -134,7 +135,12 @@ export function createBuilderHandler(
         );
       }
       if (request.method === "DELETE") {
-        await schedule.stop(job);
+        try {
+          await schedule.stop(job);
+          await preview.confirmStopped?.();
+        } catch {
+          return send(response, 503, { status: "unavailable" });
+        }
         return send(response, 200, { status: "stopped" });
       }
       return schedule.dispatch(job, preview.execute)

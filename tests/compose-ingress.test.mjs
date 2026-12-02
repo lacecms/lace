@@ -29,10 +29,12 @@ function config(
   project,
   extra = {},
   dev = false,
-  { envFile = "/dev/null", sourceDev = false } = {},
+  { envFile = "/dev/null", sourceDev = false, preview = false, backup = false } = {},
 ) {
   const files = ["-f", join(project, sourceDev ? "docker-compose.dev.yml" : "docker-compose.yml")];
   if (dev) files.push("-f", join(project, "docker-compose.dev.yml"));
+  if (preview) files.push("-f", join(project, "docker-compose.dev.preview.yml"));
+  if (backup) files.push("-f", join(project, "docker-compose.backup.yml"));
   return JSON.parse(
     execFileSync(
       "docker",
@@ -148,5 +150,85 @@ test("repository and generated Compose use the same private, prebuilt storage", 
       expect(init.depends_on.minio.condition).toBe("service_healthy");
       expect(api.depends_on["minio-init"].condition).toBe("service_completed_successfully");
     }
+  }
+});
+
+test("Compose mounts and credentials follow publication, preview and coordinator roles", () => {
+  for (const { project, mode } of [{ project: workspace, mode: "repository" }, ...projects]) {
+    const model = config(project, { LACE_BACKUP_SOCKET_DIRECTORY: root }, false, { backup: true });
+    const {
+      builder,
+      "publication-executor": publication,
+      "preview-executor": preview,
+      web,
+      api,
+    } = model.services;
+    if (mode === "none") {
+      expect(builder).toBeUndefined();
+      expect(publication).toBeUndefined();
+      expect(preview).toBeUndefined();
+      continue;
+    }
+    const targets = (service) => service.volumes.map(({ target }) => target);
+    expect(targets(builder)).toEqual([
+      "/source",
+      "/output",
+      "/run/lace-publication",
+      "/run/lace-preview",
+    ]);
+    expect(targets(publication)).toEqual(["/run/lace-publication", "/executor-work", "/cache"]);
+    expect(targets(preview)).toEqual(["/run/lace-preview", "/executor-work"]);
+    expect(model.volumes["builder-cache"].name).toBe(model.name + "_builder-cache");
+    expect(model.volumes["static-output"].name).toBe(model.name + "_static-output");
+    expect(web.volumes).toContainEqual(
+      expect.objectContaining({ source: "static-output", read_only: true }),
+    );
+    expect(Object.keys(builder.networks)).toEqual(["backend"]);
+    expect(Object.keys(publication.networks).sort()).toEqual(["build-egress", "publish-api"]);
+    expect(Object.keys(preview.networks)).toEqual(["preview-egress"]);
+    expect(Object.keys(api.networks)).toContain("publish-api");
+    expect(model.networks["publish-api"].internal).toBe(true);
+    for (const role of [publication, preview]) {
+      expect(role.ports).toBeUndefined();
+      expect(role.pid).toBeUndefined();
+      expect(role.privileged).toBeUndefined();
+      expect(role.cap_drop).toEqual(["ALL"]);
+      expect(role.read_only).toBe(true);
+      expect(role.ipc).toBe("none");
+      expect(role.environment).not.toHaveProperty("LACE_BUILDER_SECRET");
+      expect(role.environment).not.toHaveProperty("LACE_PREVIEW_BUILDER_SECRET");
+      expect(role.environment).not.toHaveProperty("LACE_PREVIEW_RUNNER_SECRET");
+    }
+    expect(publication.environment).toHaveProperty("LACE_BUILD_TOKEN", "test-token");
+    expect(preview.environment).toEqual({ LACE_PREVIEW_ENABLED: "false" });
+    if (mode === "existing") {
+      const workspaceSource = config(project, {
+        LACE_BUILD_SOURCE_ROOT: "..",
+        LACE_BUILD_SITE_DIR: "workspace/web",
+        LACE_BUILD_OUTPUT_DIR: "public-release",
+      }).services.builder;
+      expect(workspaceSource.environment).toMatchObject({
+        LACE_BUILD_SITE_DIR: "workspace/web",
+        LACE_BUILD_OUTPUT_DIR: "public-release",
+      });
+      expect(workspaceSource.volumes[0]).toMatchObject({
+        source: resolve(project, ".."),
+        target: "/source",
+        read_only: true,
+      });
+    }
+
+    const local = config(project, { LACE_PREVIEW_ENABLED: "true" }, mode !== "repository", {
+      sourceDev: mode === "repository",
+      preview: true,
+    });
+    expect(targets(local.services["preview-builder"])).toEqual(["/source", "/run/lace-preview"]);
+    expect(targets(local.services["preview-executor"])).toEqual([
+      "/run/lace-preview",
+      "/executor-work",
+    ]);
+    expect(local.services["preview-executor"].environment).toEqual({
+      LACE_PREVIEW_ENABLED: "true",
+    });
   }
 });

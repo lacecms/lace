@@ -628,21 +628,27 @@ test.skipIf(!docker)("generated Compose files are valid in every mode", async ()
     };
     if (site.mode === "none") {
       expect(services).not.toHaveProperty("builder");
+      expect(services).not.toHaveProperty("publication-executor");
+      expect(services).not.toHaveProperty("preview-executor");
+      expect(volumes).not.toHaveProperty("publication-jobs");
+      expect(volumes).not.toHaveProperty("preview-jobs");
       expect(volumes).not.toHaveProperty("builder-cache");
       expect(getService("dispatcher").environment).not.toHaveProperty("LACE_BUILDER_URL");
       expect(getService("api").environment).not.toHaveProperty("LACE_BUILD_SITE_ID");
     } else {
       const mount = getService("builder").volumes.find((volume) => volume.target === "/source");
       expect(mount?.source).toBe(await realpath(site.mode === "existing" ? parent : project.path));
-      // Only the builder mounts its persistent cache.
+      // Only the publication executor mounts the existing persistent cache.
       const cacheMounts = serviceEntries.flatMap(([service]) =>
         getService(service)
           .volumes.filter((volume) => volume.source === "builder-cache")
           .map(() => service),
       );
-      expect(cacheMounts).toEqual(["builder"]);
+      expect(cacheMounts).toEqual(["publication-executor"]);
       expect(
-        getService("builder").volumes.find((volume) => volume.source === "builder-cache")?.target,
+        getService("publication-executor").volumes.find(
+          (volume) => volume.source === "builder-cache",
+        )?.target,
       ).toBe("/cache");
       expect(Reflect.get(getService("builder").environment, "LACE_BUILD_SITE_DIR")).toBe(
         site.mode === "existing" ? "." : "site",

@@ -429,7 +429,7 @@ any other database or media writers, and wait for in-flight work to settle.
 Keep serving the last static release separately when possible.
 <!-- lace-site: starter existing -->
 
-Stop the managed writers with `docker compose stop api dispatcher builder`.
+Stop the managed writers with `docker compose stop api dispatcher builder publication-executor preview-executor`.
 <!-- lace-site: end -->
 <!-- lace-site: none -->
 
@@ -907,11 +907,13 @@ The selected root must contain its regular `package.json` and `pnpm-lock.yaml`; 
 
 An existing site requires the Lace site packages, a server-only loader file, user-owned routes, the block map and block components. Follow [Connect an existing Astro site](lace-astro-site.md): it keeps one validated export per static build, expected published-version validation, draft isolation, the built-in blocks, safe rich text/URLs and public media origins. Build-site selection does not install components or modify your existing source (run `pnpm exec lace add block --all --site <path>` from the CMS directory for the block components), and `create-lace init .` still requires an empty target. Install compatible dependencies and commit a reproducible pnpm lockfile in the selected root before building.
 
-The image runs frozen installation followed by direct `pnpm --dir <selected-site> exec astro build --outDir <selected-output>`. Custom package build/prebuild scripts are not selected. Only static Astro output is served; SSR/server output, incomplete output, linked files, frozen-install failure and version mismatch fail the build. The trusted site configuration and normal dependency hooks still execute during installation/Astro compilation. There is no custom command or extra environment forwarding interface.
+The image runs frozen installation followed by direct `pnpm --dir <selected-site> exec astro build --outDir <selected-output>`. Custom package build/prebuild scripts are not selected. Only static Astro output is served; SSR/server output, incomplete output, linked files, frozen-install failure and version mismatch fail the build. Project configuration, dependency hooks and Astro integrations run in a separate
+executor with the staged source. Keep custom operator credentials outside the
+selected input tree. There is no custom command or extra environment forwarding interface.
 
 `LACE_BUILD_SITE_ID` is a 1–64 character lowercase kebab-case name. `LACE_BUILD_SITE_LABEL` is a 1–80 character display name using ASCII letters/digits, spaces, hyphens and underscores, beginning/ending with a letter or digit. Supply names, never paths, URLs or credentials. The optional `LACE_BUILD_SITE_URL` is the public site's base URL, for example `https://example.com/`: an absolute HTTP(S) URL without credentials, query or fragment. With it, the editor links a published entry's path to the site ("Open on site"); without it, or when empty, the path stays text. It requires the identity, and Lace does not check that the site answers there. Generated Compose also passes it to the builder, so site builds use it for canonical URLs, `og:url`, `sitemap.xml` and the `Sitemap:` line of `robots.txt`; without it the build warns and writes no sitemap. The optional `LACE_SITE_INDEXING` (`on` by default, `off`) is passed to builds only: `off` marks every page `noindex, nofollow` and makes `robots.txt` disallow everything, so set it on staging and preview installations. Crawlers read `robots.txt` only at the host root; a site served under a path must publish its robots rules at the root itself. Invalid values stop the builder at startup naming the setting. Generated Compose supplies the same identity to API and builder. For manual Node/Worker deployments set the identity explicitly; absent identity is shown as unconfigured. Builds shows current configuration separately from historical build records; it does not verify mount accessibility or provider completion.
 
-Review `docker compose config` privately, then recreate affected services using compatible images with `docker compose up -d --force-recreate api dispatcher builder`. Use the existing administrator Request build/Retry build actions in Builds. If a mount is missing or inaccessible, correct the host bind and permissions; if installation/build fails, correct the selected dependencies/lockfile/source and retry. The trigger still accepts only build ID and published version; no HTTP request can change source, command, arguments or environment. A failed build preserves the current complete release until a successful retry switches it atomically. Keep internal `http://api:3000/` export transport separate from `LACE_PUBLIC_BASE_URL` for browser-facing media. Stop without deleting volumes to preserve data and releases.
+Review `docker compose config` privately, then recreate affected services using compatible images with `docker compose up -d --force-recreate api dispatcher builder publication-executor preview-executor`. Use the existing administrator Request build/Retry build actions in Builds. If a mount is missing or inaccessible, correct the host bind and permissions; if installation/build fails, correct the selected dependencies/lockfile/source and retry. The trigger still accepts only build ID and published version; no HTTP request can change source, command, arguments or environment. A failed build preserves the current complete release until a successful retry switches it atomically. Keep internal `http://api:3000/` export transport separate from `LACE_PUBLIC_BASE_URL` for browser-facing media. Stop without deleting volumes to preserve data and releases.
 
 ### Builder source diagnostics
 
@@ -1008,14 +1010,18 @@ Start with a fully migrated and synchronized `1.2.0` installation on template
 `0.54.0`. Earlier installations first follow the
 [1.1.0 to 1.2.0 upgrade procedure](https://github.com/lacecms/lace/blob/ed655a811f56426512618807d2107b6c8cc363a5/apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
 
-1. Pause writers, builders and scheduled work. Back up the database, objects,
+1. Pause writers, drain the dispatcher and stop builder work. Back up the database, objects,
    configuration, source, lockfiles, managed manifest and last served static
    output together. Verify a private recovery copy.
 2. Generate a pristine 1.2.1 target with the same project name, mode and
    Cloudflare choice. Run `pnpm dlx @lacecms/cli@1.2.1 upgrade --template <target>`,
    review conflicts, then rerun with `--apply`. Preserve the existing storage
    and operator configuration. Install the matching CMS packages and image
-   overrides.
+   overrides. For a Compose installation with a site, preserve the project name
+   and the static-output and builder-cache volumes while replacing all three
+   builder roles with their matching image. Keep the builder roles stopped
+   while reconciling Compose overrides. Verify existing public pages before
+   resuming dispatch.
 3. With conflicting services stopped, run `pnpm db:migrate` on Node and
    `pnpm cf:db:migrate` for local D1. For remote D1 use
    `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`.

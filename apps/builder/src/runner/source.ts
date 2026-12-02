@@ -1,7 +1,11 @@
 import { lstat, readFile, readdir, mkdir, open } from "node:fs/promises";
 import { constants, createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { safeBuildSourcePath, type SiteBuildFailureReason } from "./diagnostics.js";
+import {
+  privateBuildSourcePath,
+  safeBuildSourcePath,
+  type SiteBuildFailureReason,
+} from "./diagnostics.js";
 import { join, relative, resolve, sep } from "node:path";
 
 export interface SourceSelection {
@@ -10,7 +14,6 @@ export interface SourceSelection {
 }
 
 const skipped = new Set([
-  ".git",
   "node_modules",
   "dist",
   ".astro",
@@ -19,13 +22,6 @@ const skipped = new Set([
   "dev-data",
   ".lace-acceptance",
   ".release-artifacts",
-  ".npmrc",
-  ".pnpmfile.cjs",
-  ".aws",
-  ".ssh",
-  ".agents",
-  ".codex",
-  ".claude",
   "test-results",
 ]);
 
@@ -35,8 +31,8 @@ export function excludedBuildSource(location: string, output: string): boolean {
     location === "CLAUDE.md" ||
     location === output ||
     location.startsWith(`${output}/`) ||
-    location.split("/").some((name) => skipped.has(name) || /^\.env(?:\.|$)/u.test(name)) ||
-    /(?:^|\/)\.lace\/data(?:\/|$)/u.test(location)
+    location.split("/").some((name) => skipped.has(name)) ||
+    privateBuildSourcePath(location)
   );
 }
 
@@ -109,6 +105,11 @@ async function regular(root: string, path: string, directory = false): Promise<v
 
 export async function validateSource(root: string, selection: SourceSelection): Promise<void> {
   if (!validDirectory(selection.siteDirectory, true) || !validDirectory(selection.outputDirectory))
+    throw new SourceError("source_invalid", root);
+  if (
+    privateBuildSourcePath(selection.siteDirectory) ||
+    privateBuildSourcePath(join(selection.siteDirectory, selection.outputDirectory))
+  )
     throw new SourceError("source_invalid", root);
   await regular(root, "package.json");
   await regular(root, "pnpm-lock.yaml");

@@ -262,56 +262,119 @@ export async function openNode({ project, scratch, commit, cleanups, intercept }
   const releaseVolume = builder + "-output";
   await docker("volume", "create", releaseVolume);
   cleanups.push(() => docker("volume", "rm", releaseVolume));
-  let started = false;
+  const executors = ["publication", "preview"].map((role) => ({
+    role,
+    name: `${builder}-${role}`,
+    volume: `${builder}-${role}-jobs`,
+    target: `/run/lace-${role}`,
+    work: `${builder}-${role}-work`,
+  }));
+  for (const { volume, work } of executors) {
+    for (const name of [volume, work]) {
+      await docker("volume", "create", name);
+      cleanups.push(() => docker("volume", "rm", name));
+    }
+  }
+  const running = new Set();
   const stop = async () => {
-    if (!started) return;
-    await docker("rm", "-f", builder);
-    started = false;
+    for (const name of running) await docker("rm", "-f", name);
+    running.clear();
   };
   cleanups.push(stop);
   const start = async (token, previewEnabled) => {
-    if (started) throw new Error("Builder already started");
+    if (running.size) throw new Error("Builder already started");
     const builderImage = process.env.LACE_TEST_PREVIEW_BUILDER_IMAGE;
     const requireImageId = process.env.LACE_TEST_PREVIEW_REQUIRE_IMAGE_IDS === "1";
-    const env = {
+    const run = async (name, args, env, command = []) => {
+      await exec(
+        "docker",
+        [
+          "run",
+          "-d",
+          "--rm",
+          ...(requireImageId ? ["--pull", "never"] : []),
+          "--name",
+          name,
+          ...args,
+          ...Object.keys(env).flatMap((key) => ["--env", key]),
+          builderImage,
+          ...command,
+        ],
+        { env: { ...process.env, ...env }, timeout: 60000 },
+      );
+      running.add(name);
+      if (
+        requireImageId &&
+        (await docker("inspect", "--format", "{{.Image}}", name)) !== builderImage
+      )
+        throw new Error("Packed preview builder image differs from the saved artifact");
+    };
+    const exportSettings = {
       LACE_API_BASE_URL: runnerOrigin,
       LACE_BUILD_TOKEN: token,
-      LACE_BUILDER_SECRET: publicationSecret,
-      LACE_BUILD_SITE_URL: siteUrl,
-      ...(previewEnabled && {
-        LACE_PREVIEW_ENABLED: "true",
-        LACE_PREVIEW_BUILDER_SECRET: builderSecret,
-        LACE_PREVIEW_RUNNER_SECRET: bootstrapSecret,
-      }),
     };
-    await exec(
-      "docker",
+    for (const { role, name, volume, target, work } of executors) {
+      await run(
+        name,
+        [
+          "--user",
+          "0:0",
+          "--read-only",
+          "--ipc",
+          "none",
+          "--tmpfs",
+          "/tmp:mode=1777",
+          "--cap-drop",
+          "ALL",
+          ...["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"].flatMap((cap) => [
+            "--cap-add",
+            cap,
+          ]),
+          "--security-opt",
+          "no-new-privileges:true",
+          "--add-host",
+          "host.docker.internal:host-gateway",
+          "-v",
+          `${volume}:${target}`,
+          "-v",
+          `${work}:/executor-work`,
+        ],
+        role === "publication"
+          ? { ...exportSettings, LACE_BUILD_SITE_URL: siteUrl }
+          : { LACE_PREVIEW_ENABLED: String(previewEnabled) },
+        ["node", "dist/executor.js", role],
+      );
+      await until(
+        async () =>
+          (await docker("exec", name, "stat", "-c", "%F", `${target}/executor.sock`)) === "socket",
+      );
+    }
+    await run(
+      builder,
       [
-        "run",
-        "-d",
-        "--rm",
-        ...(requireImageId ? ["--pull", "never"] : []),
-        "--name",
-        builder,
         "-p",
         `127.0.0.1:${port}:8788`,
+        "--group-add",
+        "2000",
         "--add-host",
         "host.docker.internal:host-gateway",
         "-v",
         `${project}:/source:ro`,
         "-v",
         `${releaseVolume}:/output`,
-        ...Object.keys(env).flatMap((key) => ["--env", key]),
-        builderImage,
+        ...executors.flatMap(({ volume, target }) => ["-v", `${volume}:${target}`]),
       ],
-      { env: { ...process.env, ...env }, timeout: 60000 },
+      {
+        ...exportSettings,
+        LACE_BUILDER_SECRET: publicationSecret,
+        LACE_BUILD_SITE_URL: siteUrl,
+        ...(previewEnabled && {
+          LACE_PREVIEW_ENABLED: "true",
+          LACE_PREVIEW_BUILDER_SECRET: builderSecret,
+          LACE_PREVIEW_RUNNER_SECRET: bootstrapSecret,
+        }),
+      },
     );
-    started = true;
-    if (
-      requireImageId &&
-      (await docker("inspect", "--format", "{{.Image}}", builder)) !== builderImage
-    )
-      throw new Error("Packed preview builder image differs from the saved artifact");
     await until(async () => (await fetch(new URL("health", builderOrigin))).ok);
   };
   const sql = (text, ...parameters) => {

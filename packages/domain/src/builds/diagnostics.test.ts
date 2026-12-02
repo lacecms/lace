@@ -42,8 +42,28 @@ test("build diagnostics preserve known reasons and reject unsafe paths", () => {
     ".codex/a",
     ".claude/a",
     ".pnpmfile.cjs",
+    "cms/.lace/cloudflare-operator.env",
+    "cms/worker/.dev.vars",
+    "cms/worker/.dev.vars.production",
+    "cms/.lace/tls/unknown",
+    "nested/.wrangler/state/db",
+    "cms/.lace-env-test/prepared",
+    "cms/backup.env",
+    "cms/restore.env.local",
+    "public/cert.pem",
+    "public/secret.key",
+    "cms/.netrc",
+    "cms/.pnpmrc",
   ])
     expect(safeBuildSourcePath(path), path).toBeUndefined();
-  for (const path of ["pnpm-lock.yaml", "web/src/page.astro", "src/a b.txt", "a".repeat(512)])
+  for (const path of [
+    "pnpm-lock.yaml",
+    "web/src/page.astro",
+    "src/a b.txt",
+    "a".repeat(512),
+    "cms/worker/.dev.vars.example",
+    "cms/docs/cloudflare-operator.env.example",
+    "cms/.lace/project.json",
+  ])
     expect(safeBuildSourcePath(path)).toBe(path);
 });

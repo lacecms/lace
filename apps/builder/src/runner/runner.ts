@@ -1,10 +1,8 @@
-import { prepareBuildCache, type BuildCache } from "./cache.js";
 import { normalizeBuildFailure, type SiteBuildFailureReason } from "./diagnostics.js";
 import { randomUUID } from "node:crypto";
-import { builderNamespaceIsSupervised, runBuildProcess } from "./process.js";
+import type { ExecuteBuild } from "./job.js";
+import { copyBuildTree } from "./result-tree.js";
 import {
-  chmod,
-  cp,
   lstat,
   mkdir,
   mkdtemp,
@@ -17,7 +15,6 @@ import {
 } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
-import type { SiteOutputSettings } from "./settings.js";
 import { copySource, disjointRoots, SourceError, type SourceSelection } from "./source.js";
 
 export interface BuildRequest {
@@ -33,19 +30,14 @@ export type BuildResult =
       readonly path?: string;
     }>;
 
-export interface BuilderSettings extends SourceSelection, SiteOutputSettings {
+export interface BuilderSettings extends SourceSelection {
   readonly sourceRoot: string;
   readonly workRoot: string;
   readonly outputRoot: string;
   readonly apiBaseUrl: string;
   readonly buildToken: string;
-  readonly publicBaseUrl?: string;
-  /** Persistent pnpm store and Astro cache; absent means every build starts cold. */
-  readonly cacheRoot?: string;
-  /** Internal test seam; production uses the fixed cache bound. */
-  readonly cacheLimitBytes?: number;
-  /** Internal test seam; production always uses the image-provided pnpm from PATH. */
-  readonly toolPath?: string;
+  readonly execute: ExecuteBuild;
+  readonly stop?: AbortSignal;
   /** Internal test seam; production reads the published export ETag. */
   readonly versionReader?: () => Promise<number>;
 }
@@ -58,32 +50,13 @@ class StageError extends Error {
   }
 }
 
-async function execute(
-  cwd: string,
-  args: readonly string[],
-  environment: NodeJS.ProcessEnv,
-  toolPath: string,
-  phase: "install" | "build",
-): Promise<boolean> {
-  const result = await runBuildProcess({
-    executable: toolPath,
-    args,
-    cwd,
-    env: environment,
-    signal: AbortSignal.timeout(10 * 60_000),
-    phase,
-    processGroup: builderNamespaceIsSupervised(),
-  });
-  return result.success;
-}
-
-async function currentVersion(settings: BuilderSettings): Promise<number> {
+async function currentVersion(settings: BuilderSettings, signal: AbortSignal): Promise<number> {
   try {
     // A single-entry first page carries the version ETag without the export.
     const url = new URL("api/v1/public/build-export?limit=1", settings.apiBaseUrl);
     const response = await fetch(url, {
       headers: { authorization: `Bearer ${settings.buildToken}` },
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
     });
     await response.body?.cancel();
     const etag = response.headers.get("etag");
@@ -121,7 +94,8 @@ export class FixedCommandBuilder {
     const { sourceRoot, workRoot, outputRoot } = this.settings;
     let workDirectory: string | undefined;
     let releaseDirectory: string | undefined;
-    let cache: BuildCache | undefined;
+    const watchdog = AbortSignal.timeout(20 * 60_000);
+    const signal = this.settings.stop ? AbortSignal.any([watchdog, this.settings.stop]) : watchdog;
     try {
       if (!disjointRoots([sourceRoot, workRoot, outputRoot]))
         throw new StageError("source_invalid");
@@ -137,95 +111,44 @@ export class FixedCommandBuilder {
         throw new StageError("source_invalid");
       }
       if (
-        (await (this.settings.versionReader?.() ?? currentVersion(this.settings))) !==
+        (await (this.settings.versionReader?.() ?? currentVersion(this.settings, signal))) !==
         request.targetVersion
       )
         throw new StageError("version_changed");
-      if (this.settings.cacheRoot !== undefined)
-        cache = await prepareBuildCache(this.settings.cacheRoot, this.settings.cacheLimitBytes);
-      const environment: NodeJS.ProcessEnv = {
-        PATH: process.env.PATH,
-        HOME: workDirectory,
-        PNPM_HOME: process.env.PNPM_HOME,
-        ASTRO_TELEMETRY_DISABLED: "1",
-        LACE_SITE_DATA_MODE: "live",
-        LACE_API_BASE_URL: this.settings.apiBaseUrl,
-        LACE_BUILD_TOKEN: this.settings.buildToken,
-        LACE_EXPECTED_PUBLISHED_VERSION: String(request.targetVersion),
-        ...(this.settings.publicBaseUrl === undefined
-          ? {}
-          : { LACE_PUBLIC_BASE_URL: this.settings.publicBaseUrl }),
-        ...(this.settings.siteUrl === undefined
-          ? {}
-          : { LACE_BUILD_SITE_URL: this.settings.siteUrl }),
-        ...(this.settings.siteIndexing === undefined
-          ? {}
-          : { LACE_SITE_INDEXING: this.settings.siteIndexing }),
-      };
-      if (
-        !(await execute(
+      const siteOutput = join(workDirectory, "result");
+      const status = await this.settings.execute(
+        {
+          role: "publication",
           project,
-          [
-            "install",
-            "--frozen-lockfile",
-            ...(cache === undefined ? [] : ["--store-dir", cache.storeDirectory]),
-          ],
-          environment,
-          this.settings.toolPath ?? "pnpm",
-          "install",
-        ))
-      )
-        throw new StageError("install_failed");
-      // A non-workspace package must not accidentally use Astro installed at the root.
-      try {
-        await lstat(join(project, this.settings.siteDirectory, "node_modules/astro"));
-      } catch {
-        throw new StageError("source_invalid");
-      }
-      await cache?.link(join(project, this.settings.siteDirectory, "node_modules"));
-      if (
-        !(await execute(
-          project,
-          [
-            "--dir",
-            this.settings.siteDirectory,
-            "exec",
-            "astro",
-            "build",
-            "--outDir",
-            this.settings.outputDirectory,
-          ],
-          environment,
-          this.settings.toolPath ?? "pnpm",
-          "build",
-        ))
-      )
-        throw new StageError("build_failed");
-      const siteOutput = join(project, this.settings.siteDirectory, this.settings.outputDirectory);
+          siteDirectory: this.settings.siteDirectory,
+          outputDirectory: this.settings.outputDirectory,
+          targetVersion: request.targetVersion,
+        },
+        siteOutput,
+        signal,
+      );
+      if (status !== "succeeded")
+        throw new StageError(
+          status === "preview_configuration_unavailable" ? "build_failed" : status,
+        );
       if (!(await lstat(join(siteOutput, "index.html"))).isFile())
         throw new StageError("build_failed");
       if (
-        (await (this.settings.versionReader?.() ?? currentVersion(this.settings))) !==
+        (await (this.settings.versionReader?.() ?? currentVersion(this.settings, signal))) !==
         request.targetVersion
       )
         throw new StageError("version_changed");
-      releaseDirectory = await mkdtemp(join(releasesRoot, "release-"));
-      await cp(siteOutput, releaseDirectory, {
-        recursive: true,
-        filter: async (path) => {
-          const stat = await lstat(path);
-          if (!stat.isFile() && !stat.isDirectory()) throw new StageError("build_failed");
-          return true;
-        },
+      releaseDirectory = join(releasesRoot, `release-${randomUUID()}`);
+      await copyBuildTree(siteOutput, releaseDirectory, signal, {
+        result: true,
+        forbiddenText: this.settings.buildToken,
       });
-      // mkdtemp creates 0700 directories; the read-only web server runs as another user.
-      await chmod(releaseDirectory, 0o755);
       await writeFile(
         join(releaseDirectory, ".lace-release.json"),
         JSON.stringify({ version: request.targetVersion }),
       );
       if (
-        (await (this.settings.versionReader?.() ?? currentVersion(this.settings))) !==
+        (await (this.settings.versionReader?.() ?? currentVersion(this.settings, signal))) !==
         request.targetVersion
       )
         throw new StageError("version_changed");
@@ -240,6 +163,7 @@ export class FixedCommandBuilder {
       const link = join(outputRoot, `.current-${randomUUID()}`);
       await symlink(relative(outputRoot, releaseDirectory), link);
       try {
+        signal.throwIfAborted();
         await rename(link, join(outputRoot, "current"));
       } catch (error) {
         await rm(link, { force: true });
@@ -254,7 +178,6 @@ export class FixedCommandBuilder {
       }
       return { status: "succeeded" };
     } catch (error) {
-      if (error instanceof StageError && error.stage === "build_failed") await cache?.dropAstro();
       return {
         status: "failed",
         ...normalizeBuildFailure(

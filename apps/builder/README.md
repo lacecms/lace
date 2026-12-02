@@ -1,4 +1,4 @@
-# Fixed-command VPS builder (Step 21B)
+# Fixed-command VPS builder
 
 Build the image from the repository root:
 
@@ -6,11 +6,33 @@ Build the image from the repository root:
 docker build -f apps/builder/Dockerfile -t lace-builder:local .
 ```
 
-The image uses Node 24.22.3 and installs pnpm 12; its exact pnpm patch is selected when the image is built. Mount a Lace project at `/source`
-read-only, a scratch volume at `/work`, and a static-output volume at `/output`.
-Select the Astro project through deployment-only `LACE_BUILD_SITE_DIR` (default `site`) and `LACE_BUILD_OUTPUT_DIR` (default `dist`). Reference Compose explicitly selects `apps/site`. Standalone installations select `.` and require root `package.json`, `pnpm-lock.yaml` and a direct Astro dependency; selected workspace packages also require the root `pnpm-workspace.yaml` and the same installation lockfile. Host `LACE_BUILD_SOURCE_ROOT` is a Compose bind source, never a path interpreted by this process. The source mount must exist, be readable and remain read-only.
+Use the matching Compose definitions to start the three image roles. `builder`
+stages inputs from the read-only `/source` mount and writes validated static
+releases to `/output`. `publication-executor` owns the existing `builder-cache`
+volume and connects to the published export API. `preview-executor` uses its
+own job volume and registry network. The coordinator talks to each executor
+over a Unix socket on its private job volume. The executors run install and
+Astro as an unprivileged user in separate containers with read-only system
+filesystems. Each executor clears its work and temporary files between jobs.
+The executor supervisor
+fences every descendant before returning a result. A recorded job blocks new
+execution until the coordinator confirms its executor is idle.
 
-The service validates paths, copies filtered source to scratch, runs fixed `pnpm install --frozen-lockfile`, then `pnpm --dir <site> exec astro build --outDir <output>`. It requires complete static output, rejects linked/special output, and serves no public traffic. Traversal, absolute/option-like relative paths, symlink source, independent nested lockfiles and output overlapping source are invalid. Environment files, credentials, dependencies, prior output and CMS data are excluded. Custom package build scripts are not selected. Workspace dependencies must be consumable by that direct build; the reference Astro configuration bundles local SDK dependencies from source without relying on old `dist` files.
+Select the Astro project through deployment-only `LACE_BUILD_SITE_DIR`
+(default `site`) and `LACE_BUILD_OUTPUT_DIR` (default `dist`). Repository
+Compose selects `apps/site`. Standalone installations select `.` and require
+a root `package.json`, `pnpm-lock.yaml` and direct Astro dependency. A
+selected workspace package also needs the root `pnpm-workspace.yaml` and
+the installation lockfile. Compose resolves `LACE_BUILD_SOURCE_ROOT` to an
+existing, readable host directory.
+
+The publication executor runs `pnpm install --frozen-lockfile` and then
+`pnpm --dir <site> exec astro build --outDir <output>`. The input copy
+excludes operator environment files, TLS material, Wrangler state, CMS data,
+Git, dependencies and old build output. Secret-free `.dev.vars.example`
+files are retained. The coordinator rejects escaping or linked paths and
+incomplete output. Workspace dependencies must be consumable by the direct
+Astro command. The reference Astro configuration bundles workspace sources.
 
 For an existing root Astro site with CMS in `cms/`, use host source `..`, site `.` and output `dist`; for a workspace with `web/`, use host source `..`, site `web` and output `dist`. External source needs the user-owned published-export SDK/version integration. See the generated operations guide's Selecting the build site section. Use compatible Step 29A or later artifacts; published alpha images do not acquire these settings retroactively.
 
@@ -36,10 +58,10 @@ most recent successful releases are kept. If a build fails, `current` remains
 unchanged. Roll back by atomically replacing `current` with a relative symlink
 to the retained previous release.
 
-## Source failures (33C)
+## Source failures
 
-The disposable copy excludes only the installation-root `AGENTS.md` and
-`CLAUDE.md` service documents in addition to the existing exclusions. These
+The source copy excludes the installation-root `AGENTS.md` and
+`CLAUDE.md` service documents. These
 entries are skipped whether regular files or links; their targets are never
 read. The same filenames inside site source are not excluded. All other
 included links fail, even if their targets are inside the installation.
@@ -66,7 +88,13 @@ The application also recognizes `trigger_unavailable`, `build_timeout`, and
 `invalid_build_event`; `provider_failed` is the unknown-error fallback. Neither
 failure nor a queued retry changes the last successful release.
 
-Upgrade API, dispatcher, admin and builder together. Existing reason-only build
+Upgrade the API, dispatcher, admin, builder image and managed Compose definitions
+together. Stop dispatch and drain builds before replacing the builder roles.
+Keep the Compose project name and the `static-output` and `builder-cache`
+volumes. Keep builds stopped while reconciling local overrides or while an
+executor is unavailable. Nginx can serve the current release throughout this
+work. After restarting the matched roles, request a publication build and,
+when enabled, create a private preview. Existing reason-only build
 errors remain readable; path-bearing errors use JSON in the existing SQL text
 column without a schema migration. Before downgrading, stop dispatch, back up
 state and replace validated structured errors with their reason strings,

@@ -32,12 +32,29 @@ const privateSegments = new Set([
   ".git",
   ".npmrc",
   ".pnpmfile.cjs",
+  ".pnpmrc",
+  ".netrc",
+  ".wrangler",
   ".aws",
   ".ssh",
   ".agents",
   ".codex",
   ".claude",
 ]);
+export function privateBuildSourcePath(location: string): boolean {
+  const parts = location.split("/");
+  return parts.some(
+    (part, index) =>
+      privateSegments.has(part) ||
+      /^\.env(?:\.|$)/u.test(part) ||
+      (part !== ".dev.vars.example" && /^\.dev\.vars(?:\.|$)/u.test(part)) ||
+      part.startsWith(".lace-env-") ||
+      /^(?:backup|restore)\.env(?:\.|$)/u.test(part) ||
+      /\.(?:pem|key|crt|cer|p12|pfx)$/iu.test(part) ||
+      (parts[index - 1] === ".lace" && ["data", "tls", "cloudflare-operator.env"].includes(part)),
+  );
+}
+
 export function safeBuildSourcePath(value: unknown): string | undefined {
   if (
     typeof value !== "string" ||
@@ -46,17 +63,7 @@ export function safeBuildSourcePath(value: unknown): string | undefined {
     !BUILD_SOURCE_PATH_PATTERN.test(value)
   )
     return undefined;
-  const parts = value.split("/");
-  if (
-    parts.some(
-      (part, index) =>
-        privateSegments.has(part) ||
-        part === ".env" ||
-        part.startsWith(".env.") ||
-        (part === ".lace" && parts[index + 1] === "data"),
-    )
-  )
-    return undefined;
+  if (privateBuildSourcePath(value)) return undefined;
   return value;
 }
 export function normalizeBuildFailure(

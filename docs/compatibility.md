@@ -174,6 +174,22 @@ plan's 128 MB memory and 50 D1 queries per invocation; staying within its
 10 ms CPU limit is best effort, because one maximal entry can exceed it on
 its own page.
 
+## Deploy the isolated Compose builder
+
+Pause the dispatcher and let the current build finish. Stop the builder
+services while applying the managed-template plan and reconciling operator
+overrides for `builder`, `publication-executor` and `preview-executor`.
+Pin the matching builder image across the three services. Review the resolved
+model privately. Keep the existing Compose project and its `static-output`
+and `builder-cache` volumes. Nginx can continue serving the current release.
+
+Start the matched builder services and then resume the dispatcher. Verify the
+current release, publish one new version and, if enabled, create a private
+preview. If an executor is unavailable or rollback is required, keep builds
+offline while restoring a matched configuration and verifying public serving.
+The older single-container builder gives site code access to the checkout and
+release volume. Keep that builder stopped during recovery.
+
 ## Upgrading from 1.2.0
 
 Back up and rehearse a coordinated restore with the installed 1.2.0 tools. Adopt template 0.55.0 and matching 1.2.1 CMS packages and images. Keep the existing Worker queue, D1, R2 and optional Images bindings. A fully migrated SQLite or D1 ledger already contains 0007. Run explicit migration twice and expect zero additions both times. Check configuration and original media, deploy the CMS, then update the site packages and rebuild. If cutover fails, restore the matching 1.2.0 deployment and data in isolation. [Operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back)

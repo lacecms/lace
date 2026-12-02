@@ -1,11 +1,14 @@
+import { readdir, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { createServer } from "node:http";
 import { createBuilderHandler } from "./server/handler.js";
 import { FixedCommandBuilder } from "./runner/runner.js";
 import { parseSiteOutputSettings } from "./runner/settings.js";
 import { parsePreviewRunnerSettings } from "./runner/preview-settings.js";
-import { clearInterruptedPreviewWork, fixedPreviewRunner } from "./runner/preview-runner.js";
+import { fixedPreviewRunner } from "./runner/preview-runner.js";
 import { pinPreviewSource } from "./runner/preview-source.js";
 import { builderNamespaceIsSupervised } from "./runner/process.js";
+import { BuildExchange, exchangeRoot } from "./runner/exchange.js";
 
 const secret = process.env.LACE_BUILDER_SECRET;
 const apiBaseUrl = process.env.LACE_API_BASE_URL;
@@ -19,6 +22,11 @@ if (!previewOnly && (secret === undefined || buildToken === undefined))
   );
 
 const siteOutput = parseSiteOutputSettings(process.env);
+const shutdown = new AbortController();
+const exchange = new BuildExchange({
+  ...(!previewOnly && { publication: exchangeRoot("publication") }),
+  preview: exchangeRoot("preview"),
+});
 
 const settings = {
   sourceRoot: "/source",
@@ -26,29 +34,20 @@ const settings = {
   outputDirectory: process.env.LACE_BUILD_OUTPUT_DIR ?? "dist",
   workRoot: "/work",
   outputRoot: "/output",
-  cacheRoot: "/cache",
+  execute: exchange.execute,
+  stop: shutdown.signal,
   apiBaseUrl,
-  ...(process.env.LACE_PUBLIC_BASE_URL === undefined
-    ? {}
-    : { publicBaseUrl: process.env.LACE_PUBLIC_BASE_URL }),
-  ...siteOutput,
 };
 const publication =
   !previewOnly && secret !== undefined && buildToken !== undefined
     ? { secret, builder: new FixedCommandBuilder({ ...settings, buildToken }), buildToken }
     : undefined;
-let preview = builderNamespaceIsSupervised()
+const preview = builderNamespaceIsSupervised()
   ? parsePreviewRunnerSettings(process.env, siteOutput.siteUrl)
   : undefined;
-if (preview) {
-  try {
-    await clearInterruptedPreviewWork(settings.workRoot);
-  } catch {
-    console.error(
-      JSON.stringify({ component: "preview-builder", reason: "PREVIEW_STORAGE_FAILED" }),
-    );
-    preview = undefined;
-  }
+for (const name of await readdir(settings.workRoot)) {
+  if (/^(?:preview|build)-[A-Za-z0-9]{6}$/u.test(name))
+    await rm(join(settings.workRoot, name), { recursive: true, force: true });
 }
 const handler = createBuilderHandler({
   ...(publication && {
@@ -58,12 +57,17 @@ const handler = createBuilderHandler({
   ...(preview && {
     preview: {
       secret: preview.secret,
-      pin: () => pinPreviewSource(settings.sourceRoot, settings),
-      execute: fixedPreviewRunner({
-        ...settings,
-        settings: preview,
-        publicationSecrets: publication ? [publication.secret, publication.buildToken] : [],
-      }),
+      confirmStopped: () => exchange.confirmStopped("preview"),
+      pin: async () => {
+        await exchange.ready("preview");
+        return pinPreviewSource(settings.sourceRoot, settings);
+      },
+      execute: (job, commit, signal) =>
+        fixedPreviewRunner({
+          ...settings,
+          settings: preview,
+          publicationSecrets: publication ? [publication.secret, publication.buildToken] : [],
+        })(job, commit, AbortSignal.any([signal, shutdown.signal])),
     },
   }),
 });
@@ -85,6 +89,7 @@ server.listen(8788, "0.0.0.0");
 const stop = async () => {
   if (stopping) return;
   stopping = true;
+  shutdown.abort();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await Promise.allSettled(active);
 };

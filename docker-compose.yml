@@ -84,7 +84,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       minio-init: { condition: service_completed_successfully }
-    networks: [frontend, backend]
+    networks: [frontend, backend, publish-api]
     healthcheck:
       test:
         [
@@ -125,6 +125,9 @@ services:
     build:
       context: .
       dockerfile: apps/builder/Dockerfile
+    command:
+      ["flock", "-nF", "/run/lace-publication/coordinator.lock", "node", "dist/coordinator.js"]
+    group_add: ["2000"]
     environment:
       LACE_BUILD_SITE_DIR: ${LACE_BUILD_SITE_DIR:-apps/site}
       LACE_BUILD_OUTPUT_DIR: ${LACE_BUILD_OUTPUT_DIR:-dist}
@@ -136,11 +139,7 @@ services:
       LACE_PREVIEW_BUILDER_SECRET: ${LACE_PREVIEW_BUILDER_SECRET:-}
       LACE_PREVIEW_RUNNER_SECRET: ${LACE_PREVIEW_RUNNER_SECRET:-}
       LACE_BUILD_TOKEN: ${LACE_BUILD_TOKEN:?set LACE_BUILD_TOKEN}
-      LACE_PUBLIC_BASE_URL: ${LACE_PUBLIC_BASE_URL:?set LACE_PUBLIC_BASE_URL}
-      # Optional site output: canonical URLs and the sitemap use the site URL;
-      # LACE_SITE_INDEXING=off keeps a staging site out of search engines.
       LACE_BUILD_SITE_URL: ${LACE_BUILD_SITE_URL:-}
-      LACE_SITE_INDEXING: ${LACE_SITE_INDEXING:-}
     volumes:
       - type: bind
         source: ${LACE_BUILD_SOURCE_ROOT:-.}
@@ -149,10 +148,13 @@ services:
         bind:
           create_host_path: false
       - static-output:/output
-      - builder-cache:/cache
+      - publication-jobs:/run/lace-publication
+      - preview-jobs:/run/lace-preview
     depends_on:
       api: { condition: service_healthy }
-    networks: [backend, build-egress]
+      publication-executor: { condition: service_started }
+      preview-executor: { condition: service_started, required: false }
+    networks: [backend]
     healthcheck:
       test:
         [
@@ -164,6 +166,61 @@ services:
       interval: 10s
       timeout: 3s
       retries: 12
+    restart: unless-stopped
+
+  publication-executor:
+    build:
+      context: .
+      dockerfile: apps/builder/Dockerfile
+    command:
+      [
+        "flock",
+        "-nF",
+        "/run/lace-publication/executor.lock",
+        "node",
+        "dist/executor.js",
+        "publication",
+      ]
+    user: "0:0"
+    read_only: true
+    ipc: none
+    tmpfs: ["/tmp:mode=1777"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      LACE_API_BASE_URL: http://api:3000/
+      LACE_BUILD_TOKEN: ${LACE_BUILD_TOKEN:?set LACE_BUILD_TOKEN}
+      LACE_PUBLIC_BASE_URL: ${LACE_PUBLIC_BASE_URL:?set LACE_PUBLIC_BASE_URL}
+      LACE_BUILD_SITE_URL: ${LACE_BUILD_SITE_URL:-}
+      LACE_SITE_INDEXING: ${LACE_SITE_INDEXING:-}
+      LACE_EXECUTOR_CACHE: "true"
+    volumes:
+      - publication-jobs:/run/lace-publication
+      - publication-work:/executor-work
+      - builder-cache:/cache
+    networks: [publish-api, build-egress]
+    restart: unless-stopped
+
+  preview-executor:
+    build:
+      context: .
+      dockerfile: apps/builder/Dockerfile
+    command:
+      ["flock", "-nF", "/run/lace-preview/executor.lock", "node", "dist/executor.js", "preview"]
+    user: "0:0"
+    read_only: true
+    ipc: none
+    tmpfs: ["/tmp:mode=1777"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      LACE_PREVIEW_ENABLED: ${LACE_PREVIEW_ENABLED:-false}
+    volumes:
+      - preview-jobs:/run/lace-preview
+      - preview-work:/executor-work
+    networks: [preview-egress]
     restart: unless-stopped
 
   web:
@@ -199,9 +256,16 @@ networks:
   backend:
     internal: true
   build-egress: {}
+  preview-egress: {}
+  publish-api:
+    internal: true
 
 volumes:
   sqlite-data: {}
   minio-data: {}
   static-output: {}
   builder-cache: {}
+  publication-jobs: {}
+  publication-work: {}
+  preview-jobs: {}
+  preview-work: {}
