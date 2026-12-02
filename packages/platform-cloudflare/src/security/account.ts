@@ -42,6 +42,8 @@ import { digest, randomHex, tokenSecret } from "./secrets.js";
 import { SETUP_COMPLETED_SQL, bindStatement } from "./statements.js";
 
 const USER_COLUMNS_SQL = "select id, email, role, disabled from user";
+const DELETE_PENDING_RESETS_SQL =
+  "delete from password_reset_tokens where user_id = ?1 and consumed_at is null";
 
 /**
  * D1 setup, user, invitation, password-reset and profile commands. Every guarded
@@ -393,11 +395,7 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     if (Number(row.disabled) === 1) return Object.freeze({ status: "disabled" });
     const token = tokenSecret();
     const [, issued] = await this.database.batch([
-      bindStatement(
-        this.database,
-        "delete from password_reset_tokens where user_id = ? and consumed_at is null",
-        row.id,
-      ),
+      bindStatement(this.database, DELETE_PENDING_RESETS_SQL, row.id),
       bindStatement(
         this.database,
         "insert into password_reset_tokens (token_hash, user_id, created_at, expires_at, requested_by) select ?1, id, ?2, ?3, ?4 from user where id = ?5 and disabled = 0",
@@ -525,6 +523,9 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     )
       return Object.freeze({ status: "invalid_credentials" });
     const password = await hashPassword(input.newPassword);
+    // The salted new hash exists only when this batch's update applied.
+    const won =
+      "exists (select 1 from account where user_id = ?1 and provider_id = 'credential' and password = ?2)";
     const statements = [
       bindStatement(
         this.database,
@@ -534,10 +535,15 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
         input.userId,
         current.password,
       ),
+      bindStatement(
+        this.database,
+        `${DELETE_PENDING_RESETS_SQL} and ${won}`,
+        input.userId,
+        password,
+      ),
     ];
     if (input.keepSessionId !== undefined)
       statements.push(
-        // The salted new hash exists only when this batch's update applied.
         bindStatement(
           this.database,
           "delete from session where user_id = ?1 and id <> ?2 and exists (select 1 from account where user_id = ?1 and provider_id = 'credential' and password = ?3)",
@@ -569,7 +575,7 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
           password,
         ),
       );
-    const [changed, revoked] = await this.database.batch(statements);
+    const [changed, , revoked] = await this.database.batch(statements);
     if (changed?.meta.changes !== 1) return Object.freeze({ status: "invalid_credentials" });
     return Object.freeze({ revoked: revoked?.meta.changes ?? 0, status: "changed" });
   }
@@ -634,7 +640,16 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     nextRole?: SecurityRole,
     disabled?: boolean,
   ): Promise<ManagedUser | null> {
-    const [changed, , , , row] = await this.database.batch([
+    const disabledByMutation =
+      "?2 = 1 and exists (select 1 from user where id = ?1 and disabled = 1)";
+    const [, changed, , , , , row] = await this.database.batch([
+      // A disabled user can always be reactivated. Check the prior state before updating it.
+      bindStatement(
+        this.database,
+        `${DELETE_PENDING_RESETS_SQL} and ?2 = 0 and exists (select 1 from user where id = ?1 and disabled = 1)`,
+        id,
+        disabled === undefined ? null : Number(disabled),
+      ),
       bindStatement(
         this.database,
         `update user set role = coalesce(?1, role), disabled = coalesce(?2, disabled), updated_at = ?3
@@ -648,10 +663,16 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
         Number(this.now()),
         id,
       ),
-      // Disabling ends every session in the same batch; a refused change deletes nothing.
+      // After a refused disable the user remains enabled, so neither deletion applies.
       bindStatement(
         this.database,
-        "delete from session where user_id = ?1 and ?2 = 1 and exists (select 1 from user where id = ?1 and disabled = 1)",
+        `${DELETE_PENDING_RESETS_SQL} and ${disabledByMutation}`,
+        id,
+        disabled === true ? 1 : 0,
+      ),
+      bindStatement(
+        this.database,
+        `delete from session where user_id = ?1 and ${disabledByMutation}`,
         id,
         disabled === true ? 1 : 0,
       ),

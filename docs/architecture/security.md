@@ -123,9 +123,11 @@ concurrent acceptances create exactly one account. Links carry the token in
 the URL fragment (`/admin/accept-invite#token=…`, `/admin/reset-password#token=…`),
 which keeps it out of server logs and `Referer`. A reset request never reveals
 whether an account exists, and confirming a reset deletes every session of the
-account. Users manage their own name, password and sessions; session lists
-never show tokens or IP addresses. Disabling an account deletes its sessions
-and fails actor resolution
+account. An authenticated password change or account disable invalidates
+outstanding reset and first-password verifiers in the same write, independently
+of session options. Reactivation never restores those verifiers. Users manage
+their own name, password and sessions. Session lists never show tokens or IP
+addresses. Disabling an account deletes its sessions and fails actor resolution
 ([account-invitations](../../openspec/specs/account-invitations/spec.md),
 [password-recovery](../../openspec/specs/password-recovery/spec.md),
 [account-self-service](../../openspec/specs/account-self-service/spec.md)).

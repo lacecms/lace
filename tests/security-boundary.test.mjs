@@ -522,6 +522,118 @@ for (const kind of ["node", "cloudflare"]) {
 }
 
 for (const kind of ["node", "cloudflare"]) {
+  test(`${kind}: account mutations invalidate reset links without changing the route contract`, async () => {
+    const f = await open(kind);
+    const invoke = (path, { cookie, json, method = "POST", client = "198.51.100.45" } = {}) =>
+      f.call(
+        new Request(origin + path, {
+          method,
+          headers: {
+            origin,
+            ...(cookie ? { cookie } : {}),
+            ...(json === undefined ? {} : { "content-type": "application/json" }),
+          },
+          ...(json === undefined ? {} : { body: JSON.stringify(json) }),
+        }),
+        client,
+      );
+    const signIn = async (email, secret) => {
+      const result = await invoke("/api/auth/sign-in/email", {
+        json: { email, password: secret },
+      });
+      expect(result.status).toBe(200);
+      return result.headers.getSetCookie()[0].split(";")[0];
+    };
+    const setup = await f.runtime.security.createSetupToken();
+    const { user: admin } = await f.runtime.security.bootstrap({
+      email: "admin@lace.test",
+      password,
+      token: setup.token,
+    });
+    const user = await createUserByInvitation(f.runtime.security, {
+      email: "editor@lace.test",
+      invitedBy: admin.id,
+      now: Date.now(),
+      password,
+      role: "editor",
+    });
+    const adminCookie = await signIn(admin.email, password);
+    const editorCookie = await signIn(user.email, password);
+    const userPath = `/api/v1/admin/users/${user.id}`;
+    const update = (cookie, disabled) =>
+      invoke(userPath, { cookie, method: "PATCH", json: { disabled } });
+    const session = (cookie) => invoke("/api/v1/admin/session", { cookie, method: "GET" });
+    const request = (email) =>
+      invoke("/api/v1/password-reset/request", { client: "198.51.100.46", json: { email } });
+    const issue = async () => {
+      const result = await invoke(`${userPath}/password-reset`, { cookie: adminCookie, json: {} });
+      expect(result.status).toBe(200);
+      const body = await result.json();
+      expect(body).toEqual({
+        delivery: { reason: "not_configured", status: "failed" },
+        link: expect.stringMatching(
+          /^https:\/\/security\.lace\.test\/admin\/reset-password#token=[\w-]{43}$/u,
+        ),
+      });
+      return new URLSearchParams(new URL(body.link).hash.slice(1)).get("token");
+    };
+    const newPassword = `${password}-changed`;
+    const recoveredPassword = `${password}-recovered`;
+    const confirm = (token) =>
+      invoke("/api/v1/password-reset/confirm", {
+        client: "198.51.100.47",
+        json: { token, password: recoveredPassword },
+      });
+    const expectInvalid = async (token) => {
+      const result = await confirm(token);
+      expect(result.status).toBe(410);
+      expect(await result.json()).toMatchObject({
+        error: {
+          code: "RESET_INVALID",
+          message: "The password reset link is invalid or has expired.",
+        },
+      });
+    };
+
+    const beforeChange = await issue();
+    const changed = await invoke("/api/v1/account/password", {
+      cookie: editorCookie,
+      json: { currentPassword: password, newPassword, signOutOtherSessions: false },
+    });
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ revoked: 0 });
+    await expectInvalid(beforeChange);
+    expect((await session(editorCookie)).status).toBe(200);
+
+    const enabled = await request(user.email);
+    expect(enabled.status).toBe(202);
+    const publicResponse = await enabled.text();
+    const beforeDisable = await issue();
+    expect((await update(editorCookie, true)).status).toBe(403);
+    expect(
+      (await invoke(`${userPath}/password-reset`, { cookie: editorCookie, json: {} })).status,
+    ).toBe(403);
+    expect((await session(editorCookie)).status).toBe(200);
+    expect((await update(adminCookie, true)).status).toBe(200);
+    await expectInvalid(beforeDisable);
+    expect((await session(editorCookie)).status).toBe(401);
+    for (const address of [user.email, "unknown@lace.test"]) {
+      const response = await request(address);
+      expect(response.status).toBe(202);
+      expect(await response.text()).toBe(publicResponse);
+    }
+
+    expect((await update(adminCookie, false)).status).toBe(200);
+    await expectInvalid(beforeDisable);
+    expect((await session(editorCookie)).status).toBe(401);
+    const fresh = await issue();
+    expect((await confirm(fresh)).status).toBe(204);
+    await expectInvalid(fresh);
+    await signIn(user.email, recoveredPassword);
+  }, 60_000);
+}
+
+for (const kind of ["node", "cloudflare"]) {
   test(`${kind}: foreign-origin cookie mutation is denied without changing users`, async () => {
     const fixture = await open(kind);
     const setup = await fixture.runtime.security.createSetupToken();

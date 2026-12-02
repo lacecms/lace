@@ -298,6 +298,24 @@ maintain typed references on the upgraded database. Check the restored
 installation with its matching artifacts in isolation before reopening it
 to writes and rebuilding the public site.
 
+### Password reset links during the upgrade
+
+Upgrade all API instances that handle account changes. No separate migration
+or global reset-link purge is required for this fix. After the upgrade, a
+password change or account disable invalidates outstanding reset links,
+including first-password links. Re-enabling an account also clears any links
+left by an older version while that account was disabled.
+
+The previous version did not record enough information to identify all
+outstanding links affected by password changes or suspensions that already
+ended. An indistinguishable link may still work until its original expiry,
+which is at most one hour after issuance. For a known affected enabled
+account, use **Users → Send password reset** to supersede the old link
+immediately. If the account is still disabled, enable it only when appropriate
+and issue a new link. Without email delivery, copy the new link and share it
+privately. A binary rollback does not restore deleted links, but it does
+remove the protection for subsequent account changes.
+
 ## Rotate credentials
 
 - **Build token:** create a replacement in Settings, update the server-side site or builder settings, verify a fresh build, then revoke the old token. After a compromise, revoke immediately and accept temporary build downtime.

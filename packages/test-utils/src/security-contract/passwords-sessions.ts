@@ -61,7 +61,7 @@ export const cases: readonly SecurityContractCase[] = [
           token: second.token,
         }),
       ).resolves.toEqual({ status: "invalid" });
-      expect(await passwordMatches(harness.security, editor.id, password)).toBe(true);
+      expect(await passwordMatches(harness, editor.id, password)).toBe(true);
       await insertSession(harness, { id: "editor-a", userId: editor.id });
       await insertSession(harness, { id: "editor-b", userId: editor.id });
       await insertSession(harness, { id: "admin-a", userId: admin.id });
@@ -74,8 +74,8 @@ export const cases: readonly SecurityContractCase[] = [
       ).resolves.toEqual({ status: "reset", userId: editor.id });
       expect(await sessionIds(harness, editor.id)).toEqual([]);
       expect(await sessionIds(harness, admin.id)).toEqual(["admin-a"]);
-      expect(await passwordMatches(harness.security, editor.id, password)).toBe(false);
-      expect(await passwordMatches(harness.security, editor.id, "brand new password")).toBe(true);
+      expect(await passwordMatches(harness, editor.id, password)).toBe(false);
+      expect(await passwordMatches(harness, editor.id, "brand new password")).toBe(true);
       await expect(
         harness.security.confirmPasswordReset({
           now,
@@ -103,7 +103,7 @@ export const cases: readonly SecurityContractCase[] = [
         await harness.sql.get(
           "select count(*) as count from password_reset_tokens where consumed_at is null",
         ),
-      ).toEqual({ count: 1 });
+      ).toEqual({ count: 0 });
     },
   },
   {

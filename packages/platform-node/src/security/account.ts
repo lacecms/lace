@@ -221,6 +221,9 @@ export class NodeAccountSecurity implements UserProfileReader, AccountSecurityPo
             "update user set role = coalesce(?, role), disabled = coalesce(?, disabled), updated_at = ? where id = ?",
           )
           .run(nextRole ?? null, disabled === undefined ? null : Number(disabled), Date.now(), id);
+        // Reactivation also clears any legacy links left by a pre-upgrade disable.
+        if (disabled === true || (disabled === false && current.disabled === 1))
+          this.invalidatePasswordResets(id);
         if (disabled === true) {
           this.connection.prepare(oauthUserInvalidationSql()).run(Number(this.now()), id);
           this.connection.prepare(importTokenUserInvalidationSql()).run(Number(this.now()), id);
@@ -408,6 +411,12 @@ export class NodeAccountSecurity implements UserProfileReader, AccountSecurityPo
     })();
   }
 
+  private invalidatePasswordResets(userId: string): void {
+    this.connection
+      .prepare("delete from password_reset_tokens where user_id = ? and consumed_at is null")
+      .run(userId);
+  }
+
   public async issuePasswordReset(input: {
     readonly now: UnixMilliseconds;
     readonly requestedBy?: string;
@@ -427,9 +436,7 @@ export class NodeAccountSecurity implements UserProfileReader, AccountSecurityPo
       ) as Record<string, unknown> | undefined;
       if (row === undefined) return Object.freeze({ status: "not_found" });
       if (Number(row.disabled) === 1) return Object.freeze({ status: "disabled" });
-      this.connection
-        .prepare("delete from password_reset_tokens where user_id = ? and consumed_at is null")
-        .run(row.id);
+      this.invalidatePasswordResets(String(row.id));
       this.connection
         .prepare(
           "insert into password_reset_tokens (token_hash, user_id, created_at, expires_at, requested_by) values (?, ?, ?, ?, ?)",
@@ -512,6 +519,7 @@ export class NodeAccountSecurity implements UserProfileReader, AccountSecurityPo
         )
         .run(password, Number(input.now), input.userId, current.password);
       if (changed.changes !== 1) return Object.freeze({ status: "invalid_credentials" });
+      this.invalidatePasswordResets(input.userId);
       if (input.keepSessionId !== undefined) {
         this.connection.prepare(oauthUserInvalidationSql()).run(Number(input.now), input.userId);
         this.connection

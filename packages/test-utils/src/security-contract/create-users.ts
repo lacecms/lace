@@ -49,7 +49,7 @@ export const cases: readonly SecurityContractCase[] = [
       await harness.security.disableUser({ userId: user.id });
       await expect(harness.security.createUser(input)).resolves.toEqual({ status: "conflict" });
       expect(await harness.sql.get("select count(*) as count from password_reset_tokens")).toEqual({
-        count: 1,
+        count: 0,
       });
     },
   },
@@ -170,7 +170,7 @@ export const cases: readonly SecurityContractCase[] = [
       await expect(
         harness.security.confirmPasswordReset({ now: expiresAt, password, token: expired.token }),
       ).resolves.toEqual({ status: "invalid" });
-      expect(await passwordMatches(harness.security, replaced.user.id, password)).toBe(false);
+      expect(await passwordMatches(harness, replaced.user.id, password)).toBe(false);
       const replacement = await harness.security.issuePasswordReset({
         now,
         requestedBy: admin.id,
@@ -188,7 +188,7 @@ export const cases: readonly SecurityContractCase[] = [
       await expect(harness.security.confirmPasswordReset(request)).resolves.toEqual({
         status: "invalid",
       });
-      expect(await passwordMatches(harness.security, replaced.user.id, password)).toBe(true);
+      expect(await passwordMatches(harness, replaced.user.id, password)).toBe(true);
       expect(await harness.security.readUserProfile(expired.user.id)).toMatchObject({
         disabled: false,
       });
