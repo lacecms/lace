@@ -218,6 +218,9 @@ The Compose file sets these API settings itself; do not put them in `.env`:
 
 Values that are empty or absent in `.env` fall back to the Compose defaults above. Invalid values stop the API at startup with the setting names only.
 
+The generated Compose file sets `LACE_EXECUTOR_CACHE` to `true` for the
+publication executor so it can reuse the Astro build cache mounted at `/cache`.
+
 ### Cloudflare Worker vars, secrets and bindings
 
 Set plain vars in the `vars` of `worker/wrangler.jsonc`, secrets with `pnpm exec wrangler secret put <NAME> --config worker/wrangler.jsonc`, and local values in the ignored `worker/.dev.vars` (`pnpm cf:env:prepare`). Redeploy after a change.

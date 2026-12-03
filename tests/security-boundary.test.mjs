@@ -524,7 +524,8 @@ for (const kind of ["node", "cloudflare"]) {
 for (const kind of ["node", "cloudflare"]) {
   test(`${kind}: account mutations invalidate reset links without changing the route contract`, async () => {
     const f = await open(kind);
-    const invoke = (path, { cookie, json, method = "POST", client = "198.51.100.45" } = {}) =>
+    const peer = (offset) => `198.51.100.${(kind === "node" ? 220 : 230) + offset}`;
+    const invoke = (path, { cookie, json, method = "POST", client = peer(0) } = {}) =>
       f.call(
         new Request(origin + path, {
           method,
@@ -537,8 +538,9 @@ for (const kind of ["node", "cloudflare"]) {
         }),
         client,
       );
-    const signIn = async (email, secret) => {
+    const signIn = async (email, secret, client) => {
       const result = await invoke("/api/auth/sign-in/email", {
+        client,
         json: { email, password: secret },
       });
       expect(result.status).toBe(200);
@@ -557,14 +559,14 @@ for (const kind of ["node", "cloudflare"]) {
       password,
       role: "editor",
     });
-    const adminCookie = await signIn(admin.email, password);
-    const editorCookie = await signIn(user.email, password);
+    const adminCookie = await signIn(admin.email, password, peer(1));
+    const editorCookie = await signIn(user.email, password, peer(2));
     const userPath = `/api/v1/admin/users/${user.id}`;
     const update = (cookie, disabled) =>
       invoke(userPath, { cookie, method: "PATCH", json: { disabled } });
     const session = (cookie) => invoke("/api/v1/admin/session", { cookie, method: "GET" });
     const request = (email) =>
-      invoke("/api/v1/password-reset/request", { client: "198.51.100.46", json: { email } });
+      invoke("/api/v1/password-reset/request", { client: peer(3), json: { email } });
     const issue = async () => {
       const result = await invoke(`${userPath}/password-reset`, { cookie: adminCookie, json: {} });
       expect(result.status).toBe(200);
@@ -581,7 +583,7 @@ for (const kind of ["node", "cloudflare"]) {
     const recoveredPassword = `${password}-recovered`;
     const confirm = (token) =>
       invoke("/api/v1/password-reset/confirm", {
-        client: "198.51.100.47",
+        client: peer(4),
         json: { token, password: recoveredPassword },
       });
     const expectInvalid = async (token) => {
@@ -629,7 +631,7 @@ for (const kind of ["node", "cloudflare"]) {
     const fresh = await issue();
     expect((await confirm(fresh)).status).toBe(204);
     await expectInvalid(fresh);
-    await signIn(user.email, recoveredPassword);
+    await signIn(user.email, recoveredPassword, peer(2));
   }, 60_000);
 }
 
