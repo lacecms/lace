@@ -21,12 +21,22 @@ test("admin build diagnostics validate closed reasons and coherent safe paths", 
       errorPath: "src/linked.astro",
     }).success,
   ).toBe(true);
+  expect(
+    v.parse(siteBuildRecordSchema, {
+      ...base,
+      error: "source_unreadable",
+      errorPath: "cms/worker/.dev.vars.example",
+    }).errorPath,
+  ).toBe("cms/worker/.dev.vars.example");
   for (const item of [
     { error: "unknown" },
     { errorPath: "src/a" },
     { error: "install_failed", errorPath: "src/a" },
     { error: "source_missing", errorPath: "/host/root" },
     { error: "source_missing", errorPath: ".env" },
+    { error: "source_missing", errorPath: "cms/.lace/cloudflare-operator.env" },
+    { error: "source_missing", errorPath: "cms/.lace-env-stale/prepared" },
+    { error: "source_missing", errorPath: "cms/worker/.dev.vars.staging" },
   ])
     expect(v.safeParse(siteBuildRecordSchema, { ...base, ...item }).success).toBe(false);
 });

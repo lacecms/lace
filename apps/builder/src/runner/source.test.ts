@@ -98,6 +98,40 @@ test("copy excludes configured output and nested CMS data without changing sourc
   expect(await readFile(join(destination, "site/src/pages/index.astro"), "utf8")).toBe("sentinel");
 });
 
+test("copy excludes private entries before inspecting them and retains workspace inputs", async () => {
+  const { root, source, selection } = await fixture("web/frontend");
+  const excluded = [
+    "cms/.lace/cloudflare-operator.env",
+    "cms/worker/.dev.vars",
+    "cms/worker/.dev.vars.production",
+    "cms/.lace/tls",
+    "cms/.wrangler",
+    "cms/.lace-env-interrupted",
+    "cms/.lace/.env.restore.local",
+    "cms/backup.env",
+    "web/frontend/public/tls.key",
+  ];
+  const included = [
+    "cms/worker/.dev.vars.example",
+    "cms/docs/cloudflare-operator.env.example",
+    "cms/.lace/project.json",
+    "web/shared/src/widget.ts",
+    "web/frontend/public/wrangler.svg",
+    "web/frontend/src/CLAUDE.md",
+  ];
+  for (const path of [...excluded, ...included]) {
+    const file = join(source, path);
+    await mkdir(join(file, ".."), { recursive: true });
+    if (excluded.includes(path)) await symlink("/outside/secret", file);
+    else await writeFile(file, path);
+  }
+  const destination = join(root, "copy");
+  await copySource(source, destination, selection);
+  for (const path of excluded)
+    await expect(readFile(join(destination, path))).rejects.toMatchObject({ code: "ENOENT" });
+  for (const path of included) expect(await readFile(join(destination, path), "utf8")).toBe(path);
+});
+
 test.each(["site", "."])("root service links are excluded for %s", async (site) => {
   const { root, source, selection } = await fixture(site);
   await symlink("../absent-secret-target", join(source, "AGENTS.md"));

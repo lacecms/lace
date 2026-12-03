@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { previewExecutionSignal } from "./preview-deadline.js";
 import type { PreviewRunnerSettings } from "./preview-settings.js";
 import { stagePreviewSource, PreviewSourceError } from "./preview-source.js";
 import { PreviewTransport, type PreviewArtifactResult } from "./preview-transport.js";
+import type { ExecuteBuild } from "./job.js";
 import { runBuildProcess } from "./process.js";
 import type { PreviewJob } from "./schedule.js";
 import { disjointRoots, type SourceSelection } from "./source.js";
@@ -21,21 +22,13 @@ const knownReasons = new Set([
   "PREVIEW_PROVIDER_UNAVAILABLE",
 ]);
 
-/** The namespace supervisor has already terminated every process from the last run. */
-export async function clearInterruptedPreviewWork(workRoot: string): Promise<void> {
-  const names = await readdir(workRoot);
-  for (const name of names) {
-    if (/^preview-[A-Za-z0-9]{6}$/u.test(name))
-      await rm(join(workRoot, name), { recursive: true, force: true });
-  }
-}
-
 export function fixedPreviewRunner(
   input: SourceSelection & {
     readonly sourceRoot: string;
     readonly workRoot: string;
     readonly apiBaseUrl: string;
     readonly settings: PreviewRunnerSettings;
+    readonly execute: ExecuteBuild;
     readonly publicationSecrets: readonly string[];
   },
 ) {
@@ -86,25 +79,26 @@ export function fixedPreviewRunner(
       });
       if (!stage.success) throw new Error("PREVIEW_STORAGE_FAILED");
       phase = "install";
-      const install = await runBuildProcess({
-        executable: "pnpm",
-        args: ["install", "--frozen-lockfile"],
-        cwd: project,
-        env,
+      const output = join(scratch, "result");
+      const status = await input.execute(
+        {
+          role: "preview",
+          project,
+          input: detached,
+          siteDirectory: input.siteDirectory,
+          outputDirectory: input.outputDirectory,
+        },
+        output,
         signal,
-        phase,
-      });
-      if (!install.success) throw new Error("PREVIEW_DEPENDENCY_FAILED");
+      );
+      if (status === "install_failed") throw new Error("PREVIEW_DEPENDENCY_FAILED");
       phase = "render";
-      const build = await runBuildProcess({
-        executable: "pnpm",
-        args: ["--dir", input.siteDirectory, "exec", "astro", "build"],
-        cwd: project,
-        env: { ...env, LACE_PREVIEW_INPUT_FILE: inputFile },
-        signal,
-        phase,
-      });
-      if (!build.success) throw new Error("PREVIEW_RENDER_FAILED");
+      if (status === "preview_configuration_unavailable")
+        throw new Error("PREVIEW_CONFIGURATION_UNAVAILABLE");
+      if (status !== "succeeded") throw new Error("PREVIEW_RENDER_FAILED");
+      for (const name of ["render", "render-report.json"]) {
+        await rename(join(output, name), join(detached, name));
+      }
       phase = "package";
       const packaged = await runBuildProcess({
         executable: process.execPath,
@@ -117,6 +111,7 @@ export function fixedPreviewRunner(
           action: "package",
           inputFile,
           forbiddenValues: [
+            "/executor-work/",
             token,
             input.settings.secret,
             input.settings.bootstrapSecret,

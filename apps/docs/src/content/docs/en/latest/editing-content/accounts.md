@@ -39,7 +39,8 @@ control in Admin is not the security boundary.
    **Copy link** and share it privately with the user.
 3. The user opens the one-hour, single-use link, chooses their password and
    signs in. If the link expires or is lost, use **Send password reset** on
-   their row to issue a fresh one.
+   their row to issue a fresh one. If the account was disabled, enable it
+   before issuing a new link. The original link no longer works.
 
 The email must be unused by an existing account or an unexpired pending
 invitation. To switch an open invitation to direct creation, revoke it first.
@@ -65,7 +66,8 @@ shows one generic error.
 Administrators change a user's role, disable or enable an account, send a
 password reset and **Sign out everywhere** from the Users list. A role change
 applies to the user's next request. Disabling an account ends all its
-sessions, and enabling it again requires a fresh sign-in. Lace protects the
+sessions and invalidates outstanding reset and first-password links. Re-enabling
+does not restore those links or sessions. Lace protects the
 last active administrator who has set a password. Each user chooses their own
 password.
 
@@ -78,7 +80,9 @@ new link invalidates older ones. Setting a new password signs out every
 session of the account.
 
 Administrators can also send a reset from the Users list. Without email
-delivery the link is shown once, as for invitations.
+delivery the link is shown once, as for invitations. If a link is no longer
+valid, request a new one or ask an administrator to send one. The account must
+be enabled.
 
 Invitation and reset links contain credentials: keep them private. Admin
 removes the token from the address bar as soon as it reads it.
@@ -89,7 +93,9 @@ Open **Account** from the account menu:
 
 - **Display name**: 1 to 120 characters, shown as the last editor of drafts.
 - **Change password**: requires the current password and can also sign out
-  your other sessions. With email configured you receive a notice.
+  your other sessions. Any outstanding password reset link becomes invalid,
+  even if you keep your other sessions. With email configured you receive a
+  notice.
 - **Sessions**: lists your sessions with browser, operating system, creation
   and last-active times, marking the current one. Sign out a session you no
   longer trust, or **Sign out other sessions**. End the current session by

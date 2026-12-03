@@ -48,7 +48,12 @@ export {
 export { assertPreviewPackage, claimPreviewFixture } from "./security-contract/preview-package.js";
 export { assertPreviewResourceGuards } from "./security-contract/preview-delivery.js";
 export { assertPreviewCleanup } from "./security-contract/preview-cleanup.js";
-export { SECURITY_CONTRACT_EPOCH, createUserByInvitation } from "./security-contract/harness.js";
+export {
+  SECURITY_CONTRACT_EPOCH,
+  SECURITY_CONTRACT_ORIGIN,
+  createUserByInvitation,
+  passwordHashGate,
+} from "./security-contract/harness.js";
 export type {
   SecurityContractHarness,
   SecurityContractRuntime,

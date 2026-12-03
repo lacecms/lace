@@ -39,9 +39,12 @@ import {
 } from "@lacecms/domain";
 import type { D1Database } from "../d1/database.js";
 import { digest, randomHex, tokenSecret } from "./secrets.js";
+import { bootstrapD1 } from "./setup.js";
 import { SETUP_COMPLETED_SQL, bindStatement } from "./statements.js";
 
 const USER_COLUMNS_SQL = "select id, email, role, disabled from user";
+const DELETE_PENDING_RESETS_SQL =
+  "delete from password_reset_tokens where user_id = ?1 and consumed_at is null";
 
 /**
  * D1 setup, user, invitation, password-reset and profile commands. Every guarded
@@ -54,51 +57,10 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     private readonly now: () => UnixMilliseconds,
   ) {}
 
-  public async bootstrap(input: {
-    readonly email: string;
-    readonly password: string;
-    readonly token: OpaqueTokenSecret;
-  }): Promise<{ readonly user: ManagedUser }> {
-    const now = Number(this.now());
-    const email = normalizedEmail(input.email);
-    const tokenHash = await digest(input.token);
-    const emailHash = await digest(email);
-    if (await this.isSetupComplete()) throw new AccountError("NOT_FOUND");
-    const claimed = await bindStatement(
-      this.database,
-      `update setup_tokens set claimed_email_hash = coalesce(claimed_email_hash, ?1), claimed_at = coalesce(claimed_at, ?2) where token_hash = ?3 and expires_at > ?2 and consumed_at is null and (claimed_email_hash is null or claimed_email_hash = ?1) and not ${SETUP_COMPLETED_SQL}`,
-      emailHash,
-      now,
-      tokenHash,
-    ).run();
-    if (claimed.meta.changes !== 1) throw new AccountError("NOT_FOUND");
-    let account = await this.userByEmail(email);
-    if (account === undefined) {
-      try {
-        account = await this.insertUser(email, input.password, "admin", now);
-      } catch (error) {
-        if (!isUniqueViolation(error)) throw error;
-        account = await this.userByEmail(email);
-      }
-    }
-    if (account === undefined || account.role !== "admin")
-      throw new InvariantError("Setup claim user is not an administrator.");
-    const [completed] = await this.database.batch([
-      bindStatement(
-        this.database,
-        "update installation_state set setup_completed_at = ?, setup_admin_user_id = ? where singleton_key = 1 and setup_completed_at is null",
-        now,
-        account.id,
-      ),
-      bindStatement(
-        this.database,
-        "update setup_tokens set consumed_at = ?1 where consumed_at is null and exists (select 1 from installation_state where singleton_key = 1 and setup_admin_user_id = ?2 and setup_completed_at = ?1)",
-        now,
-        account.id,
-      ),
-    ]);
-    if (completed?.meta.changes !== 1) throw new AccountError("NOT_FOUND");
-    return Object.freeze({ user: account });
+  public bootstrap(
+    input: Parameters<AccountSecurityPort["bootstrap"]>[0],
+  ): ReturnType<AccountSecurityPort["bootstrap"]> {
+    return bootstrapD1(this.database, this.now, input);
   }
 
   public async readUserProfile(userId: string): Promise<{
@@ -393,11 +355,7 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     if (Number(row.disabled) === 1) return Object.freeze({ status: "disabled" });
     const token = tokenSecret();
     const [, issued] = await this.database.batch([
-      bindStatement(
-        this.database,
-        "delete from password_reset_tokens where user_id = ? and consumed_at is null",
-        row.id,
-      ),
+      bindStatement(this.database, DELETE_PENDING_RESETS_SQL, row.id),
       bindStatement(
         this.database,
         "insert into password_reset_tokens (token_hash, user_id, created_at, expires_at, requested_by) select ?1, id, ?2, ?3, ?4 from user where id = ?5 and disabled = 0",
@@ -525,6 +483,9 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     )
       return Object.freeze({ status: "invalid_credentials" });
     const password = await hashPassword(input.newPassword);
+    // The salted new hash exists only when this batch's update applied.
+    const won =
+      "exists (select 1 from account where user_id = ?1 and provider_id = 'credential' and password = ?2)";
     const statements = [
       bindStatement(
         this.database,
@@ -534,10 +495,15 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
         input.userId,
         current.password,
       ),
+      bindStatement(
+        this.database,
+        `${DELETE_PENDING_RESETS_SQL} and ${won}`,
+        input.userId,
+        password,
+      ),
     ];
     if (input.keepSessionId !== undefined)
       statements.push(
-        // The salted new hash exists only when this batch's update applied.
         bindStatement(
           this.database,
           "delete from session where user_id = ?1 and id <> ?2 and exists (select 1 from account where user_id = ?1 and provider_id = 'credential' and password = ?3)",
@@ -569,7 +535,7 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
           password,
         ),
       );
-    const [changed, revoked] = await this.database.batch(statements);
+    const [changed, , revoked] = await this.database.batch(statements);
     if (changed?.meta.changes !== 1) return Object.freeze({ status: "invalid_credentials" });
     return Object.freeze({ revoked: revoked?.meta.changes ?? 0, status: "changed" });
   }
@@ -583,58 +549,22 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
     );
   }
 
-  private async userByEmail(email: string): Promise<ManagedUser | undefined> {
-    const row = await bindStatement(
-      this.database,
-      `${USER_COLUMNS_SQL} where email = ?`,
-      email,
-    ).first();
-    return row === null ? undefined : managedUser(row);
-  }
-
-  private async insertUser(
-    email: string,
-    password: string,
-    nextRole: SecurityRole,
-    now: number,
-  ): Promise<ManagedUser> {
-    const id = randomHex(16);
-    const hashed = await hashPassword(password);
-    const [, , row] = await this.database.batch([
-      bindStatement(
-        this.database,
-        "insert into user (id, name, email, email_verified, role, disabled, created_at, updated_at) values (?, ?, ?, 0, ?, 0, ?, ?)",
-        id,
-        email,
-        email,
-        nextRole,
-        now,
-        now,
-      ),
-      bindStatement(
-        this.database,
-        "insert into account (id, account_id, provider_id, user_id, password, created_at, updated_at) values (?, ?, 'credential', ?, ?, ?, ?)",
-        `credential-${id}`,
-        id,
-        id,
-        hashed,
-        now,
-        now,
-      ),
-      bindStatement(this.database, `${USER_COLUMNS_SQL} where id = ?`, id),
-    ]);
-    const value = row?.results[0];
-    if (value === undefined) throw new Error("User could not be reloaded.");
-    return managedUser(value);
-  }
-
   /** The write protects the last enabled administrator with a sign-in password. */
   private async mutateUser(
     id: string,
     nextRole?: SecurityRole,
     disabled?: boolean,
   ): Promise<ManagedUser | null> {
-    const [changed, , , , row] = await this.database.batch([
+    const disabledByMutation =
+      "?2 = 1 and exists (select 1 from user where id = ?1 and disabled = 1)";
+    const [, changed, , , , , row] = await this.database.batch([
+      // A disabled user can always be reactivated. Check the prior state before updating it.
+      bindStatement(
+        this.database,
+        `${DELETE_PENDING_RESETS_SQL} and ?2 = 0 and exists (select 1 from user where id = ?1 and disabled = 1)`,
+        id,
+        disabled === undefined ? null : Number(disabled),
+      ),
       bindStatement(
         this.database,
         `update user set role = coalesce(?1, role), disabled = coalesce(?2, disabled), updated_at = ?3
@@ -648,10 +578,16 @@ export class D1AccountSecurity implements UserProfileReader, AccountSecurityPort
         Number(this.now()),
         id,
       ),
-      // Disabling ends every session in the same batch; a refused change deletes nothing.
+      // After a refused disable the user remains enabled, so neither deletion applies.
       bindStatement(
         this.database,
-        "delete from session where user_id = ?1 and ?2 = 1 and exists (select 1 from user where id = ?1 and disabled = 1)",
+        `${DELETE_PENDING_RESETS_SQL} and ${disabledByMutation}`,
+        id,
+        disabled === true ? 1 : 0,
+      ),
+      bindStatement(
+        this.database,
+        `delete from session where user_id = ?1 and ${disabledByMutation}`,
         id,
         disabled === true ? 1 : 0,
       ),

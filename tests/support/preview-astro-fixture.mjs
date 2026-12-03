@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { execFile } from "node:child_process";
+import { examplePath, privateMarker, privatePaths } from "./assert-builder-inputs.mjs";
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -80,7 +81,7 @@ export async function previewWorkspace() {
         await install(site, tarballs);
         return site;
       },
-      async containerSite() {
+      async containerSite({ verifyIsolation = false } = {}) {
         const site = join(root, "container-site");
         await cp(simpleSite, site, { recursive: true });
         await cp(font, join(site, "src/assets/notebook.woff2"));
@@ -99,10 +100,47 @@ export async function previewWorkspace() {
         const manifestPath = join(site, "package.json");
         const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
         manifest.dependencies["@lacecms/astro"] = dependencies["@lacecms/astro"];
+        if (verifyIsolation) {
+          manifest.dependencies["lace-build-workspace-fixture"] = "workspace:*";
+          manifest.scripts = { postinstall: "node assert-builder-inputs.mjs install" };
+          const library = join(site, "packages/build-input");
+          await mkdir(library, { recursive: true });
+          await writeFile(
+            join(library, "package.json"),
+            JSON.stringify({
+              name: "lace-build-workspace-fixture",
+              version: "1.0.0",
+              type: "module",
+              exports: "./index.mjs",
+            }),
+          );
+          await writeFile(
+            join(library, "index.mjs"),
+            'export const workspaceValue = "workspace fixture";\n',
+          );
+          await cp(
+            new URL("./assert-builder-inputs.mjs", import.meta.url),
+            join(site, "assert-builder-inputs.mjs"),
+          );
+          const astroConfig = join(site, "astro.config.mjs");
+          await writeFile(
+            astroConfig,
+            'import { fileURLToPath } from "node:url";\n' +
+              'import { assertBuildInputs } from "./assert-builder-inputs.mjs";\n' +
+              'await assertBuildInputs(fileURLToPath(new URL(".", import.meta.url)), "render");\n' +
+              (await readFile(astroConfig, "utf8")),
+          );
+          for (const name of [...privatePaths, examplePath]) {
+            const file = join(site, name);
+            await mkdir(dirname(file), { recursive: true });
+            await writeFile(file, name === examplePath ? "safe-example\n" : privateMarker);
+          }
+        }
         await writeFile(manifestPath, JSON.stringify(manifest));
         await writeFile(
           join(site, "pnpm-workspace.yaml"),
           [
+            ...(verifyIsolation ? ["packages: [packages/*]"] : []),
             "minimumReleaseAge: 0",
             "overrides:",
             ...Object.entries(dependencies).map(([name, path]) => `  '${name}': '${path}'`),

@@ -141,7 +141,7 @@ timeout failure, fix the cause and retry from the saved entry. See the
 [preview lifetime and retry rules](../../editing-content/#preview-a-saved-draft).
 
 To withdraw, close preview ingress, set `LACE_PREVIEW_ENABLED=false` and
-recreate the API, dispatcher and builder. Confirm old viewer and runner
+recreate the API, dispatcher, builder and preview executor. Confirm old viewer and runner
 requests are denied. Resolve outstanding builds and confirm termination
 before re-enabling. Revoke dedicated credentials if old access must remain
 revoked. Use **Sign out everywhere** for affected accounts to
@@ -167,7 +167,12 @@ The managed `deploy/nginx.conf` streams media uploads with an 11 MiB multipart a
 
 HTML responses revalidate with `Cache-Control: no-cache`. Only successful content-hashed `/_astro/` files (scripts, styles and image variants) are cached for thirty days with `public, max-age=2592000, immutable`; missing assets are not. The proxy refuses `/_headers`.
 
-Compose mounts a separate `builder-cache` volume for the pnpm store and the Astro image cache, so later builds only convert changed images. It is disposable and never part of a release or a backup. The builder clears it above 2 GiB and drops its Astro part after a failed build; an unusable cache falls back to an uncached build. To reset it, remove the builder container and the `<project>_builder-cache` volume, then run `pnpm prod:start`. Never remove database or media volumes to reset a cache.
+The publication executor owns the `builder-cache` volume for the pnpm store
+and Astro image cache. It clears the whole cache above 2 GiB and the Astro
+part after a failed build. If the cache is unavailable, the build runs
+uncached. To reset it, drain builds, remove the publication executor container
+and remove only the `<project>_builder-cache` volume. Restart with
+`pnpm prod:start`.
 
 ## Trust your reverse proxy
 
@@ -189,6 +194,15 @@ pnpm prod:start
 ```
 
 `pnpm content:sync --check` previews the plan without writing. Update `LACE_API_IMAGE` and `LACE_BUILDER_IMAGE` together with the matching packages. Back up first and follow [upgrade and roll back](../../operations/#upgrade-and-roll-back) for the complete sequence.
+
+For the isolated builder upgrade, drain dispatch and stop build work before
+reconciling Compose overrides. Apply the managed template together with the
+matching builder image for `builder`, `publication-executor` and
+`preview-executor`. Keep the Compose project name and the release and cache
+volumes. Nginx can serve the existing site during the change. Verify the
+current release, a new publication and optional preview after starting the
+matched services. Keep builds offline during recovery until the executor
+configuration is reconciled.
 
 ## Verify and recover
 

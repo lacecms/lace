@@ -13,7 +13,9 @@ services:
 
   preview-builder:
     image: ${LACE_BUILDER_IMAGE:?set LACE_BUILDER_IMAGE}
-    networks: [backend, build-egress]
+    networks: [backend]
+    command: ["flock", "-nF", "/run/lace-preview/coordinator.lock", "node", "dist/coordinator.js"]
+    group_add: ["2000"]
     environment:
       LACE_BUILDER_MODE: preview
       LACE_API_BASE_URL: http://api:3000/
@@ -23,6 +25,7 @@ services:
       # lace-site: existing
       LACE_BUILD_SITE_DIR: ${LACE_BUILD_SITE_DIR:-.}
       # lace-site: end
+      LACE_BUILD_OUTPUT_DIR: ${LACE_BUILD_OUTPUT_DIR:-dist}
       LACE_BUILD_SITE_URL: ${LACE_DEV_PREVIEW_SITE_URL:-http://localhost:4321/}
       LACE_PREVIEW_ENABLED: ${LACE_PREVIEW_ENABLED:-false}
       LACE_PREVIEW_BUILDER_SECRET: ${LACE_DEV_PREVIEW_BUILDER_SECRET:-}
@@ -39,8 +42,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - preview-jobs:/run/lace-preview
     depends_on:
       api: { condition: service_healthy }
+      preview-executor: { condition: service_started }
     healthcheck:
       test:
         [

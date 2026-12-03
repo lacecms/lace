@@ -138,6 +138,47 @@ describe("upgrade CLI", () => {
     },
     integrationTimeout,
   );
+  it(
+    "reconciles an operator edit before replacing the managed builder topology",
+    async () => {
+      const { root, project, template } = await fixture();
+      const archived = JSON.parse(
+        await readFile(
+          new URL("../../../tests/fixtures/template-0.54.0/default.json", import.meta.url),
+          "utf8",
+        ),
+      );
+      const path = "docker-compose.yml";
+      const original = archived.files[path];
+      const manifestPath = join(project, ".lace/manifest.json");
+      const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+      manifest.templateVersion = "0.54.0";
+      manifest.files[path].sha256 = upgradeHash(Buffer.from(original));
+      await writeFile(manifestPath, JSON.stringify(manifest));
+
+      const edited = original + "\n# Operator edit in managed Compose file\n";
+      await writeFile(join(project, path), edited);
+      const args = ["--project", project, "--template", template, "--json"];
+      const blocked = cli([...args, "--apply"], root);
+      expect(blocked.status).not.toBe(0);
+      expect(JSON.parse(blocked.stdout).code).toBe("UPGRADE_CONFLICTS");
+      expect(await readFile(join(project, path), "utf8")).toBe(edited);
+
+      const override = "services:\n  web:\n    restart: always\n";
+      await writeFile(join(project, "docker-compose.override.yml"), override);
+      await writeFile(join(project, path), original);
+      const applied = cli([...args, "--apply"], root);
+      expect(applied.status, applied.stdout + applied.stderr).toBe(0);
+      const updated = await readFile(join(project, path), "utf8");
+      expect(updated).toBe(await readFile(join(template, path), "utf8"));
+      expect(updated).toContain("publication-executor:");
+      expect(updated).toContain("preview-executor:");
+      expect(updated).toContain("static-output:/output:ro");
+      expect(updated).toContain("builder-cache:/cache");
+      expect(await readFile(join(project, "docker-compose.override.yml"), "utf8")).toBe(override);
+    },
+    integrationTimeout,
+  );
   it.each([
     ["existing project, starter template", ["--existing-site", ".."], [], "--existing-site .."],
     ["starter project, no-site template", [], ["--no-site"], "--starter"],

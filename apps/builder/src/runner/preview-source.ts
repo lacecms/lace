@@ -54,13 +54,7 @@ const query = (root: string, ...args: string[]) => gitQuery(root, args);
 function includesSource(path: string, selection: SourceSelection): boolean {
   return (
     !excludedBuildSource(path, posix.join(selection.siteDirectory, selection.outputDirectory)) &&
-    !path
-      .split("/")
-      .some(
-        (part) =>
-          [".lace", ".wrangler", ".pnpmrc", ".netrc"].includes(part) ||
-          /\.(?:sqlite(?:3)?(?:[-.].*)?|pem|key)$/iu.test(part),
-      )
+    !path.split("/").some((part) => part === ".lace" || /\.sqlite(?:3)?(?:[-.].*)?$/iu.test(part))
   );
 }
 

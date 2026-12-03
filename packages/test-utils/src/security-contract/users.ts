@@ -256,7 +256,7 @@ export const cases: readonly SecurityContractCase[] = [
       ).resolves.toEqual({ status: "invalid" });
       expect((await harness.security.listInvitations({ limit: 50 })).items).toEqual([]);
       const winner = attempts[0]!.status === "accepted" ? password : "another long password";
-      expect(await passwordMatches(harness.security, accepted.user.id, winner)).toBe(true);
+      expect(await passwordMatches(harness, accepted.user.id, winner)).toBe(true);
       expect(await harness.security.readUserProfile(accepted.user.id)).toMatchObject({
         name: attempts[0]!.status === "accepted" ? "Ada" : "new@lace.test",
       });

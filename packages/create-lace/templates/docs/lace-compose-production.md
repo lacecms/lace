@@ -118,7 +118,17 @@ Wait until `docker compose ps` lists every service as running (`healthy` where a
 
 <!-- lace-site: starter existing -->
 
-`pnpm prod:start` recreates the services with the build token and starts the dispatcher, the fixed-command builder and the web proxy. The builder mounts the selected source read-only, runs a frozen install and `astro build`, and switches the served release only after a complete static output exists. Publication queues a build; request one in Builds if an earlier publication was already processed. Only **Succeeded** proves the release switched; the new release can be served a moment before Builds records it. Browsers revalidate pages because the proxy sends `Cache-Control: no-cache`; the content-hashed files under `/_astro/` (scripts, styles and image variants) are cached for 30 days instead. The builder keeps the pnpm store and the Astro image cache in the `builder-cache` volume, so later builds download and convert only what changed; it clears that cache above 2 GiB and drops the Astro part after a failed build.
+`pnpm prod:start` creates the dispatcher, builder coordinator, publication
+executor, preview executor and web proxy. The coordinator stages the selected
+source from its read-only checkout. The publication executor runs frozen
+installation and Astro in its own container. The coordinator validates the
+result and switches the public release atomically. Publication queues a
+build. Request one in Builds if an earlier publication was already processed.
+
+The publication executor keeps its pnpm store and Astro image cache in the
+`builder-cache` volume. It clears the cache above 2 GiB and clears the Astro
+part after a failed build. HTML revalidates on reload. Content-hashed
+`/_astro/` files are cached for 30 days.
 
 <!-- lace-site: end -->
 <!-- lace-site: none -->
@@ -130,6 +140,21 @@ Wait until `docker compose ps` lists every service as running (`healthy` where a
 While the services run, `/health/ready` is the readiness authority: the API keeps SQLite in write-ahead-log mode, which doctor's `ready` stage refuses to inspect, so it reports the database as unavailable. To run it, stop the database users and switch the journal mode first as described in [doctor limits](lace-operations.md#read-only-environment-checks).
 
 <!-- lace-site: starter existing -->
+
+## Upgrade an existing builder deployment
+
+Pause dispatch and let running builds finish. Stop the builder services,
+then review and apply the managed-template upgrade. Reconcile overrides for
+`builder`, `publication-executor` and `preview-executor`. Pin the same
+compatible builder image for all three and review `docker compose config`
+privately.
+
+Keep the Compose project name, Nginx and the `static-output` and
+`builder-cache` volumes. Verify the served site during the cutover. Bring up
+the matched services with `pnpm prod:start`, then verify a new publication
+and, when enabled, a protected preview. If an executor is unavailable or
+rollback is required, keep builds offline while you verify the existing
+public release and reconcile the configuration.
 
 ## Prepare protected draft preview
 
@@ -220,7 +245,7 @@ Follow the [coordinated backup procedure](lace-operations.md#coordinated-sqlite-
 <!-- lace-site: starter existing -->
 
 - **Build failed.** Builds shows a sanitized cause, its correction and, for source problems, a source entry relative to the installation root (for example a rejected symbolic link, an unreadable or missing entry, a frozen-install failure or an Astro build error). The previous complete release stays online and the publication stays committed. Correct the source, lockfile or settings and use **Retry build**; automatic retries stop after eight attempts. Details: [builder source diagnostics](lace-operations.md#builder-source-diagnostics).
-- **Reset the build cache.** Run `docker compose rm --stop --force builder`, remove the `<project>_builder-cache` volume with `docker volume rm` and start the builder again with `pnpm prod:start`. The next build downloads packages and converts every image again.
+- **Reset the build cache.** Drain builds, then run `docker compose rm --stop --force publication-executor`. Remove the `<project>_builder-cache` volume with `docker volume rm` and restart the stack with `pnpm prod:start`. The next build downloads packages and converts every image again.
 - **Builder cannot see the source.** Correct the host bind and permissions for `LACE_BUILD_SOURCE_ROOT`, then `docker compose up -d --force-recreate api dispatcher builder`.
 
 <!-- lace-site: end -->

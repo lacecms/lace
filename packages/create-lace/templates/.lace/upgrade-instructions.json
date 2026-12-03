@@ -6,6 +6,7 @@
   ],
   "configuration": [
     "Review and apply the managed template plan, preserve operator overrides and use matching 1.2.1 packages and images. Keep the existing database and object store. Check configuration, original sign-in, content and media.",
+    "For Compose with a site, drain the dispatcher and stop builder work. Reconcile overrides for builder, publication-executor and preview-executor and use the matching image for all three roles. Preserve the Compose project, static-output and builder-cache volumes. Check the existing public release, then resume builds and verify publication and optional preview. Keep builds offline during recovery.",
     "Preserve the existing publication queue, producer and consumer settings in the operator-owned Worker configuration. Keep admin backups opt-in. Cloudflare operators can optionally add the IMAGES binding to worker/wrangler.jsonc and redeploy. Update the site's SDK and Astro packages after deploying the CMS, then rebuild. Restore the coordinated 1.2.0 project, runtime, database, media and site backup if the cutover fails."
   ]
 }

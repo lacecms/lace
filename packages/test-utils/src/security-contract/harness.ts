@@ -12,7 +12,11 @@ import type { ContractSql } from "../repository-contract/shared.js";
 export interface SecurityContractHarness {
   limiter(secret: string): SensitiveRateLimiter;
   readonly security: SecurityService;
-  reopenSecurity(): Promise<SecurityService>;
+  reopenSecurity(restart?: true): Promise<SecurityService>;
+  openRoutes(): Promise<(request: Request) => Promise<Response>>;
+  readonly pausePasswordHash: ReturnType<typeof passwordHashGate>["pause"];
+  readonly pauseBeforePasswordWrite: ReturnType<typeof passwordHashGate>["pause"];
+  verifyPassword(input: { hash: string; password: string }): Promise<boolean>;
   setNow(value: number): void;
   readonly sql: ContractSql;
 }
@@ -27,6 +31,7 @@ export interface SecurityContractCase {
 }
 
 export const SECURITY_CONTRACT_EPOCH = 1_800_000_000_000;
+export const SECURITY_CONTRACT_ORIGIN = "https://lace.test";
 
 export const password = "correct horse battery staple";
 
@@ -71,18 +76,43 @@ export async function createUserByInvitation(
   return accepted.user;
 }
 
+/** Password checks must not rotate the hash or invalidate recovery links. */
 export async function passwordMatches(
-  security: SecurityService,
+  harness: SecurityContractHarness,
   userId: string,
   candidate: string,
 ): Promise<boolean> {
-  const result = await security.changePassword({
-    currentPassword: candidate,
-    newPassword: candidate,
-    now: unixMilliseconds(SECURITY_CONTRACT_EPOCH),
+  const credential = await harness.sql.get<{ password: string | null }>(
+    "select password from account where user_id = ? and provider_id = 'credential'",
     userId,
-  });
-  return result.status === "changed";
+  );
+  return (
+    typeof credential?.password === "string" &&
+    harness.verifyPassword({ hash: credential.password, password: candidate })
+  );
+}
+
+/** Pause after any credential verification and before the writer reaches the database. */
+export function passwordHashGate() {
+  const gates = new Map<string, () => Promise<void>>();
+  return {
+    wait: (value: string) => gates.get(value)?.(),
+    pause(value: string) {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      gates.set(value, async () => {
+        reached.resolve();
+        await released.promise;
+      });
+      return {
+        reached: reached.promise,
+        resume: () => {
+          gates.delete(value);
+          released.resolve();
+        },
+      };
+    },
+  };
 }
 
 export async function insertSession(

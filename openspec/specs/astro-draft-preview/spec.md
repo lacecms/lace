@@ -133,24 +133,43 @@ and storage/request limits still apply without promising unlimited free usage.
 ### Requirement: VPS preview uses the fixed builder without public release switching
 The Node deployment SHALL use a private fixed-command preview operation that
 stages output separately from public releases. Existing publication `/build`
-requests SHALL retain their closed contract. At most one build process SHALL
-execute on the shared VPS builder. Pending publication work SHALL get the
-next available slot before new preview work; a running preview SHALL not be
-preempted, but SHALL obey the preview execution deadline. A busy builder SHALL
-not accumulate a preview queue. Restart/recovery SHALL not start a duplicate
-live process or lose the public release pointer.
+requests SHALL retain their closed contract. At most one build job SHALL
+execute across the VPS builder's publication and preview executors. Pending
+publication work SHALL get the next available slot before new preview work.
+A running preview SHALL obey its execution deadline and SHALL NOT be
+preempted. A busy builder SHALL NOT accumulate a preview queue. Recovery
+SHALL preserve the public release pointer and prevent duplicate live builds.
 
 #### Scenario: Publication arrives during preview
 - **WHEN** preview is running and publication becomes pending
 - **THEN** preview finishes or times out, publication receives the next slot, and later preview requests cannot jump ahead
 
 #### Scenario: Builder already runs a publication
-- **WHEN** an editor requests preview while the shared executor is busy with publication
+- **WHEN** an editor requests preview while the builder is busy with publication
 - **THEN** preview is refused as busy without queuing it or replacing the entity's previous ready preview
 
 #### Scenario: Preview build fails or the builder restarts
 - **WHEN** the preview executor fails or restarts
 - **THEN** the public current/previous release remains untouched, and recovery terminates or identifies the old preview execution before allowing another
+
+### Requirement: Preview execution cannot modify a public release
+
+Throughout dependency installation, rendering, failure handling and recovery, Compose preview project code and its descendants SHALL have no access to the original checkout, public release volume, publication cache or authority to promote a public release. The trusted runner SHALL deliver validated preview output only to the generation's private destination. Production and opt-in local preview SHALL use the same execution boundary.
+
+#### Scenario: Ready preview alongside an existing release
+
+- **WHEN** a preview successfully renders a committed generation while Nginx serves an existing site
+- **THEN** only the private generation becomes ready, and public bytes, release metadata, current pointer and retained previous release stay identical throughout execution
+
+#### Scenario: Interrupted or unsuccessful preview
+
+- **WHEN** installation or rendering fails, times out or is interrupted by a builder restart
+- **THEN** public release contents and pointers remain intact throughout, partial preview output is never promoted, and recovery fences the old execution before accepting new work
+
+#### Scenario: Publication after preview
+
+- **WHEN** publication is pending when preview exits
+- **THEN** the scheduler admits publication first with clean job inputs, and only its successfully validated result can replace the public site
 
 ### Requirement: Preview setup is explicit and validated without enabling partial deployments
 Generated project guidance and tooling SHALL describe the preview hostname,

@@ -104,7 +104,10 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
         else await compose("up", "-d", "--wait", "web");
         if (requireImageIds) {
           await checkImage([], "api", apiImage);
-          if (buildToken) await checkImage([], "builder", builderImage);
+          if (buildToken) {
+            for (const role of ["builder", "publication-executor", "preview-executor"])
+              await checkImage([], role, builderImage);
+          }
         }
       }
     } else {
@@ -116,6 +119,7 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
         expect(resolved.services["preview-builder"].ports).toBeUndefined();
         expect(resolved.services["preview-builder"].volumes.map(({ target }) => target)).toEqual([
           "/source",
+          "/run/lace-preview",
         ]);
         expect(resolved.services["preview-web"].ports[0].host_ip).toBe("127.0.0.1");
       } else {
@@ -126,7 +130,10 @@ export async function generatedNodePreview({ project, cleanups, vps, tlsDirector
         await pnpm(localTls ? "dev:api:preview" : "dev:api");
         if (requireImageIds) {
           await checkImage(files, "api", apiImage);
-          if (localTls) await checkImage(files, "preview-builder", builderImage);
+          if (localTls) {
+            await checkImage(files, "preview-builder", builderImage);
+            await checkImage(files, "preview-executor", builderImage);
+          }
         }
       }
     }

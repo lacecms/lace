@@ -111,16 +111,16 @@ configurations SHALL remain identical.
 - **THEN** the repository test suite fails
 
 ### Requirement: VPS composition persists the builder cache
-The production Compose definitions SHALL mount a dedicated named volume for
-the builder's build cache wherever a builder service exists. The volume SHALL
-be separate from the release output, database and media volumes, and SHALL NOT
-be mounted by any other service.
+
+Production Compose definitions SHALL assign the dedicated named builder cache volume exclusively to the publication executor. The volume SHALL remain separate from release, database, media and preview storage. Upgrading a generated or repository deployment SHALL preserve the existing cache volume identity, static release volume and Nginx ingress.
 
 #### Scenario: Builder restarts keep the cache
-- **WHEN** the builder container is recreated with the same Compose project
-- **THEN** the next build finds the cache written by earlier builds
+
+- **WHEN** the publication executor is recreated with the same Compose project
+- **THEN** the next publication can reuse the existing cache and the preview executor has no access to it
 
 #### Scenario: No-site project
+
 - **WHEN** a generated project without a site starts its stack
 - **THEN** it defines neither a builder nor a builder cache volume
 

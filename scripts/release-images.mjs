@@ -65,7 +65,7 @@ const builderSmoke = `
   import { constants } from 'node:fs';
   if (process.getuid() === 0) throw new Error('Builder must be non-root');
   await access('/work',constants.W_OK); await access('/output',constants.W_OK);
-  await import('/opt/lace-builder/dist/main.js');
+  await import('/opt/lace-builder/dist/coordinator.js');
   const response = await fetch('http://127.0.0.1:8788/health');
   if (!response.ok) throw new Error('Builder health failed');
   process.exit(0);

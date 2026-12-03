@@ -22,7 +22,8 @@ afterEach(async () => {
   await Promise.all(cleanup.splice(0).map((item) => item()));
 });
 
-const fixture = (extra = {}) => builderFixture(FixedCommandBuilder, cleanup, extra);
+const fixture = (extra: Parameters<typeof builderFixture>[2] = {}) =>
+  builderFixture(FixedCommandBuilder, cleanup, extra);
 
 test("builds from a filtered copy and atomically retains two successful releases", async () => {
   const { builder, root, setVersion } = await fixture();
@@ -84,7 +85,7 @@ test("probes the published version with a single-entry first export page", async
     outputRoot: join(root, "output-probe"),
     apiBaseUrl: `http://127.0.0.1:${address.port}/`,
     buildToken: "build-token",
-    toolPath: tool,
+    execute: localPublication({ toolPath: tool }),
   });
   expect(await builder.build({ buildId: "probe", targetVersion: 4 })).toMatchObject({
     status: "succeeded",
@@ -109,7 +110,7 @@ test("version advancement during a build leaves output unpublished", async () =>
     outputRoot: join(root, "output-advanced"),
     apiBaseUrl: "http://api.test/",
     buildToken: "build-token",
-    toolPath: tool,
+    execute: localPublication({ toolPath: tool }),
     versionReader: async () => {
       reads += 1;
       return reads === 3 ? 2 : 1;
@@ -139,6 +140,51 @@ test("build failure or changed version leaves current release intact", async () 
     reason: "version_changed",
   });
   expect(await readlink(join(root, "output/current"))).toBe(current);
+});
+
+test.each([
+  "file-link",
+  "directory-link",
+  "hard-link",
+  "fifo",
+  "invalid-path",
+  "private-path",
+  "credential",
+])("invalid result (%s) preserves the complete current release", async (kind) => {
+  const { builder, root } = await fixture();
+  const request = { buildId: "valid", targetVersion: 1 };
+  expect((await builder.build(request)).status).toBe("succeeded");
+  const current = await readlink(join(root, "output/current"));
+  const { builder: invalid } = await fixture({
+    outputRoot: join(root, "output"),
+    execute: async (_job, destination) => {
+      await mkdir(destination);
+      const first = join(destination, "index.html");
+      await writeFile(first, "different");
+      const other = join(destination, "other");
+      if (kind === "file-link") await symlink(first, other);
+      if (kind === "directory-link") await symlink(destination, other);
+      if (kind === "hard-link") {
+        const { link } = await import("node:fs/promises");
+        await link(first, other);
+      }
+      if (kind === "fifo") {
+        const { execFileSync } = await import("node:child_process");
+        execFileSync("mkfifo", [other]);
+      }
+      if (kind === "invalid-path") await writeFile(join(destination, "unsafe\\name"), "data");
+      if (kind === "private-path") await writeFile(join(destination, ".dev.vars"), "private");
+      if (kind === "credential") await writeFile(first, "x".repeat(64 * 1024 - 2) + "build-token");
+      return "succeeded";
+    },
+  });
+  expect(await invalid.build({ ...request, buildId: "invalid" })).toEqual({
+    status: "failed",
+    reason: "build_failed",
+  });
+  expect(await readlink(join(root, "output/current"))).toBe(current);
+  expect(await readFile(join(root, "output/current/index.html"), "utf8")).toContain("ok");
+  expect(await readdir(join(root, "output/releases"))).toEqual([current.split("/")[1]]);
 });
 
 test("tool failure logs only a fixed diagnostic category", async () => {
@@ -194,7 +240,7 @@ echo '<h1>generated</h1>' > site/dist/index.html
     outputRoot: join(root, "generated-output"),
     apiBaseUrl: "http://api.test/",
     buildToken: "build-token",
-    toolPath: tool,
+    execute: localPublication({ toolPath: tool }),
     versionReader: async () => 1,
   });
   expect(await builder.build({ buildId: "generated", targetVersion: 1 })).toEqual({
@@ -234,7 +280,7 @@ echo '<h1>real-standalone</h1>' > release/index.html
     outputRoot: join(root, "standalone-output"),
     apiBaseUrl: "http://api.test/",
     buildToken: "token",
-    toolPath: tool,
+    execute: localPublication({ toolPath: tool }),
     versionReader: async () => 1,
   });
   expect(await builder.build({ buildId: "standalone", targetVersion: 1 })).toEqual({
@@ -318,9 +364,8 @@ fi
       outputRoot: join(root, "settings-output"),
       apiBaseUrl: "http://api.test/",
       buildToken: "build-token",
-      toolPath: tool,
+      execute: localPublication({ toolPath: tool, ...settings }),
       versionReader: async () => 1,
-      ...settings,
     });
     expect(await builder.build({ buildId: "settings", targetVersion: 1 })).toEqual({
       status: "succeeded",
@@ -461,7 +506,7 @@ test("without a cache root the install arguments are unchanged", async () => {
   expect(await lines(join(root, "install-args"))).toEqual(["install --frozen-lockfile"]);
 });
 
-import { builderFixture } from "../test-support/builder-harness.js";
+import { builderFixture, localPublication } from "../test-support/builder-harness.js";
 
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";

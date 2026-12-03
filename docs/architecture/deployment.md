@@ -66,9 +66,10 @@ Real-account steps are in `docs/cloudflare-deployment-handoff.md`, used in the
 Docker Compose
 ├── lace-api: Node.js + Hono, built admin assets, mounted SQLite volume
 ├── minio: bundled SILO server, mounted object-storage volume
-├── site-builder: private authenticated HTTP endpoint, read-only
-│   generated-project source mount, static-output volume, builder-cache volume
-└── static web server/reverse proxy: Astro build output
+├── builder: private HTTP coordinator, read-only checkout, release writer
+│   ├── publication-executor: publication job volume, builder-cache, export API
+│   └── preview-executor: separate preview job volume, registry egress
+└── Nginx: Astro releases on read-only static-output volume
 ```
 
 Node Compose ships one digest-pinned classic SILO image across local development,
@@ -89,15 +90,22 @@ Production builds go through `SiteBuildTrigger`; the VPS implementation calls
 the first-party builder's private authenticated endpoint, and a later adapter
 may call an external CI webhook. The API never accepts an arbitrary shell
 command from an HTTP request. The builder ignores command, path and environment
-overrides, runs one image-defined build against fixed mount paths, builds into
-a temporary release and atomically switches the served release only after
-success. Its own deployment settings, never the request, supply
+overrides. The coordinator stages regular inputs from a read-only checkout.
+The publication executor runs the fixed install and Astro build in a separate
+container with the published export credential. The coordinator imports an
+immutable, validated result from a private Unix socket and role-specific job
+volume and atomically switches the release after checking the published
+version. Site processes run under an unprivileged identity without checkout,
+release or job-control access. The executor has a read-only system, dedicated
+work volume and temporary filesystem. It reaps every job descendant before
+returning a result and clears job files before accepting the next build. Its deployment settings supply
 `LACE_BUILD_SITE_URL` and `LACE_SITE_INDEXING` (§9.8;
 [ADR 0004](../adr/0004-fixed-command-vps-builder.md),
 [fixed-command-vps-builder](../../openspec/specs/fixed-command-vps-builder/spec.md)).
 
-The builder cache (pnpm store and Astro image cache) is a bounded optimization:
-it never enters a release, never depends on request data, and an unusable cache
+The publication executor owns the *builder-cache* volume for the pnpm store
+and Astro image cache. It is a bounded optimization.
+It stays outside the release, is independent of request data, and an unusable cache
 means an uncached build. Static responses revalidate so a switched release is
 visible on reload, except content-hashed `/_astro/` files, which are immutable
 for 30 days; Cloudflare Pages receives the same rule through the site's
@@ -110,8 +118,10 @@ Preview uses a separate generation lifecycle and private storage namespace.
 Cloudflare dispatches a dedicated GitHub Actions workflow and serves private
 R2 artifacts through authenticated Worker requests, without Pages preview
 deployments. Node uses the fixed-command local builder and private object
-storage; preview never switches the public release pointer. One preview
-build may be active per installation, with no preview queue. On a shared VPS
+storage. The coordinator claims a generation, stages the pinned commit and
+detached input, then validates and uploads the rendered package. The preview
+executor uses its own job volume and registry network. One preview build may
+be active per installation, with no preview queue. On a shared VPS
 builder, publication gets the next slot; an already running preview is bounded
 and is not preempted. The build pins the configured site's source commit, not
 necessarily the last deployed commit.
@@ -182,7 +192,8 @@ source, configuration and credentials separately.
 An operator can configure an independent runner for Admin-initiated backup
 creation. It verifies and holds the maintenance window across capture, then
 verifies service resumption. On Compose the host runner drains and stops the
-selected writers using private coordination with the API. On Cloudflare a
+selected writers, including the builder coordinator and executors, using private
+coordination with the API. On Cloudflare a
 Durable Object coordinates admission across writer invocations, independently
 of D1 and R2. Both use the existing backup format and keep job state outside the
 captured stores. The operator selects the private archive destination and keeps
