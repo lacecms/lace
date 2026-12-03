@@ -50,6 +50,7 @@ export { assertPreviewResourceGuards } from "./security-contract/preview-deliver
 export { assertPreviewCleanup } from "./security-contract/preview-cleanup.js";
 export {
   SECURITY_CONTRACT_EPOCH,
+  SECURITY_CONTRACT_ORIGIN,
   createUserByInvitation,
   passwordHashGate,
 } from "./security-contract/harness.js";

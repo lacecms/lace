@@ -19,7 +19,10 @@ installation is incomplete and persists only its hash; an expired unused token
 can be reissued only before completion. `POST /api/v1/setup/admin` accepts
 `token`, `email` and `password` and returns `404` permanently after successful
 completion. An interrupted request is repeated with the same token and
-normalized email.
+normalized email. A claim binds the token to an email digest. A separate
+installation-wide transaction or D1 batch verifies the claim again after
+password hashing and commits the user, credential, attribution, recorded
+owner and token consumption together.
 
 `GET /api/v1/setup/state` is anonymous and read-only. It returns only
 `setupComplete`, never users or token metadata, and grants no account-creation
@@ -32,6 +35,41 @@ For the repository's local Docker workflow, run `pnpm dev:bootstrap` after
 database and prints the token once to its invoker. No Compose service seeds an
 account or a default password. [DEVELOPMENT.md](../DEVELOPMENT.md) has the
 contributor first-run flow.
+
+### Upgrade from an older setup writer
+
+Before upgrading an incomplete installation, put setup in maintenance and
+drain older writers. Stop the old Node API instances or stop routing setup to
+old Worker versions and wait for in-flight requests to finish. Reopen setup
+only once every reachable writer runs the atomic protocol. The existing
+schema supports the upgrade. A binary rollback to an older writer requires
+the same maintenance boundary on an incomplete installation.
+
+- If setup was interrupted before account creation, retry with the still-valid
+  original token and normalized email. If no account exists and that token
+  expired, issue a replacement through `lace auth bootstrap`.
+- If an older writer already created an account, privately confirm that it is
+  the sole account, an enabled administrator, and that the operator holds the
+  still-valid token originally claimed for that email and the account's
+  established password. Retry setup with those values. This records the
+  owner and consumes the tokens while preserving the original password.
+  A newly minted token cannot complete an existing account.
+- If an incomplete installation has multiple accounts, competing claims for
+  the existing administrator, or an expired or missing original claim for
+  that account, keep setup closed to traffic. Recover from a verified
+  pre-setup backup or reconcile ownership privately before reopening setup.
+  Preserve the installation data for review, and do not clear the completion
+  marker or rewrite token claims as a recovery shortcut.
+- On a completed installation, compare `installation_state.setup_admin_user_id`
+  and the administrator roster with the operator's enrollment and access
+  records. Review the ID directly in a private, read-only database session
+  and use **Users** to review account roles and status. An additional
+  administrator may be legitimate. For confirmed unauthorized access, use
+  the existing disable, password recovery and session controls.
+
+The public state response contains only `setupComplete`. Unavailable legacy
+setup uses the same `404` response as an invalid token. Keep ownership
+findings, account identifiers and credential material private.
 
 ## Users and sessions
 

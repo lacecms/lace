@@ -8,6 +8,7 @@ export * from "./security/oauth.js";
 export * from "./security/api-tokens.js";
 export { readInvitationPage, readManagedUserPage } from "./security/account-pages.js";
 export * from "./security/rows.js";
+export * from "./security/setup.js";
 export * from "./content/collection-list.js";
 export { literalLikePattern } from "@lacecms/content";
 export const packageName = "@lacecms/db";

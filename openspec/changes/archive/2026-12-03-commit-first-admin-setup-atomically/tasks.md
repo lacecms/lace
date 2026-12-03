@@ -1,0 +1,12 @@
+## 1. Commit first setup atomically
+
+- [x] 1.1 Replace the Node adapter's separate credential and completion transactions with one guarded installation-wide transaction after password hashing. Keep the digest-bound claim and check validity at final admission. Verify SQLite setup contracts and injected rollback between account creation and completion leaves no new user, credential or projection.
+- [x] 1.2 Implement equivalent guarded D1 batch writes, including abort/rollback on an incomplete admitted mutation and no effects on a losing guard. Verify on local D1 that one winning owner, its credential, profile and token consumption become visible together and an injected statement failure leaves none of the new side effects.
+- [x] 1.3 Preserve upgrade handling in both adapters for claim-only and already-created legacy users. Exercise persisted fixtures after reopening the runtime. Check same normalized email and existing password, conflicting and expired claims, no adoption of unrelated accounts, and completed installations with legitimate additional admins.
+
+## 2. Verify competing claims, browser recovery and compatibility
+
+- [x] 2.1 Extend the shared setup contract to overlap two tokens/two emails, one token/two emails, and duplicate normalized emails. Coordinate independent service instances on file-backed SQLite and local D1 at the final write. Assert the winner's sign-in and recorded ID, the loser's 404 and absent credential, one attribution row on clean setup and consumption of every token.
+- [x] 2.2 Exercise the real setup/state and sign-in routes on each runtime, including expiry during hashing, interruption before commit, retry with the same token/email and loss of the success response. Verify persistent setup state and closed enrollment after restart. Run existing browser setup tests for status rechecks and explicit retries.
+- [x] 2.3 Update internal auth operations and operator guidance for quiescing old setup writers, resuming a verified legacy claim and reviewing an already completed installation. Verify the procedure against completed and ambiguous legacy fixtures and ensure public diagnostics reveal no account or credential details.
+- [x] 2.4 Run the focused security, route and browser suites, followed by root `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm exec openspec validate commit-first-admin-setup-atomically --type change --strict`.

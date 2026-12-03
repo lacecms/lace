@@ -74,10 +74,12 @@ toward the last-administrator guard on disable and demotion.
 The first administrator comes from a one-time setup token, so the flow is the
 same against local Node and remote Cloudflare: `lace auth bootstrap` prints it
 once and stores only its hash and expiry. `POST /api/v1/setup/admin` claims the
-token atomically for a hash of the email, creates the admin, completes the
-`installation_state` singleton and consumes every outstanding token; a retry
-with the same token and email resumes, and the endpoint returns `404` after
-completion. This guarded protocol avoids assuming that Better Auth user
+token atomically for a hash of the normalized email. After password hashing,
+one guarded SQLite transaction or D1 batch writes the administrator and
+credential, records the owner in `installation_state` and consumes all
+outstanding setup tokens. Attribution is committed with the user. A retry
+with the same token and email can resume, and the endpoint returns `404`
+after completion. This protocol avoids assuming that Better Auth user
 creation can join a D1 transaction
 ([ADR 0002](../adr/0002-d1-batches-and-node-transactions.md),
 [bootstrap-user-token-abuse-controls](../../openspec/specs/bootstrap-user-token-abuse-controls/spec.md)).

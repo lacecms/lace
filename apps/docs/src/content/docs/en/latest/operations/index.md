@@ -316,6 +316,23 @@ and issue a new link. Without email delivery, copy the new link and share it
 privately. A binary rollback does not restore deleted links, but it does
 remove the protection for subsequent account changes.
 
+## Recover first-administrator setup after an upgrade
+
+If setup is incomplete, stop all older API instances or take older Worker
+versions out of rotation and let in-flight setup requests finish before
+reopening setup on the upgraded version.
+
+After an interruption, retry with the still-valid original token and the same
+email address. If an earlier version already created the administrator, use
+the account's established password. A replacement token works for an empty
+installation. If the original claim cannot be verified or several accounts
+may be involved, keep setup in maintenance while you review ownership
+privately or restore a verified pre-setup backup.
+
+If setup is complete, review the recorded setup owner and administrator
+roster privately against your access records. Use the existing account
+recovery and session controls for confirmed unauthorized accounts.
+
 ## Rotate credentials
 
 - **Build token:** create a replacement in Settings, update the server-side site or builder settings, verify a fresh build, then revoke the old token. After a compromise, revoke immediately and accept temporary build downtime.

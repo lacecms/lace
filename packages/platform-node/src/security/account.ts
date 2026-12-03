@@ -31,7 +31,6 @@ import {
   type SecurityRole,
   type UserProfileReader,
 } from "@lacecms/application";
-import { InvariantError } from "@lacecms/content";
 import {
   AccountError,
   DomainError,
@@ -40,6 +39,7 @@ import {
 } from "@lacecms/domain";
 import type Database from "better-sqlite3";
 import { digest, tokenSecret } from "./secrets.js";
+import { bootstrapNode } from "./setup.js";
 
 /** SQLite setup, user, invitation, password-reset and profile commands. */
 export class NodeAccountSecurity implements UserProfileReader, AccountSecurityPort {
@@ -55,77 +55,10 @@ export class NodeAccountSecurity implements UserProfileReader, AccountSecurityPo
     return state !== undefined && state.setup_completed_at !== null;
   }
 
-  public async bootstrap(input: {
-    readonly email: string;
-    readonly password: string;
-    readonly token: OpaqueTokenSecret;
-  }): Promise<{ readonly user: ManagedUser }> {
-    const now = this.now();
-    const email = normalizedEmail(input.email);
-    const tokenHash = digest(input.token);
-    const emailHash = digest(email);
-    this.connection.transaction(() => {
-      const state = this.connection
-        .prepare("select setup_completed_at from installation_state where singleton_key = 1")
-        .get() as { setup_completed_at: number | null } | undefined;
-      if (state?.setup_completed_at !== null && state !== undefined)
-        throw new AccountError("NOT_FOUND");
-      const setup = this.connection
-        .prepare(
-          "select expires_at, consumed_at, claimed_email_hash from setup_tokens where token_hash = ?",
-        )
-        .get(tokenHash) as
-        | { expires_at: number; consumed_at: number | null; claimed_email_hash: string | null }
-        | undefined;
-      if (
-        setup === undefined ||
-        setup.expires_at <= Number(now) ||
-        setup.consumed_at !== null ||
-        (setup.claimed_email_hash !== null && setup.claimed_email_hash !== emailHash)
-      )
-        throw new AccountError("NOT_FOUND");
-      this.connection
-        .prepare(
-          "update setup_tokens set claimed_email_hash = ?, claimed_at = ? where token_hash = ? and claimed_email_hash is null",
-        )
-        .run(emailHash, Number(now), tokenHash);
-    })();
-    let account = this.connection
-      .prepare("select id, email, role, disabled from user where email = ?")
-      .get(email) as Record<string, unknown> | undefined;
-    if (account === undefined) {
-      const id = randomBytes(16).toString("hex");
-      const password = await hashPassword(input.password);
-      this.connection.transaction(() => {
-        this.connection
-          .prepare(
-            "insert into user (id, name, email, email_verified, role, disabled, created_at, updated_at) values (?, ?, ?, 0, 'admin', 0, ?, ?)",
-          )
-          .run(id, email, email, Number(now), Number(now));
-        this.connection
-          .prepare(
-            "insert into account (id, account_id, provider_id, user_id, password, created_at, updated_at) values (?, ?, 'credential', ?, ?, ?, ?)",
-          )
-          .run(`credential-${id}`, id, id, password, Number(now), Number(now));
-      })();
-      account = this.connection
-        .prepare("select id, email, role, disabled from user where id = ?")
-        .get(id) as Record<string, unknown>;
-    }
-    if (account.role !== "admin")
-      throw new InvariantError("Setup claim user is not an administrator.");
-    this.connection.transaction(() => {
-      const completed = this.connection
-        .prepare(
-          "update installation_state set setup_completed_at = ?, setup_admin_user_id = ? where singleton_key = 1 and setup_completed_at is null",
-        )
-        .run(Number(now), account!.id);
-      if (completed.changes === 0) throw new AccountError("NOT_FOUND");
-      this.connection
-        .prepare("update setup_tokens set consumed_at = ? where consumed_at is null")
-        .run(Number(now));
-    })();
-    return Object.freeze({ user: managedUser(account) });
+  public bootstrap(
+    input: Parameters<AccountSecurityPort["bootstrap"]>[0],
+  ): ReturnType<AccountSecurityPort["bootstrap"]> {
+    return bootstrapNode(this.connection, this.now, input);
   }
 
   public async readUserProfile(userId: string): Promise<{

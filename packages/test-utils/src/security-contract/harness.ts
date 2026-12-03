@@ -13,7 +13,9 @@ export interface SecurityContractHarness {
   limiter(secret: string): SensitiveRateLimiter;
   readonly security: SecurityService;
   reopenSecurity(restart?: true): Promise<SecurityService>;
+  openRoutes(): Promise<(request: Request) => Promise<Response>>;
   readonly pausePasswordHash: ReturnType<typeof passwordHashGate>["pause"];
+  readonly pauseBeforePasswordWrite: ReturnType<typeof passwordHashGate>["pause"];
   verifyPassword(input: { hash: string; password: string }): Promise<boolean>;
   setNow(value: number): void;
   readonly sql: ContractSql;
@@ -29,6 +31,7 @@ export interface SecurityContractCase {
 }
 
 export const SECURITY_CONTRACT_EPOCH = 1_800_000_000_000;
+export const SECURITY_CONTRACT_ORIGIN = "https://lace.test";
 
 export const password = "correct horse battery staple";
 

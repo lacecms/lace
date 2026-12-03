@@ -2,6 +2,7 @@ import {
   password,
   hour,
   bootstrapped,
+  passwordMatches,
   SECURITY_CONTRACT_EPOCH,
   type SecurityContractCase,
 } from "./harness.js";
@@ -88,6 +89,52 @@ export const cases: readonly SecurityContractCase[] = [
     },
   },
   {
+    name: "first setup rolls back the user, credential and attribution if completion fails",
+    async run(runtime, expect) {
+      const harness = await runtime.open();
+      const first = await harness.security.createSetupToken();
+      await harness.security.createSetupToken();
+      const input = { email: "admin@lace.test", password, token: first.token };
+      for (const [write, failure] of [
+        ["setup_completed_at on installation_state", "raise(abort, 'injected setup failure')"],
+        ["setup_completed_at on installation_state", "raise(ignore)"],
+        ["consumed_at on setup_tokens", "raise(ignore)"],
+      ]) {
+        await harness.sql.run(`
+          create trigger fail_setup before update of ${write}
+          begin select ${failure}; end
+        `);
+        await expect(harness.security.bootstrap(input)).rejects.toThrow();
+        expect(await harness.security.isSetupComplete()).toBe(false);
+        for (const table of ["user", "account", "content_actor_profiles", "mutation_guards"]) {
+          expect(await harness.sql.get(`select count(*) as count from ${table}`)).toEqual({
+            count: 0,
+          });
+        }
+        expect(
+          await harness.sql.get(
+            "select count(*) as count from setup_tokens where consumed_at is null",
+          ),
+        ).toEqual({ count: 2 });
+        await harness.sql.run("drop trigger fail_setup");
+      }
+      const restarted = await harness.reopenSecurity(true);
+      const { user } = await restarted.bootstrap({ ...input, email: " Admin@Lace.test " });
+      expect(await harness.sql.get("select user_id from account")).toEqual({ user_id: user.id });
+      expect(await harness.sql.get("select actor_id from content_actor_profiles")).toEqual({
+        actor_id: user.id,
+      });
+      expect(await harness.sql.get("select setup_admin_user_id from installation_state")).toEqual({
+        setup_admin_user_id: user.id,
+      });
+      expect(
+        await harness.sql.get(
+          "select count(*) as count from setup_tokens where consumed_at is null",
+        ),
+      ).toEqual({ count: 0 });
+    },
+  },
+  {
     name: "unknown, expired, and foreign-email setup credentials change nothing",
     async run(runtime, expect) {
       const harness = await runtime.open();
@@ -123,7 +170,7 @@ export const cases: readonly SecurityContractCase[] = [
     },
   },
   {
-    name: "an interrupted bootstrap resumes for the same email without a second administrator",
+    name: "a persisted legacy administrator resumes only with an unambiguous original claim and password",
     async run(runtime, expect) {
       const harness = await runtime.open();
       const { setup, user } = await bootstrapped(harness);
@@ -131,12 +178,56 @@ export const cases: readonly SecurityContractCase[] = [
         "update installation_state set setup_completed_at = null, setup_admin_user_id = null",
       );
       await harness.sql.run("update setup_tokens set consumed_at = null");
-      const resumed = await harness.security.bootstrap({
+      const fresh = await harness.security.createSetupToken();
+      const originalClaim = { email: "admin@lace.test", password, token: setup.token };
+      const security = await harness.reopenSecurity(true);
+      const existing = await harness.sql.get("select password from account");
+      for (const input of [
+        { ...originalClaim, email: "other@lace.test" },
+        { ...originalClaim, password: "a different password" },
+        { ...originalClaim, token: fresh.token },
+        { ...originalClaim, token: fresh.token, email: "other@lace.test" },
+      ]) {
+        await expect(security.bootstrap(input)).rejects.toMatchObject(setupNotFound);
+      }
+      expect(
+        await harness.sql.get(
+          "select count(*) as count from setup_tokens where claimed_email_hash is not null",
+        ),
+      ).toEqual({ count: 1 });
+      harness.setNow(SECURITY_CONTRACT_EPOCH + hour);
+      await expect(security.bootstrap(originalClaim)).rejects.toMatchObject(setupNotFound);
+      harness.setNow(SECURITY_CONTRACT_EPOCH);
+
+      // Old writers could persist competing claims for the same address.
+      await harness.sql.run(
+        `
+        update setup_tokens
+        set claimed_email_hash = (select claimed_email_hash from setup_tokens where claimed_email_hash is not null),
+            claimed_at = ?
+        where claimed_email_hash is null
+      `,
+        SECURITY_CONTRACT_EPOCH,
+      );
+      await expect(security.bootstrap(originalClaim)).rejects.toMatchObject(setupNotFound);
+      await expect(
+        security.bootstrap({ ...originalClaim, token: fresh.token }),
+      ).rejects.toMatchObject(setupNotFound);
+      expect(await security.isSetupComplete()).toBe(false);
+      expect(await harness.sql.get("select password from account")).toEqual(existing);
+
+      // Restore the fixture to the single, original persisted claim.
+      await harness.sql.run(
+        "delete from setup_tokens where token_hash = (select token_hash from setup_tokens order by rowid desc limit 1)",
+      );
+      const resumed = await security.bootstrap({
         email: "admin@lace.test",
         password,
         token: setup.token,
       });
       expect(resumed.user).toEqual(user);
+      expect(await harness.sql.get("select password from account")).toEqual(existing);
+      expect(await passwordMatches(harness, user.id, password)).toBe(true);
       expect(await harness.sql.get("select count(*) as count from user")).toEqual({ count: 1 });
       expect(await harness.sql.get("select setup_admin_user_id from installation_state")).toEqual({
         setup_admin_user_id: user.id,
