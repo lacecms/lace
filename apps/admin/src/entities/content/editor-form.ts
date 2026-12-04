@@ -2,6 +2,7 @@ import {
   ContentValidationError,
   FIELD_KEY_PATTERN,
   isBlockAnchor,
+  isBlockKey,
   MAX_BLOCK_ANCHOR_LENGTH,
   MAX_BLOCK_CLASS_NAME_LENGTH,
   MAX_BLOCK_CLASS_TOKENS,
@@ -252,7 +253,7 @@ function fieldErrors(
     if (anchorIssue !== undefined) issues.anchor = error(anchorIssue);
     const classNameIssue = classNameProblem(block.className ?? "");
     if (classNameIssue !== undefined) issues.className = error(classNameIssue);
-    if (!isUlid(block.key)) issues.key = error(BLOCK_MESSAGES.invalidKey);
+    if (!isBlockKey(block.key)) issues.key = error(BLOCK_MESSAGES.invalidKey);
     else if (keys.has(block.key)) issues.key = error(BLOCK_MESSAGES.duplicateKey);
     keys.add(block.key);
     const definition = definitions.get(block.type);
@@ -548,11 +549,6 @@ export function locationField(
     else return undefined;
   }
   return definition;
-}
-
-/** ULID is the browser-created stable identity format for a block snapshot. */
-export function isUlid(value: string): boolean {
-  return /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u.test(value);
 }
 
 export function suggestSlug(title: string): string {

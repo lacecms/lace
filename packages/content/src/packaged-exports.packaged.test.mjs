@@ -81,6 +81,7 @@ test("packaged entry point keeps its public exports", async () => {
     "fitsListQueryLimits",
     "formFieldKeys",
     "isBlockAnchor",
+    "isBlockKey",
     "isContentModelKind",
     "isContentSlug",
     "isFieldVisible",

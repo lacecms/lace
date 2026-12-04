@@ -16,8 +16,8 @@ import type {
 } from "../fields/definitions.js";
 import type { BlockRegistry } from "../blocks/types.js";
 import {
-  BLOCK_KEY_PATTERN,
   isBlockAnchor,
+  isBlockKey,
   MAX_BLOCK_ANCHOR_LENGTH,
   normalizeBlockClassName,
   MAX_BLOCK_CLASS_TOKENS,
@@ -210,7 +210,7 @@ export function validateEntryAggregate(
       ["anchor", "className", "hidden", "settings"],
       path,
     );
-    if (typeof block.key !== "string" || !BLOCK_KEY_PATTERN.test(block.key)) {
+    if (!isBlockKey(block.key)) {
       invalid([...path, "key"], "invalid_block_key", "must be a stable block key.");
     }
     if (keys.has(block.key)) {
