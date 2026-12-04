@@ -287,6 +287,9 @@ for (const kind of ["node", "cloudflare"]) {
       return result.headers.getSetCookie()[0].split(";")[0];
     }
     const cookies = [await session(first.user.email), await session(second.email)];
+    // Both request sequences must stay in a single fixed rate-limit window.
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
     async function issue(cookie, index) {
       return fixture.call(
         new Request(`${origin}/api/v1/admin/api-tokens`, {

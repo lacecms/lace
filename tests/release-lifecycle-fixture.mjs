@@ -27,7 +27,9 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
       (version) => version !== historicalVersion,
     );
   }
-  const legacyReceipt = Boolean(historicalVersion && !["1.2.0", "1.2.1"].includes(historicalVersion));
+  const legacyReceipt = Boolean(
+    historicalVersion && !["1.2.0", "1.2.1"].includes(historicalVersion),
+  );
   const source = { revision: "a".repeat(40), preview: false, fingerprint: "b".repeat(64) };
   const packages = [];
   for (const name of release.packages) {

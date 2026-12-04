@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
+import release from "../../../release/alpha.json" with { type: "json" };
+import upgradeOrigin from "../../../release/upgrade-origin.json" with { type: "json" };
 import { generateProject, runCli, TEMPLATE_FILES, TEMPLATE_VERSION } from "../dist/index.js";
 
 const TEMPLATE_PACKAGE = JSON.parse(
@@ -74,15 +76,20 @@ test("generates deterministic owned source and hashed managed files", async () =
     await readFile(join(left.path, ".lace/upgrade-instructions.json"), "utf8"),
   );
   expect(instructions).toMatchObject({ schemaVersion: 1, templateVersion: TEMPLATE_VERSION });
-  expect(instructions.configuration).toContainEqual(
-    expect.stringMatching(/managed template plan.*matching 1\.2\.1 packages.*existing database/u),
+  const plan = instructions.configuration.find((step) => step.includes("managed template plan"));
+  expect(plan).toContain(
+    `matching ${release.version} packages and images. Keep the existing database`,
   );
   expect(instructions.configuration).toContainEqual(
     expect.stringMatching(/IMAGES binding.*SDK and Astro packages.*Restore the coordinated/u),
   );
   expect(instructions.database).toHaveLength(1);
+  const originVersion = upgradeOrigin.generator.split("@")[1];
+  expect(instructions.database[0]).toContain(
+    `synchronized ${originVersion} (template ${upgradeOrigin.templateVersion})`,
+  );
   expect(instructions.database[0]).toMatch(
-    /synchronized 1\.2\.0.*pnpm db:migrate.*zero new ledger entries on both runs.*0007_publication_groups/u,
+    /pnpm db:migrate.*zero new ledger entries on both runs.*0007_publication_groups/u,
   );
   expect(instructions.database[0]).toContain("db migrate --target cloudflare-remote");
 
