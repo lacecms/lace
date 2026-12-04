@@ -168,6 +168,7 @@ export {
   MAX_BLOCK_CLASS_TOKENS,
   MAX_BLOCK_CLASS_TOKEN_LENGTH,
   isBlockAnchor,
+  isBlockKey,
   normalizeBlockClassName,
 } from "./blocks/grammar.js";
 export {

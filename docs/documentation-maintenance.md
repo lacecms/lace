@@ -61,7 +61,7 @@ Add the row when you add the item.
 ## Locale/version catalog
 
 `apps/docs/src/catalog.json` declares default/supported locales and versions.
-English/latest targets `1.2.1` and follows main; it does not assert npm
+English/latest targets `1.2.2` and follows main; it does not assert npm
 publication or actual deployment verification. Author under `en/latest/`. Future
 variants use `<locale>/<version>/` and stable page slugs; do not rename existing
 routes. The validation/build fixture proves another locale and version without

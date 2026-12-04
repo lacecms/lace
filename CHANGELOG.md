@@ -3,6 +3,13 @@
 Important changes and required upgrade actions; preparation alone does not
 announce publication. See [release status and evidence](docs/alpha-release.md).
 
+## 1.2.2
+
+- The admin can save entries with imported block keys, including blocks grouped in lists.
+- Compose isolates publication and preview site builds from the coordinator and served output.
+- Initial administrator setup commits atomically. Password reset links are invalidated when an account's credentials or verified email change.
+- Upgrade from 1.2.1 with template `0.56.0` and matching packages and images. A fully migrated SQLite or D1 database applies zero migrations. Compose installations with a site must adopt the new builder services before resuming builds. [Upgrade procedure](docs/compatibility.md#upgrading-from-121)
+
 ## 1.2.1
 
 - The Content overview fits collection cards to the available space. Collection tables keep titles and statuses visible on smaller screens, and dark mode gives controls and keyboard focus clearer contrast.

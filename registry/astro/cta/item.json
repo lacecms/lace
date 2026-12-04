@@ -6,10 +6,10 @@
   "blockVersion": 1,
   "revision": 3,
   "requires": {
-    "@lacecms/astro": "1.2.1",
-    "@lacecms/render": "1.2.1",
-    "@lacecms/content": "1.2.1",
-    "@lacecms/sdk": "1.2.1"
+    "@lacecms/astro": "1.2.2",
+    "@lacecms/render": "1.2.2",
+    "@lacecms/content": "1.2.2",
+    "@lacecms/sdk": "1.2.2"
   },
   "files": [
     {

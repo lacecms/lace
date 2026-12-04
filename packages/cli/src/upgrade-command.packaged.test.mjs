@@ -144,7 +144,7 @@ describe("upgrade CLI", () => {
       const { root, project, template } = await fixture();
       const archived = JSON.parse(
         await readFile(
-          new URL("../../../tests/fixtures/template-0.54.0/default.json", import.meta.url),
+          new URL("../../../tests/fixtures/template-0.55.0/default.json", import.meta.url),
           "utf8",
         ),
       );
@@ -152,7 +152,7 @@ describe("upgrade CLI", () => {
       const original = archived.files[path];
       const manifestPath = join(project, ".lace/manifest.json");
       const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-      manifest.templateVersion = "0.54.0";
+      manifest.templateVersion = archived.provenance.templateVersion;
       manifest.files[path].sha256 = upgradeHash(Buffer.from(original));
       await writeFile(manifestPath, JSON.stringify(manifest));
 

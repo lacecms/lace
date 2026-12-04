@@ -13,6 +13,7 @@ import { expect, test, vi } from "vitest";
 import {
   draftEntry,
   mediaItem,
+  openItem,
   renderRoute,
   stubClient,
   staticSessionSource,
@@ -367,6 +368,39 @@ test("a gallery's Add picks several images at once and saves them in order", asy
       size: "fill",
     })),
   });
+});
+
+test("switching an imported gallery video to Player preserves the gallery key on save", async () => {
+  const user = userEvent.setup();
+  const video = {
+    kind: "video",
+    videoUrl: "https://vimeo.com/123456789",
+    videoTitle: "Imported video",
+    playback: "ambient",
+  };
+  const imported = {
+    ...initial,
+    draft: {
+      ...initial.draft,
+      blocks: [{ ...initial.draft.blocks[0]!, key: "media", data: { images: [video] } }],
+    },
+  } satisfies AdminContentEntryDto;
+  const save = vi.fn<AdminClient["saveDraft"]>(async (_id, input) => ({
+    ...imported,
+    draft: { ...imported.draft, blocks: [...input.blocks], revision: 3 },
+  }));
+  open(save, "editor", { loadEntry: async () => structuredClone(imported) });
+
+  await openItem(user, "Images and videos item 1");
+  expect(screen.getByRole("radio", { name: "Ambient" })).toBeChecked();
+  await user.click(screen.getByRole("radio", { name: "Player" }));
+  await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+  await screen.findByText("Saved revision 3");
+  expect(save).toHaveBeenCalledOnce();
+  expect(save.mock.calls[0]![1].blocks).toMatchObject([
+    { key: "media", type: "gallery", data: { images: [{ ...video, playback: "player" }] } },
+  ]);
 });
 
 test("viewers see no Add for a gallery", async () => {

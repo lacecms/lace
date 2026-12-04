@@ -85,4 +85,4 @@ jobs:
         if: steps.claim.outputs.granted == 'true'
         run: node .github/scripts/lace-preview.mjs
         env:
-          LACE_PREVIEW_IMAGE: ghcr.io/lacecms/builder:1.2.1
+          LACE_PREVIEW_IMAGE: ghcr.io/lacecms/builder:1.2.2

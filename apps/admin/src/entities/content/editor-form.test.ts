@@ -7,7 +7,6 @@ import {
   classNameProblem,
   fieldProblem,
   initialModelFieldValues,
-  isUlid,
   issueLocation,
   locationField,
   serverIssueMessage,
@@ -135,7 +134,6 @@ describe("metadata-driven draft validation", () => {
       settings: {},
       type: "cta",
     };
-    expect(isUlid(block.key)).toBe(true);
     expect(
       validateDraftValues(blockModel, { blocks: [block], fields: {}, title: "Post" }),
     ).toMatchObject({
@@ -182,13 +180,19 @@ describe("metadata-driven draft validation", () => {
         0: { data: { extra: { message: "This block has data for the undefined field “extra”." } } },
       },
     });
+    const ulidBlock = { ...block, data: { actionUrl: "/safe" } };
+    const namedBlock = { ...ulidBlock, key: "media", position: 2_000 };
+    const draft = { blocks: [ulidBlock, namedBlock], fields: {}, title: "Post" };
+    expect(validateDraftValues(blockModel, draft)).toEqual({});
+    expect(
+      validateDraftValues(blockModel, { ...draft, blocks: [{ ...namedBlock, key: "media_1" }] }),
+    ).toMatchObject({ blocks: { 0: { key: { message: BLOCK_MESSAGES.invalidKey } } } });
     expect(
       validateDraftValues(blockModel, {
-        blocks: [{ ...block, data: { actionUrl: "/safe" }, key: "invalid" }, { ...block }],
-        fields: {},
-        title: "Post",
+        ...draft,
+        blocks: [namedBlock, { ...namedBlock, position: 3_000 }],
       }),
-    ).toMatchObject({ blocks: { 0: { key: { message: "This block's key is not valid." } } } });
+    ).toMatchObject({ blocks: { 1: { key: { message: BLOCK_MESSAGES.duplicateKey } } } });
   });
 
   test("describes descriptor violations as sentences without the value", () => {

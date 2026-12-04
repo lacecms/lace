@@ -10,7 +10,7 @@
   "versions": {
     "latest": {
       "label": "Latest",
-      "target": "1.2.1",
+      "target": "1.2.2",
       "tracking": "main"
     }
   },

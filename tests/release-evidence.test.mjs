@@ -45,24 +45,34 @@ test("version 2 accepts the exact catalog in any order and preserves release-spe
     { historicalVersion: "1.2.0" },
   ));
 
-test("patch receipts require the published 1.2.0 origin, two no-op migrations and both restores", () =>
-  useReceipt(({ report, validate }) => {
-    expect(validate(report)).toEqual(report);
-    for (const changes of [
-      { sourceRevision: "0".repeat(40) },
-      { migrationsApplied: 1 },
-      { appliedMigration: "0007_publication_groups" },
-      { repeatMigrationsApplied: 1 },
-      { upgradedLedgerFingerprint: "0".repeat(64) },
-      { restoredOutput: undefined },
-    ]) {
-      const changed = structuredClone(report);
-      Object.assign(changed.acceptance.stableUpgrades.node, changes);
-      expect(() => validate(changed)).toThrow("Incomplete 1.2.0 upgrade and restore evidence");
-    }
-    delete report.acceptance.stableUpgrades.cloudflareLocal;
-    expect(() => validate(report)).toThrow("Incomplete 1.2.0 upgrade and restore evidence");
-  }));
+test.each([
+  { originVersion: "1.2.0", historicalVersion: "1.2.1" },
+  { originVersion: "1.2.1", historicalVersion: undefined },
+])(
+  "patch receipts require both restores from $originVersion",
+  ({ originVersion, historicalVersion }) =>
+    useReceipt(
+      ({ report, validate }) => {
+        expect(validate(report)).toEqual(report);
+        const error = `Incomplete ${originVersion} upgrade and restore evidence`;
+        for (const changes of [
+          { sourceRevision: "0".repeat(40) },
+          { migrationsApplied: 1 },
+          { appliedMigration: "0007_publication_groups" },
+          { repeatMigrationsApplied: 1 },
+          { upgradedLedgerFingerprint: "0".repeat(64) },
+          { restoredOutput: undefined },
+        ]) {
+          const changed = structuredClone(report);
+          Object.assign(changed.acceptance.stableUpgrades.node, changes);
+          expect(() => validate(changed)).toThrow(error);
+        }
+        delete report.acceptance.stableUpgrades.cloudflareLocal;
+        expect(() => validate(report)).toThrow(error);
+      },
+      { historicalVersion },
+    ),
+);
 
 test("version 2 diagnoses incomplete, duplicated, unknown and malformed journey IDs", () =>
   useReceipt(({ report, validate }) => {
