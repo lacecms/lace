@@ -1,0 +1,68 @@
+{
+  "version": "1.2.1",
+  "templateVersion": "0.55.0",
+  "tag": "v1.2.1",
+  "releaseUrl": "https://github.com/lacecms/lace/releases/tag/v1.2.1",
+  "sourceRevision": "803449bcc8140152d346d7f854df4af8a2d61a4d",
+  "inventorySha256": "3f7503a796406c045049c52ad3c511a79638aba43c6323beeb092ff6aa2eb40e",
+  "assets": {
+    "acceptance.json": {
+      "url": "https://github.com/lacecms/lace/releases/download/v1.2.1/acceptance.json",
+      "sha256": "bb4b7105432dd0b43b4bfd0354f31a11a9355a472e94c8c88f7909ecd4150eb3"
+    },
+    "inventory.json": {
+      "url": "https://github.com/lacecms/lace/releases/download/v1.2.1/inventory.json",
+      "sha256": "3f7503a796406c045049c52ad3c511a79638aba43c6323beeb092ff6aa2eb40e"
+    },
+    "publication-images.json": {
+      "url": "https://github.com/lacecms/lace/releases/download/v1.2.1/publication-images.json",
+      "sha256": "021e36743bc6e0f731f2e84c60a27672683154cf2eb98826bba8a33456ebf9f3"
+    },
+    "publication-npm.json": {
+      "url": "https://github.com/lacecms/lace/releases/download/v1.2.1/publication-npm.json",
+      "sha256": "fc925ed909e38dba73b41a1b97c98dd057016dc43796a6706111cc3aa581e57a"
+    }
+  },
+  "npm": {
+    "@lacecms/content": "sha512-LRMRhYYISR98zh7u4+o6VkNHLB9+mY6/4ysyHwiDBQJoMiROO5RGJEVzyDTVZFGePoq9o7ad7kYXAXuGaBRA1g==",
+    "@lacecms/config": "sha512-2BaW0zq+nrWw/iOKT/5ILHsPLGRs4tabilH9dF6uJR5qWqDrK9f0LQyBZYMq43BdDGuI/PUwH8HbA4WwS/TRPg==",
+    "@lacecms/domain": "sha512-mdW3dlS/gHdtzJhcqD2XOJIwa0FrjSTTlQsueujx7vhLVwmGHpx7inUZPioN4nfO6VYeUPBQyMl7KTAuvXMdyQ==",
+    "@lacecms/contracts": "sha512-LqBZw6L2QpLqgqKUnqRsNxpUvLGDRddnYdT82UrMir2hz3ObCIGMvjEh9ZY6i1SnLMG3E56/HNoigVF1VBTVJg==",
+    "@lacecms/application": "sha512-aNASiSedJXoRhFBkLkLcFKov1n37VYsmjWlqypt8XYkd480pyJWsXo9/SGROVG2ptGUz+NIWhqhEHtxCgELWJA==",
+    "@lacecms/render": "sha512-T3Z2B4OYB55o5DG6Y6t7lQtYFoSZQwt9laqtRbPAv3h2tnUWv8CDVGsJ+tLdcDnG5e3aNnZiS6pLiaWTxQlc1A==",
+    "@lacecms/sdk": "sha512-lWAp5raSOJ93+yZjhKOQUEVAoakiu5ep8qkOM7I09fhx/JEzTT2tiC4+beuKjGke7dDbtNEpBEcdu0SODyOjLQ==",
+    "@lacecms/astro": "sha512-RO6RFr9w5RKhkKJS34oB2kTUTKQrNjKXXMDadVAWIgKdRJV2+HwIpkzcjZJHaKFN1PVMRm2HLdHqTVdfNyCd3A==",
+    "@lacecms/auth": "sha512-NtLRB77AP7Kooyz6DEoCPP6aJCeyu8ayoVKEFHmX02mPY+oAQnGkRPAklWYzArWfQuEGh5unHGxxqkMVJaiaUg==",
+    "@lacecms/db": "sha512-03KqT1Feo5LLwdR/3mlurCzZDZDWCxCyA0LljMhe5nrxFx76JjYsAjGfSP9k5SnG9s6yw4JAi+Yf85Jw2UQrvQ==",
+    "@lacecms/mcp": "sha512-9hIKmNGjpyU5ZqUCiiXHrCED45/AQJyFFhGLhm30Ow+sRYcJPkY+869ewQBWXyAiDjJ0FtIjI+7IApaYuRTbLg==",
+    "@lacecms/server": "sha512-Gpryw399yV605z6KPAqFGREeDEUJ9nlCU/Agyg8bXJgt4n8xZtFUG3aCQ1oGt0Ni5FYVF9IAjWlswfMbPwlOWA==",
+    "@lacecms/platform-cloudflare": "sha512-JqEf0vfD0AgiKqU9lA7guSNHPR/OJawgJN+OZUfuVn61rsNfaPcoXhVZdsl2wEhyTTL6X8i7Pm9EOiwKMcEFcg==",
+    "@lacecms/platform-node": "sha512-KWp4iHd1l6wycl0C3nPkHDiEKD//So4AyJWoBmxAZl8aN24RvQbPSasif5Xp0sd7pm6IZDzZFHVIENA5me+QCw==",
+    "@lacecms/cli": "sha512-HhZH+E2wi3yZ8ujsJ5H8fSREpuewl/fCPzK8U6qOZKq9tn5wFUqKafElLSLuA4Z+1cScYtPk/m3wdfE6De21Fw==",
+    "create-lace": "sha512-RVzhYDmHxk+zqPkDnTz4PuXmkzhQroYHY7HcSVI1LPo/7mvgJBt045ZaIKLVO6oUWYRRX/YY/KzY1+U56ZZ5HA=="
+  },
+  "images": {
+    "api": {
+      "index": "sha256:51874fa2d1ee78345115d4b5dedec406ebecc8f504a41739b3c597b26540630a",
+      "platforms": {
+        "amd64": "sha256:8c40d92473f5a732ca79113063d645576de22d97680a442a7ef7ff4ba8d5a30e",
+        "arm64": "sha256:246539d863853c735b3a56a13c22e934a008c234f6bbcdb539080b57de002b02"
+      }
+    },
+    "builder": {
+      "index": "sha256:68950ddb6affd11f863bcbe8c001ae3fa422c65b1a89c0fd206be2b0ba16c433",
+      "platforms": {
+        "amd64": "sha256:4a97633e940be819f007757823e07616a5e721c578123fa25aa88665d3fce5a1",
+        "arm64": "sha256:6f77830d3f309f37dc1b0252f31ec79109a544b19c82646567988906c54909d2"
+      }
+    }
+  },
+  "generatorSha256": "d90d4d8906039bc2c9d6ab75755c80ff3d7b838787558d5ff0eb960fa0600364",
+  "acceptance": {
+    "harnessRevision": "5530c4645a96b420896e8de1d905329f3d807588",
+    "consumerPlatform": "linux/arm64",
+    "imageSmokePlatforms": ["linux/amd64", "linux/arm64"],
+    "journeyCount": 32,
+    "populatedUpgradeAndRestore": ["Node/SQLite/SILO", "Worker/local D1/R2"]
+  }
+}

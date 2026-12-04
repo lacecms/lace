@@ -1,8 +1,9 @@
 # Compatibility baseline
 
-Lace 1.2.1 supports a direct upgrade from fully migrated and synchronized
-1.2.0 (ownership template 0.54.0). Earlier installations can follow the
-[1.1.0](#upgrading-from-110), [1.0.0](#upgrading-from-100) or [RC5](#upgrading-from-rc5) procedure to reach the patch origin.
+Lace 1.2.2 supports a direct upgrade from fully migrated and synchronized
+1.2.1 (ownership template 0.55.0). Earlier installations can follow the
+[1.2.0](#upgrading-from-120), [1.1.0](#upgrading-from-110), [1.0.0](#upgrading-from-100)
+or [RC5](#upgrading-from-rc5) procedure to reach the patch origin.
 
 The [historical baseline and dependency audit](https://github.com/lacecms/lace/blob/v1.0.0/docs/compatibility.md)
 record the initial tool selection, disposable smoke test and dependency engine metadata.
@@ -38,7 +39,8 @@ mixing artifacts from different versions is unsupported.
 
 | Release | Template | Status |
 | --- | --- | --- |
-| `1.2.1` | `0.55.0` | Source candidate. Artifact build, acceptance, deployment qualification and publication pending. |
+| `1.2.2` | `0.56.0` | Source candidate. Artifact build, acceptance, deployment qualification and publication pending. |
+| `1.2.1` | `0.55.0` | [Published 2026-11-30](../release/published-1.2.1.json) |
 | `1.2.0` | `0.54.0` | [Published 2026-11-29](#120-publication-and-qualification) |
 | `1.1.0` | `0.53.0` | Published direct upgrade origin for 1.2.0 |
 | `1.0.0` | `0.52.0` | Published direct upgrade origin for 1.1.0 |
@@ -190,9 +192,27 @@ offline while restoring a matched configuration and verifying public serving.
 The older single-container builder gives site code access to the checkout and
 release volume. Keep that builder stopped during recovery.
 
+## Upgrading from 1.2.1
+
+Back up and rehearse a coordinated restore with the installed 1.2.1 tools.
+Adopt template 0.56.0 and matching 1.2.2 packages and images. Keep the existing
+Worker queue, D1, R2 and optional Images bindings. A fully migrated ledger
+already contains 0007. Run explicit migration twice and expect zero additions
+both times. For Compose with a site, follow the
+[isolated builder cutover](#deploy-the-isolated-compose-builder) before resuming
+builds. Verify configuration and original media, deploy the CMS, then update
+the site packages and rebuild. If cutover fails, restore the matching 1.2.1
+deployment and data in isolation, keeping the older builder offline.
+[Operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back).
+
 ## Upgrading from 1.2.0
 
-Back up and rehearse a coordinated restore with the installed 1.2.0 tools. Adopt template 0.55.0 and matching 1.2.1 CMS packages and images. Keep the existing Worker queue, D1, R2 and optional Images bindings. A fully migrated SQLite or D1 ledger already contains 0007. Run explicit migration twice and expect zero additions both times. Check configuration and original media, deploy the CMS, then update the site packages and rebuild. If cutover fails, restore the matching 1.2.0 deployment and data in isolation. [Operator procedure](../apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back)
+Back up and rehearse a coordinated restore with the installed 1.2.0 tools.
+Adopt template 0.55.0 and matching 1.2.1 CMS packages and images. A fully
+migrated SQLite or D1 ledger already contains 0007. Run explicit migration
+twice and expect zero additions both times. Follow the
+[published 1.2.1 operator procedure](https://github.com/lacecms/lace/blob/v1.2.1/apps/docs/src/content/docs/en/latest/operations/index.md#upgrade-and-roll-back)
+before proceeding to 1.2.2.
 
 ## Upgrading from 1.1.0
 

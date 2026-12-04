@@ -63,7 +63,7 @@ are no longer checked in. It is refused, not upgraded:
   in their ledger.
 
 Such installations are unsupported. The current public upgrade guidance starts
-with fully migrated 1.2.0 for the 1.2.1 patch. Its SQLite and D1 migration chains are identical. Running either migration command twice adds zero ledger entries. Migration `0007_publication_groups.sql` adds the bulk publication tables and indexes. A contributor's engine-repository state from before the baseline is
+with fully migrated 1.2.1 for the 1.2.2 patch. Its SQLite and D1 migration chains are identical. Running either migration command twice adds zero ledger entries. Migration `0007_publication_groups.sql` adds the bulk publication tables and indexes. A contributor's engine-repository state from before the baseline is
 discarded and recreated: `pnpm dev:reset -- --confirm` for the Node stack, or
 delete `packages/platform-node/lace.sqlite` and the `dev-data/cloudflare/`
 state, then migrate, synchronize and bootstrap again.

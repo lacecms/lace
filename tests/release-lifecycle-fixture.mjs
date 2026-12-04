@@ -21,12 +21,13 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     release.channel = releaseChannel(historicalVersion);
     if (historicalVersion === "1.0.0") release.templateVersion = "0.52.0";
     if (historicalVersion === "1.2.0") release.templateVersion = "0.54.0";
+    if (historicalVersion === "1.2.1") release.templateVersion = "0.55.0";
     if (historicalVersion === "1.1.0") release.templateVersion = "0.53.0";
     release.publishedVersions = release.publishedVersions.filter(
       (version) => version !== historicalVersion,
     );
   }
-  const legacyReceipt = Boolean(historicalVersion && historicalVersion !== "1.2.0");
+  const legacyReceipt = Boolean(historicalVersion && !["1.2.0", "1.2.1"].includes(historicalVersion));
   const source = { revision: "a".repeat(40), preview: false, fingerprint: "b".repeat(64) };
   const packages = [];
   for (const name of release.packages) {
@@ -88,9 +89,14 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
     };
     result.rc5Cutovers = { node: proof, cloudflareLocal: { ...proof } };
   }
-  if (["1.1.0", "1.2.0", "1.2.1"].includes(release.version)) {
+  if (["1.1.0", "1.2.0", "1.2.1", "1.2.2"].includes(release.version)) {
     const addsGroups = release.version === "1.2.0";
-    const originVersion = { "1.1.0": "1.0.0", "1.2.0": "1.1.0", "1.2.1": "1.2.0" }[release.version];
+    const originVersion = {
+      "1.1.0": "1.0.0",
+      "1.2.0": "1.1.0",
+      "1.2.1": "1.2.0",
+      "1.2.2": "1.2.1",
+    }[release.version];
     const origin = JSON.parse(
       await readFile(new URL(`../release/published-${originVersion}.json`, import.meta.url)),
     );
@@ -110,7 +116,7 @@ export async function lifecycleFixture({ indexed = false, historicalVersion } = 
       ...(addsGroups
         ? { appliedMigration: "0007_publication_groups", repeatMigrationsApplied: 0 }
         : {}),
-      ...(release.version === "1.2.1"
+      ...(["1.2.1", "1.2.2"].includes(release.version)
         ? { appliedMigration: null, repeatMigrationsApplied: 0 }
         : {}),
       ledgerFingerprint: "f".repeat(64),

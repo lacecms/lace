@@ -6,6 +6,7 @@ import {
 } from "./journeys/list-settings-mcp-proxy.mjs";
 import { backupComposeJourney } from "./journeys/backup-compose.mjs";
 import { stableUpgrade } from "./journeys/stable-upgrade.mjs";
+import upgradeOrigin from "../release/upgrade-origin.json" with { type: "json" };
 import { packedPreviewJourney } from "./journeys/packed-preview.mjs";
 import { configurePackedWorkspace, pinAcceptancePnpm } from "./acceptance-pnpm.mjs";
 import { packedOperationsCases, runAcceptanceVerification } from "./acceptance-verification.mjs";
@@ -2423,7 +2424,7 @@ async function main() {
     context.shipping = shipping;
     context.sdkTarball = basename(artifacts.tarballs.get("@lacecms/sdk"));
     const stableUpgrades = {};
-    if (phase === "release" && artifacts.inventory.release.version === "1.2.1") {
+    if (phase === "release" && artifacts.inventory.release.version === "1.2.2") {
       for (const kind of ["node", "cloudflare"]) {
         const proofKind = kind === "node" ? "node" : "cloudflareLocal";
         stableUpgrades[proofKind] = await stableUpgrade(parent, kind, {
@@ -2627,7 +2628,7 @@ async function main() {
       installPackedConsumer: (dir) => installPackedConsumer(dir, tarballs),
     });
     console.info(
-      `Published 1.2.0 ${kind} upgrade and restore passed (${proof.migrationsApplied} migrations applied)`,
+      `Published ${upgradeOrigin.generator} ${kind} upgrade and restore passed (${proof.migrationsApplied} migrations applied)`,
     );
     return;
   }

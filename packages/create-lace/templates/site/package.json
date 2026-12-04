@@ -8,10 +8,10 @@
     "typecheck": "astro sync && tsc --noEmit"
   },
   "dependencies": {
-    "@lacecms/astro": "1.2.1",
-    "@lacecms/content": "1.2.1",
-    "@lacecms/render": "1.2.1",
-    "@lacecms/sdk": "1.2.1",
+    "@lacecms/astro": "1.2.2",
+    "@lacecms/content": "1.2.2",
+    "@lacecms/render": "1.2.2",
+    "@lacecms/sdk": "1.2.2",
     "astro": "7.4.12",
     "sharp": "0.35.5"
   },

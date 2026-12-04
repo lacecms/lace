@@ -562,13 +562,20 @@ affected capability specs with publication and local qualification evidence.
 The initial cache state for [RC5 exact-artifact acceptance](../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
 remains unverified.
 
+## CMS 1.2.2 patch preparation
+
+The candidate uses template 0.56.0 and upgrades published 1.2.1 without a
+new migration. It packages the Compose builder isolation, account security
+fixes and admin support for imported block keys already in source history.
+Building, exact-artifact acceptance, real deployment and restore checks,
+and publication are pending. See the [release runbook](alpha-release.md).
+
 ## CMS 1.2.1 patch preparation
 
 The candidate uses template 0.55.0 and upgrades published 1.2.0 without a
 new migration. It includes admin workspace and publication result improvements,
-build history pagination, and request-to-build diagnostics. Building, exact-artifact
-acceptance, real deployment and restore checks, and publication are pending.
-See the [release runbook](alpha-release.md).
+build history pagination, and request-to-build diagnostics. See the
+[1.2.1 publication record](../release/published-1.2.1.json).
 
 ## Step EX8 — Coordinated backup and recovery
 
