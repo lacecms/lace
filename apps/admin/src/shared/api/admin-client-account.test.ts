@@ -373,3 +373,17 @@ test("setup transport strips even credential-reflecting server errors", async ()
     }),
   ).rejects.toMatchObject({ status: 404, message: "Administrator setup could not be confirmed." });
 });
+
+test("signs out the current browser session with the provider's JSON media type", async () => {
+  const fetcher = vi.fn(async () => Response.json({ success: true }));
+  await createAdminClient(fetcher as typeof fetch).signOut();
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/auth/sign-out",
+    expect.objectContaining({
+      body: "{}",
+      credentials: "same-origin",
+      headers: expect.objectContaining({ "content-type": "application/json" }),
+      method: "POST",
+    }),
+  );
+});

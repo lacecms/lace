@@ -170,10 +170,11 @@ function MediaDetails({
   const latest = detail.data ?? item;
   const { refetch } = detail;
   const reload = useCallback(() => void refetch(), [refetch]);
-  const usage = detail.data?.usage;
   const usageCount = detail.data?.usageCount ?? item.usageCount;
   const session = useSession();
   const canEditContent = can(session, "content:write");
+  const usage = detail.data?.usage.filter((entry) => canEditContent || !entry.inTrash);
+  const retained = usage?.some((entry) => entry.inTrash);
   const absent = detail.error instanceof AdminClientError && detail.error.status === 404;
   useEffect(() => {
     if (absent || latest.status !== "active") discardMediaDetachCheckpoint(session.id, item.id);
@@ -238,7 +239,7 @@ function MediaDetails({
               title="Usage could not be loaded"
             />
           )}
-          {usage !== undefined && usage.length === 0 ? (
+          {usage !== undefined && usageCount === 0 && usage.length === 0 && !detail.isError ? (
             <p className="m-0 text-sm text-muted-foreground">Not used by any entry.</p>
           ) : undefined}
           {usage === undefined || usage.length === 0 ? undefined : (
@@ -249,13 +250,22 @@ function MediaDetails({
                   key={entry.entryId}
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      className="font-medium text-foreground underline-offset-4 hover:underline"
-                      params={{ entryId: entry.entryId, modelKey: entry.modelKey }}
-                      to="/content/$modelKey/$entryId"
-                    >
-                      {entry.title}
-                    </Link>
+                    {entry.inTrash ? (
+                      <>
+                        <strong className="font-medium wrap-anywhere">{entry.title}</strong>
+                        <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">
+                          In trash
+                        </span>
+                      </>
+                    ) : (
+                      <Link
+                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                        params={{ entryId: entry.entryId, modelKey: entry.modelKey }}
+                        to="/content/$modelKey/$entryId"
+                      >
+                        {entry.title}
+                      </Link>
+                    )}
                     <EntryStatusBadge status={entry.status} />
                     <span className="font-mono text-xs text-muted-foreground">
                       {entry.modelKey}
@@ -272,7 +282,9 @@ function MediaDetails({
           )}
           {usage !== undefined && usageCount > usage.length ? (
             <p className="m-0 text-sm text-muted-foreground">
-              {`Used by ${usageCount} entries; only the ${usage.length} most recently edited are shown.`}
+              {canEditContent
+                ? `Used by ${usageCount} entries; only the ${usage.length} most recently edited are shown.`
+                : `Used by ${usageCount === 1 ? "1 entry" : usageCount + " entries"}. Some usage details are unavailable.`}
             </p>
           ) : undefined}
         </section>
@@ -308,6 +320,13 @@ function MediaDetails({
             <h2 className={sectionHeadingClass} id="media-delete-heading">
               Deletion
             </h2>
+            {retained && (
+              <p className="m-0 text-sm text-muted-foreground">
+                This media cannot be deleted or detached while entries in Trash use it. Restore
+                those entries and remove the media from their drafts, or permanently delete the
+                entries.
+              </p>
+            )}
             {latest.status === "delete_failed" ? (
               <>
                 <p className="m-0 text-sm text-muted-foreground">
@@ -315,7 +334,7 @@ function MediaDetails({
                 </p>
                 <Button
                   className="justify-self-start"
-                  disabled={retry.isPending}
+                  disabled={retry.isPending || retained}
                   onClick={() => retry.mutate({ id: item.id, retry: true })}
                   variant="outline"
                 >
@@ -382,6 +401,7 @@ function UsageGuidance({
 }) {
   const hint = "m-0 text-sm text-muted-foreground";
   switch (deletion.kind) {
+    case "retained":
     case "unused":
       return null;
     case "unknown":

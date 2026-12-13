@@ -261,6 +261,54 @@ original scope and does not establish later candidates' readiness.
 | Actor IDs on content mutations | `tests/operations.acceptance.mjs` verifies the request, actor, entry, model and exact build on both runtimes. Server and MCP tests cover refusal and disclosure. | [Publication and build correlation](#publication-and-build-correlation) | Local correlation covered. Complete durable audit history remains a gap / owner scenario 5 |
 | Worker Better Auth AsyncLocalStorage compatibility | Worker bundle/smoke tests and generated `cf:build`/local onboarding | cloudflare-worker.md | Covered locally / owner scenario 3 |
 
+### Entry Trash on SQLite and local D1
+
+Run `pnpm --filter @lacecms/platform-node --filter @lacecms/platform-cloudflare test trash`.
+The shared session tests publish a routed entry, change its saved title, move
+it, restore it as another writer and explicitly republish. Public lookup
+returns 404 throughout recovery and then serves the saved title. Both adapters
+also exercise manual purge, paused and resumed due cleanup, and a lost lease
+after two moves but before the covering build. Node reopens the SQLite file.
+The Worker resumes through its dedicated schedule against migrated Miniflare D1.
+
+Local maxima per column for TR18 follow. Queries count individual statements,
+including every batch member, session checks and HTTP `waitUntil` work. Batch
+and binds are the largest batch and the most parameters in a single statement.
+Byte columns measure UTF-8 SQL and the JSON encoding of one statement's bind
+array. The latter is a payload estimate, independent of transport framing.
+
+| Invocation | Queries | Batch | Binds | SQL bytes | Bind bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| List Trash | 4 | 2 | 4 | 531 | 57 |
+| Move, including published | 29 | 22 | 16 | 1511 | 398 |
+| Restore | 17 | 13 | 11 | 2289 | 327 |
+| Publish including republication | 35 | 22 | 12 | 1426 | 456 |
+| Manual purge | 10 | 8 | 7 | 707 | 169 |
+| Review 100 drafts | 13 | 11 | 8 | 1292 | 6967 |
+| Admit those 100 | 16 | 9 | 15 | 954 | 3208 |
+| Group status | 5 | 3 | 15 | 980 | 352 |
+| Scheduled progress across all four actions | 34 | 20 | 33 | 4993 | 769 |
+| Scheduled closure after lease expiry | 20 | 7 | 10 | 837 | 375 |
+| Queue closure with build | 11 | 7 | 10 | 837 | 324 |
+| Scheduled published move and due purge | 42 | 20 | 33 | 4993 | 474 |
+| Scheduled failed move, retry record and due purge | 49 | 20 | 33 | 4993 | 474 |
+
+For 100 short titles the review request/response were 6,250/52,762 bytes
+and admission 58/40 bytes. Rerun with `--reporter=verbose --silent=false`
+to inspect individual measurements. The tests enforce 50 queries per invocation,
+40 statements per batch, 100 binds and 100,000 SQL bytes per statement. The
+retry case has one query of headroom. Local timings cannot establish hosted
+Worker CPU use, daily D1 quotas or production queue latency.
+
+After building Admin, the API and both platforms, run
+`pnpm exec vitest run --config vitest.verification.config.mjs tests/entry-trash.acceptance.mjs tests/collection-publication.acceptance.mjs`.
+The Trash fixture uses Chromium on each backend at 1280 and 375 pixels.
+It reloads during a group, checks two moves and a concurrent edit conflict,
+and switches from administrator to editor to viewer in the same tab. It
+checks keyboard focus, typed challenges, Undo, the absence of viewer Trash
+requests and WCAG A/AA on the route, results and dialogs. The fixture
+controls polling. Publication regression coverage is described below.
+
 ### BP1D collection publication in Chromium
 
 Build the local API, Admin and Worker packages, then run

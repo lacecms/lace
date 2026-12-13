@@ -55,8 +55,8 @@ export function mediaDeletionDescription(
   const description =
     error instanceof AdminClientError && error.code === "MEDIA_IN_USE"
       ? options.detached === true
-        ? "Deletion was refused because content still uses this media: a published version, or an entry that started using it meanwhile. Reload the usage and try again."
-        : "Deletion was refused because content still uses this media. Remove it from every entry, publish those entries, and try again."
+        ? "Deletion was refused because content still uses this media. Check for published entries, drafts in Trash or new uses before trying again."
+        : "Deletion was refused because content still uses this media. Review the current usage before trying again."
       : error instanceof AdminClientError && error.code === "CONTENT_INVALID_STATE"
         ? "Deletion was refused because this media is no longer active. Refresh the library before retrying."
         : errorDescription(error);

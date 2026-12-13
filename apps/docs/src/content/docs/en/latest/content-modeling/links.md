@@ -2,7 +2,7 @@
 title: Link to other entries
 description: Store links to pages and collection entries that follow slug changes, and render them safely in your site.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 An ordinary URL field can hold either a manual URL or a link to a CMS entry.
@@ -66,14 +66,15 @@ block anchor does not update them, and Lace does not check that they work.
 
 ## Delete or unpublish a linked entry
 
-When you delete or unpublish an entry, the confirmation dialog lists every
+When you move an entry to Trash or unpublish it, the confirmation dialog lists every
 entry that links to it, grouped into drafts, published links and links in
 hidden content, with their exact fields. When published content would lose a
 working link, the dialog adds a checkbox for the list shown. If Lace detects a
 change during a background refresh or when you submit, it clears the checkbox
 and shows the latest list. Review it and tick the checkbox again if published
-content would still lose a working link. Deleting and unpublishing require the
-usual permissions.
+content would still lose a working link. A draft in Trash keeps its outgoing links. They appear in
+impact reviews again when the draft is restored. Restoring a target alone
+leaves incoming public links unavailable until you publish it again.
 
 If you submit **Unpublish** and the connection drops before you get a response,
 choose **Retry previous unpublish** to resend that request. If Lace reports

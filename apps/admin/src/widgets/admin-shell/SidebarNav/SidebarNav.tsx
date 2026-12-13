@@ -1,6 +1,6 @@
 import { modelKindDescriptor } from "@lacecms/content";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, LayoutGrid } from "lucide-react";
 import { useState } from "react";
 import { useEntryOverview } from "../../../entities/content/index.js";
@@ -144,6 +144,7 @@ function NavigationLink({
     <Link className={itemClass} onClick={onNavigate} to={item.path}>
       <Icon aria-hidden="true" />
       <span className="truncate">{item.label}</span>
+      {item.path === "/trash" ? <TrashCount /> : null}
     </Link>
   );
 }
@@ -222,14 +223,35 @@ function CollectionLink({
     >
       <ModelIcon icon={item.icon} />
       <span className="truncate">{item.label}</span>
-      {count === undefined ? undefined : (
-        <>
-          <span aria-hidden="true" className="ml-auto text-xs text-muted-foreground tabular-nums">
-            {count}
-          </span>
-          <span className="sr-only">{`, ${count} ${count === 1 ? "entry" : "entries"}`}</span>
-        </>
-      )}
+      <EntryCount count={count} />
     </Link>
+  );
+}
+
+// The full list supplies the same unfiltered total while Trash is open.
+function TrashCount() {
+  const client = useAdminClient();
+  const session = useSession();
+  const onTrash = useRouterState({
+    select: (state) => state.matches.some((match) => match.routeId === "/_protected/trash"),
+  });
+  const count = useQuery({
+    queryKey: adminQueryKeys.trashCount(session.id),
+    queryFn: async () => (await client.listTrash({ limit: 1 })).total,
+    enabled: !onTrash,
+    staleTime: 30_000,
+  });
+  useSessionRecovery(count.error);
+  return <EntryCount count={count.data} />;
+}
+
+function EntryCount({ count }: { readonly count: number | undefined }) {
+  return count === undefined ? null : (
+    <>
+      <span aria-hidden="true" className="ml-auto text-xs text-muted-foreground tabular-nums">
+        {count}
+      </span>
+      <span className="sr-only">{`, ${count} ${count === 1 ? "entry" : "entries"}`}</span>
+    </>
   );
 }

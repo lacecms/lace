@@ -1,4 +1,5 @@
 import { McpConsentPage } from "../../pages/mcp-consent/index.js";
+import { MAX_ENTRY_SEARCH_LENGTH } from "@lacecms/contracts";
 import { MODEL_KEY_PATTERN } from "@lacecms/content";
 import {
   createRootRouteWithContext,
@@ -27,6 +28,7 @@ import { NotFoundPage, StandaloneNotFoundPage } from "../../pages/not-found/inde
 import { PendingPage } from "../../pages/pending/index.js";
 import { ResetPasswordPage } from "../../pages/reset-password/index.js";
 import { SettingsPage } from "../../pages/settings/index.js";
+import { TrashPage } from "../../pages/trash/index.js";
 import { UsersPage } from "../../pages/users/index.js";
 import { createAdminClient, type AdminClient } from "../../shared/api/index.js";
 import { safeReturnPath } from "../../shared/lib/index.js";
@@ -198,6 +200,22 @@ const mediaRoute = createRoute({
   path: "/media",
   validateSearch: (search: Record<string, unknown> & SearchSchemaInput) => parseMediaSearch(search),
 });
+const trashRoute = createRoute({
+  beforeLoad: ({ context }) => ({ permitted: can(context.session, "content:write") }),
+  component: TrashPage,
+  getParentRoute: () => protectedRoute,
+  path: "/trash",
+  validateSearch: (search: Record<string, unknown> & SearchSchemaInput) => {
+    const q = typeof search.q === "string" ? search.q.trim() : "";
+    return {
+      q: q && q.length <= MAX_ENTRY_SEARCH_LENGTH ? q : undefined,
+      modelKey:
+        typeof search.modelKey === "string" && MODEL_KEY_PATTERN.test(search.modelKey)
+          ? search.modelKey
+          : undefined,
+    };
+  },
+});
 const buildsRoute = createRoute({
   component: BuildsPage,
   getParentRoute: () => protectedRoute,
@@ -249,6 +267,7 @@ const routeTree = rootRoute.addChildren([
     modelRoute,
     entryRoute,
     mediaRoute,
+    trashRoute,
     buildsRoute,
     accountRoute,
     mcpConsentRoute,

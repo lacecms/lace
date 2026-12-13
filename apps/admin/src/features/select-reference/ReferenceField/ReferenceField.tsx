@@ -10,6 +10,7 @@ import { useWatch, type UseFormReturn } from "react-hook-form";
 import type { DraftEditorValues } from "../../../shared/editor-contract/index.js";
 import { adminQueryKeys, errorDescription, useAdminClient } from "../../../shared/api/index.js";
 
+import { useCan } from "../../../entities/session/index.js";
 import type { FieldRendererProps } from "../../../entities/field-editor/index.js";
 import { Button } from "../../../shared/ui/Button/index.js";
 import { ReferencePicker, ReferencePublicationBadge } from "../ReferencePicker/index.js";
@@ -96,26 +97,23 @@ export function ReferenceField({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const statuses = useReferenceStatuses();
+  const canWrite = useCan("content:write");
   if (definition.type !== "reference") return null;
   const targetId = typeof value === "string" ? value : undefined;
   const target = targetId === undefined ? undefined : statuses.statuses?.[targetId];
   const details = target && "title" in target ? target : undefined;
-  const state =
-    targetId === undefined
-      ? "No entry selected"
-      : (details?.title ??
-        (target?.state === "missing"
-          ? `Missing entry (${targetId})`
-          : target?.state === "ineligible"
-            ? `Unavailable entry (${targetId})`
-            : statuses.error
-              ? `Selected entry (${targetId})`
-              : "Loading entry…"));
+  let state = "Loading entry…";
+  if (targetId === undefined) state = "No entry selected";
+  else if (details) state = details.title;
+  else if (statuses.error) state = "Selected entry";
+  else if (target?.state === "missing" && canWrite)
+    state = target.inTrash ? "In trash" : "Deleted entry";
+  else if (target) state = "Unavailable entry";
   const statusId = `${id}-reference-status`;
   const description = [describedBy, statusId].filter(Boolean).join(" ");
   return (
     <div className="grid min-w-0 gap-1.5">
-      {readOnly ? (
+      {readOnly || !canWrite ? (
         <div aria-describedby={description} aria-label={label} id={id} role="group" tabIndex={-1}>
           {state}
         </div>
@@ -170,7 +168,7 @@ export function ReferenceField({
         )}
         {selectionProblem}
       </div>
-      {open && !readOnly && (
+      {open && !readOnly && canWrite && (
         <ReferencePicker
           capacity={1}
           label={label}

@@ -1,7 +1,7 @@
 import { assertEntryTrashRest, trashRestConfig } from "@lacecms/test-utils";
 import { expect, onTestFinished, test } from "vitest";
 import { createCloudflareWorker } from "./index.js";
-import { D1_QUERY_BUDGET } from "./d1/database.js";
+import { measureInvocation } from "./test-support/invocation-budget.js";
 import { countingD1 } from "./test-support/d1-test-harness.js";
 import { createWorkerFixture, origin } from "./test-support/worker-harness.js";
 
@@ -18,23 +18,26 @@ test("Worker on local D1 serves the session-only single-entry Trash contract", a
   const env = { ...fixture.env, DB: binding };
   await assertEntryTrashRest(
     {
-      request: async (path, init) => {
-        stats.queries = 0;
-        const headers = new Headers({
-          cookie: fixture.cookie!,
-          origin,
-          "cf-connecting-ip": "203.0.113.199",
-        });
-        new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
-        const response = await fixture.worker.fetch(
-          new Request(origin + path, { ...init, headers }),
-          env,
-          fixture.ctx,
-        );
-        await fixture.settle();
-        expect(stats.queries, path).toBeLessThanOrEqual(D1_QUERY_BUDGET);
-        return response;
-      },
+      request: (path, init) =>
+        measureInvocation(
+          `Trash ${init?.method ?? "GET"} ${path.split("?")[0]}`,
+          stats,
+          async () => {
+            const headers = new Headers({
+              cookie: fixture.cookie!,
+              origin,
+              "cf-connecting-ip": "203.0.113.199",
+            });
+            new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+            const response = await fixture.worker.fetch(
+              new Request(origin + path, { ...init, headers }),
+              env,
+              fixture.ctx,
+            );
+            await fixture.settle();
+            return response;
+          },
+        ),
       setRole: async (role) => {
         await fixture.local.database
           .prepare("update user set role = ? where email = 'admin@lace.test'")

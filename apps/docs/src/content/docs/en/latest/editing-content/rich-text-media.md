@@ -2,7 +2,7 @@
 title: Rich text and media
 description: Write rich text, upload, describe and tag media, build galleries and embed videos.
 kind: guide
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 Rich-text fields store a validated document, not arbitrary HTML, and media
@@ -142,8 +142,16 @@ stops at the list's remaining capacity and says which limit it reached.
 ## Remove media
 
 Open the item’s **Used in** list. If a published version uses the image,
-edit and publish a replacement, or unpublish that entry. For an image used
-only in drafts, an editor can confirm **Remove from drafts and delete** for
+edit and publish a replacement, or unpublish that entry.
+
+An **In trash** owner protects the file, including images in SEO and hidden
+blocks. Even administrators cannot detach or delete it while that use remains.
+[Restore the draft](../#move-and-restore-collection-entries), remove the image
+and save, or have an administrator permanently delete the draft if it is no
+longer needed. Purging a draft releases its uses and leaves the file in Media.
+Viewers see the full usage count with retained owners' details omitted.
+
+For an image used only in active drafts, an editor can confirm **Remove from drafts and delete** for
 up to 50 listed entries. Check the entry names before confirming. Each save
 advances that draft’s revision, so anyone editing it should reload. A cleared
 required image must be replaced before publication.

@@ -107,6 +107,16 @@ Use the [deployment guide](../apps/docs/src/content/docs/en/latest/deployment/cl
 for provisioning, diagnostics and drain, and the [local measurements](verification.md#bp1c-publication-groups-on-local-d1)
 for verified invocation bounds.
 
+## Trash recovery
+
+The [three-minute trigger](../apps/docs/src/content/docs/en/latest/deployment/cloudflare.md#schedule-trash-maintenance)
+advances one due group step independently of publication dispatch and queue
+delivery. It also prunes expired review and result rows and can purge one
+due entry. The existing queue distinguishes `type: "trash-group"` from
+publication messages. Keep recovery and cleanup together in the
+[invocation measurements](verification.md#entry-trash-on-sqlite-and-local-d1),
+including retries after a failed guarded batch.
+
 ## Build export on Workers
 
 `GET /api/v1/public/build-export` is paged so that every request stays within

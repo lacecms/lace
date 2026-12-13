@@ -207,7 +207,7 @@ export function accountsClient(fetcher: Fetcher) {
       });
     },
     signOut: async () => {
-      await request(fetcher, "/api/auth/sign-out", { method: "POST" });
+      await postJson(fetcher, "/api/auth/sign-out", {});
     },
   };
 }

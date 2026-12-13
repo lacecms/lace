@@ -93,6 +93,7 @@ test("rows show entry state and list fields without internal identifiers", async
     .getAllByRole("columnheader")
     .map((header) => header.textContent);
   expect(headers).toEqual([
+    "Select",
     "Title",
     "Status",
     "Category",
@@ -322,10 +323,10 @@ test("search updates the URL after a pause and deletion returns focus to the hea
     expect(listCalls(listEntries).at(-1)?.[2]).toEqual({ q: "launch", sort: "-updatedAt" }),
   );
 
-  await openRowAction(user, "Launch", "Delete");
+  await openRowAction(user, "Launch", "Move to trash");
   await user.click(
-    within(await screen.findByRole("dialog", { name: "Delete entry?" })).getByRole("button", {
-      name: "Delete entry",
+    within(await screen.findByRole("dialog", { name: "Move to trash?" })).getByRole("button", {
+      name: "Move to trash",
     }),
   );
   await waitFor(() =>
@@ -365,11 +366,11 @@ test("row menus offer only permitted actions", async () => {
     "Open",
     "Where used",
     "Duplicate",
-    "Delete",
+    "Move to trash",
   ]);
 });
 
-test("an admin deletes a published row only after typing its title and cancel returns focus", async () => {
+test("an admin moves a published row without typing and cancel returns focus", async () => {
   const user = userEvent.setup();
   const deleteEntry = vi.fn(async () => 3);
   renderRoute(
@@ -377,22 +378,24 @@ test("an admin deletes a published row only after typing its title and cancel re
     admin,
     client({ deleteEntry, listEntries: async () => entryList([changedEntry]), listModels }),
   );
-  expect(await openRowMenu(user, "Launch")).toEqual(["Open", "Where used", "Duplicate", "Delete"]);
-  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
-  let dialog = await screen.findByRole("dialog", { name: "Delete entry?" });
-  expect(dialog).toHaveAccessibleDescription(/disappears from the site after the next build/u);
+  expect(await openRowMenu(user, "Launch")).toEqual([
+    "Open",
+    "Where used",
+    "Duplicate",
+    "Move to trash",
+  ]);
+  await user.click(screen.getByRole("menuitem", { name: "Move to trash" }));
+  let dialog = await screen.findByRole("dialog", { name: "Move to trash?" });
+  expect(dialog).toHaveAccessibleDescription(/disappear from the site after the next build/u);
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Actions for Launch" })).toHaveFocus();
 
-  await openRowAction(user, "Launch", "Delete");
-  dialog = await screen.findByRole("dialog", { name: "Delete entry?" });
-  const confirm = within(dialog).getByRole("button", { name: "Delete entry" });
-  expect(confirm).toBeDisabled();
-  await user.type(
-    within(dialog).getByRole("textbox", { name: "Type “Launch” to confirm" }),
-    "Launch",
-  );
+  await openRowAction(user, "Launch", "Move to trash");
+  dialog = await screen.findByRole("dialog", { name: "Move to trash?" });
+  const confirm = within(dialog).getByRole("button", { name: "Move to trash" });
+  expect(within(dialog).queryByRole("textbox")).toBeNull();
+  await waitFor(() => expect(confirm).toBeEnabled());
   await user.click(confirm);
   await waitFor(() =>
     expect(deleteEntry).toHaveBeenCalledWith("entry-launch", 2, {
@@ -612,4 +615,41 @@ test("expired continuation retains rows and restarts with all query intent, repl
     filters: [{ field: "featured", op: "eq", value: false }],
   });
   expect(router.state.location.search).not.toHaveProperty("after");
+});
+
+test("an old Undo reports a stale revision without retrying a later move or publishing", async () => {
+  const user = userEvent.setup();
+  const restoreTrashEntry = vi
+    .fn()
+    .mockRejectedValue(new AdminClientError({ status: 409, message: "Revision changed." }));
+  const publishEntry = vi.fn();
+  let moved = false;
+  renderRoute(
+    "/content/posts",
+    admin,
+    client({
+      listModels,
+      restoreTrashEntry,
+      publishEntry,
+      listEntries: async () => entryList(moved ? [] : [changedEntry]),
+      deleteEntry: async () => {
+        moved = true;
+        return 12;
+      },
+    }),
+  );
+  await openRowAction(user, "Launch", "Move to trash");
+  const dialog = within(await screen.findByRole("dialog", { name: "Move to trash?" }));
+  const confirm = dialog.getByRole("button", { name: "Move to trash" });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await user.click(confirm);
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Posts", level: 1 })).toHaveFocus(),
+  );
+  expect(screen.queryByRole("link", { name: "Launch" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "Undo" }));
+  await screen.findByText(/Could not restore the draft.*Revision changed/);
+  expect(restoreTrashEntry).toHaveBeenCalledExactlyOnceWith(changedEntry.id, 12);
+  expect(publishEntry).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Open entry" })).toBeNull();
 });

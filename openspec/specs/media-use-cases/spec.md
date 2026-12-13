@@ -299,9 +299,11 @@ ownership SHALL defer removal.
 The system SHALL derive a media item's usage only from the relational
 media-reference projection that the deletion guard also checks. An entry SHALL
 count as using an item when its current draft snapshot or its current published
-snapshot references the item in an entry field or in a block field. Every media
+snapshot references the item in an entry field or in a block field. Retained drafts SHALL count, including SEO and hidden block locations. For readers without
+Trash access omit retained owners' details while keeping the full distinct usage count.
+Writers SHALL see retained owners marked `inTrash` with draft usage. Every media
 read result SHALL carry `usageCount`, the number of distinct entries using the
-item. A single-item read SHALL also return up to 50 using entries, ordered by
+item. A single-item read SHALL also return up to 50 visible using entries, ordered by
 entry update time descending and then entry ID descending. Each entry SHALL
 report its ID, model key, draft title, draft slug when present, and derived
 entry status (`draft`, `published`, or `changed`). Each entry SHALL list every
@@ -330,8 +332,12 @@ deletion exactly when its `usageCount` is greater than zero.
   is 0 and the deletion request is accepted
 
 #### Scenario: A heavily used item is truncated
-- **WHEN** 60 entries use one image
+- **WHEN** 60 active entries use one image
 - **THEN** its single-item read returns 50 entries and `usageCount` 60
+
+#### Scenario: Purge frees only the reference
+- **WHEN** the sole owner of a gallery image moves to Trash and is then purged
+- **THEN** usage stays one until purge, drops to zero after purge and the image remains active
 
 ### Requirement: Media items carry optional descriptive metadata
 Every media item SHALL carry three optional descriptive values in addition to
@@ -487,9 +493,9 @@ published field or block reference does.
 ### Requirement: Writers can detach draft-only usage before deleting media
 A writer SHALL be able to detach media from up to 50 distinct using entries across bounded requests on Node and Cloudflare. Each request SHALL require both `media:write` and `content:write` before reading or writing application data. A missing or inactive item SHALL fail with `CONTENT_INVALID_STATE`.
 
-Admission SHALL inspect current draft and published usage in one consistent read. Any current published usage or a 51st distinct using entry SHALL fail with `MEDIA_IN_USE` before any draft changes. For 1–50 eligible entries admission SHALL return all distinct entry IDs with their current draft revisions and leave the item active. With zero uses it SHALL request guarded deletion directly.
+Admission SHALL inspect current draft and published usage in one consistent read. Any retained draft usage, current published usage or a 51st distinct using entry SHALL fail with `MEDIA_IN_USE` before any draft changes. For 1–50 eligible entries admission SHALL return all distinct entry IDs with their current draft revisions and leave the item active. With zero uses it SHALL request guarded deletion directly.
 
-Each entry step SHALL address exactly one entry at a caller-supplied revision. It SHALL enforce active status, absence of published usage and the 50-entry ceiling at the mutation boundary, including for a direct call. It SHALL save a still-using draft only at the expected revision, with the requesting actor as editor and one revision increment. If an eligible active item is already absent from the named draft (including a removed entry), the step SHALL report completion without a write. If an edited draft still uses the item, the step SHALL fail with `CONTENT_REVISION_CONFLICT`. Every successful step SHALL leave the media active.
+Each entry step SHALL address exactly one entry at a caller-supplied revision. It SHALL enforce active status, absence of retained and published usage and the 50-entry ceiling at the mutation boundary, including for a direct call. It SHALL save a still-using draft only at the expected revision, with the requesting actor as editor and one revision increment. If an eligible active item is already absent from the named draft (including a permanently purged entry), the step SHALL report completion without a write. If an edited draft still uses the item, the step SHALL fail with `CONTENT_REVISION_CONFLICT`. Every successful step SHALL leave the media active.
 
 Finishing SHALL perform the ordinary atomic zero-reference check, transition to `deleting` and enqueue exactly one `media.delete.requested` event. Any remaining use, including a new use outside the admitted set, SHALL yield `MEDIA_IN_USE` and preserve active status. The protocol SHALL never automatically add a newly discovered draft to a previously admitted set.
 
@@ -563,6 +569,10 @@ Each draft save SHALL atomically update its content and derived projections. Fai
 #### Scenario: Two finish requests race
 - **WHEN** two writers finish after the last draft save
 - **THEN** at most one changes the media status and exactly one deletion event commits
+
+#### Scenario: A protected owner enters Trash after admission
+- **WHEN** any current using draft moves to Trash before a direct or resumed detach step
+- **THEN** the step fails with `MEDIA_IN_USE`, committed earlier saves survive and no retained draft or pending draft is modified
 
 ### Requirement: Media items carry normalized organizational tags
 Every media item SHALL carry a set of zero to 20 tags for admin organization.

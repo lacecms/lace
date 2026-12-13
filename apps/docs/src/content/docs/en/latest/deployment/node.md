@@ -2,7 +2,7 @@
 title: Deploy on Docker or a VPS
 description: Run the packaged Node CMS with SQLite and SILO, a private static-site builder and a web proxy on your own server.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 The generated Docker Compose topology runs the packaged API and Admin, SQLite, a private S3 bucket served by SILO, a dispatcher, a fixed-command site builder and an Nginx web proxy on one server. Publishing content queues a site build; the builder rebuilds your Astro site and switches the served release only after a successful build. This guide prepares a server, starts the stack, configures builds, uploads, email and the proxy, and verifies the result.
@@ -96,6 +96,17 @@ credentials and disk format and include a shell and curl for the health check.
 The builder uses a fixed command and fixed mounts defined by its image. It mounts the selected site source read-only, runs a frozen install and `astro build`, and ignores any command, path or environment supplied with a build request. `LACE_BUILD_SOURCE_ROOT`, `LACE_BUILD_SITE_DIR`, `LACE_BUILD_OUTPUT_DIR`, `LACE_BUILD_SITE_ID` and `LACE_BUILD_SITE_LABEL` select what it builds; the generated `docs/lace-operations.md` explains selecting the build site.
 
 Publication queues work through a durable outbox, and the dispatcher triggers the builder. Nearby publications coalesce into one build. The builder stages a release, builds it and switches the served output atomically after success; a failed build keeps the previous release online. **Builds** records the result; the new release can be served a moment before its success is recorded, and only **Succeeded** proves the switch. Changes to site code or CSS also need a build: deploy the new source, then **Request build**.
+
+## Run Trash maintenance
+
+Keep the Compose `dispatcher` running with the same database, code and
+[retention policy](../../content-modeling/#set-trash-retention) as `api`.
+It polls pending groups and runs bounded cleanup passes without an open
+browser. Restart both services after changing the policy. Check
+`docker compose logs dispatcher` for `trash-group` and `trash-maintenance`
+events. In staging, confirm a group, close the browser and verify progress
+after reopening Admin. Follow the [Trash upgrade procedure](../../operations/#enable-entry-trash)
+before switching an existing installation.
 
 ## Prepare protected draft preview
 

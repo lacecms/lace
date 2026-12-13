@@ -182,7 +182,10 @@ async function mockApi(page: Page, role: Role) {
     if (action === undefined && method === "GET") return json(route, entry);
     if (action === undefined && method === "DELETE") {
       entries.delete(entry.id);
-      return route.fulfill({ status: 204 });
+      return route.fulfill({
+        status: 204,
+        headers: { "Trash-Revision": String(entry.draft.revision + 1) },
+      });
     }
     if (action === "draft") {
       const body = request.postDataJSON() as { slug?: string; title: string };
@@ -330,14 +333,11 @@ test("an admin reverts, unpublishes, and deletes a published entry", async ({ pa
   await page.getByRole("button", { name: "Confirm publication" }).click();
   await expect(publication).toContainText("Published");
 
-  await openEntryAction(page, "Delete");
-  const remove = page.getByRole("dialog", { name: "Delete entry?" });
-  await expect(remove).toContainText("disappears from the site after the next build");
-  const confirm = remove.getByRole("button", { name: "Delete entry" });
-  await expect(confirm).toBeDisabled();
-  await remove
-    .getByRole("textbox", { name: "Type “Kept while unpublishing” to confirm" })
-    .fill("Kept while unpublishing");
+  await openEntryAction(page, "Move to trash");
+  const remove = page.getByRole("dialog", { name: "Move to trash?" });
+  await expect(remove).toContainText("disappear from the site after the next build");
+  const confirm = remove.getByRole("button", { name: "Move to trash" });
+  await expect(remove.getByRole("textbox")).toHaveCount(0);
   await confirm.click();
   await expect(page).toHaveURL(/\/admin\/content\/posts$/u);
   await expect(page.getByRole("heading", { level: 1, name: "Posts" })).toBeFocused();
@@ -385,7 +385,7 @@ test("an editor duplicates from the row menu with the keyboard and cannot unpubl
   await expect(page.getByRole("textbox", { name: "Slug" })).toHaveValue("");
 
   await page.getByRole("button", { name: "Entry actions" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Duplicate", "Delete"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Duplicate", "Move to trash"]);
   await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Title" }).fill("Launch follow-up");
   await page.getByRole("button", { name: "Save draft" }).click();

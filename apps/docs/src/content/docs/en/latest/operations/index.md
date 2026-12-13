@@ -21,6 +21,23 @@ Failed, Cancelled and Unknown builds can be retried after diagnosing the trigger
 
 Credentials are separate: a builder credential authorizes private build requests, a read-only build token reads the published export, and the authentication secret signs sessions.
 
+### Monitor Trash cleanup
+
+Watch the oldest due deadline (`oldestDueAt` in UTC milliseconds), sweep
+counts and failures under `trash-maintenance`. Correlate stalled work by
+group ID under `trash-group`. Check the Node dispatcher or the dedicated
+Worker schedule before resubmitting anything. A missed notification leaves
+the group in the database. A group that removed publications requests one
+covering build at closure, even if some rows failed.
+
+Before resuming [automatic cleanup](../content-modeling/#set-trash-retention),
+review overdue rows in **Library → Trash** and restore anything to keep.
+Setting `retentionDays` to `null` suspends automatic entry deletion only.
+Manual actions, group processing and expiry of reviews and results continue.
+Include retained drafts, operation records and their media in coordinated
+backups. Check the Trash count and saved deadlines on an isolated restore
+before starting maintenance.
+
 ### Follow a publication to its build
 
 Copy `x-request-id` from the publication response and find the matching `requestId` in the API logs. On Compose, inspect `docker compose logs api dispatcher`. On Cloudflare, use the Worker's logs. The following example uses redacted identifiers and shows only the fields needed for lookup.
@@ -268,7 +285,7 @@ Upgrade a fully migrated and synchronized **1.2.1** installation from template *
    The plan is read-only. Files you edited conflict instead of being overwritten; apply then changes nothing and writes proposed files and diffs under `.lace/conflicts/` for you to merge. `lace.config.ts`, the site, README and environment files are never changed. `lace upgrade` does not install packages, migrate databases or contact services.
 
 3. **Update packages and images together.** Install the reviewed CMS dependencies and set `LACE_API_IMAGE` and `LACE_BUILDER_IMAGE` (Compose) to the matching images. If you run Compose with a site, drain the dispatcher and keep builds stopped while adopting the new builder services. Reconcile local overrides for `builder`, `publication-executor` and `preview-executor`, pin the same builder image across them and preserve the existing Compose project and volumes. Update installed block components with `lace add block` as described in [Connect an Astro site](../astro-integration/#update-installed-components).
-4. **Migrate the database explicitly.** Compose: stop `api` and `dispatcher`, then run `pnpm db:migrate`. Local Cloudflare: `pnpm cf:db:migrate`. Remote Cloudflare: `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`. Use the installed ledger to confirm that `0007_publication_groups.sql` is already present, the first run adds zero entries and a repeat adds zero entries. Local `cf:*` commands target local D1.
+4. **Migrate the database explicitly.** Compose: stop `api` and `dispatcher`, then run `pnpm db:migrate`. Local Cloudflare: `pnpm cf:db:migrate`. Remote Cloudflare: `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`. For the published 1.2.2 patch, use the ledger to confirm that `0007_publication_groups.sql` is already present, the first run adds zero entries and a repeat adds zero entries. For builds that include `0008_entry_trash.sql`, follow [Enable entry Trash](#enable-entry-trash) before migrating. Local `cf:*` commands target local D1.
 5. **Synchronize configuration** with `pnpm content:sync` or the selected Cloudflare target.
 6. **Restart or redeploy and rebuild.** Deploy the Worker or start the Compose CMS with `docker compose up -d --wait web`. For a Compose site, start the matching `builder`, `publication-executor` and `preview-executor` before resuming the dispatcher. Verify the CMS version, sign-in and media. Update the site's Lace packages and rebuild.
 
@@ -279,6 +296,32 @@ Preserve the existing proxy and storage configuration, including D1 and R2 bindi
 Rollback means restoring the backed-up packages, images, configuration, source, database and media together. `lace upgrade --rollback` restores only the managed project files of the latest upgrade; it does not undo database migrations, uploaded media or content. Migrations are forward-only and a newer engine may store shapes an older one cannot read, so a package-only downgrade is not supported. Builder and Pages caches are disposable and never part of a backup.
 
 Custom code that reads the REST build export directly must follow its pagination and accept build-export format 2; sites using the SDK need the matching SDK version.
+
+### Enable entry Trash
+
+Trash requires a build that includes `0008_entry_trash.sql`. The published
+1.2.2 patch stops at 0007. Follow this procedure for the newer artifacts.
+Check that [API clients](../reference/api/#entry-trash) accept `content:purge`
+and treat a successful entry DELETE as a reversible move.
+
+1. Block new writes and job submissions. Finish open work, stop consumers
+   and scheduled writers, then take a coordinated backup and verify a restore.
+2. Run the migration command for your target above. A ledger through 0007
+   gains 0008 once. A repeat adds nothing. Existing entries stay active,
+   with the same revisions. Earlier permanent deletions cannot be recovered.
+3. Deploy matching API, Admin, consumers and maintenance together. Check the
+   [Node dispatcher](../deployment/node/#run-trash-maintenance) or
+   [Worker trigger](../deployment/cloudflare/#schedule-trash-maintenance).
+   Before reopening writes, verify an administrator session, previous draft
+   and publication counts, media access and the initially empty Trash.
+
+Prefer a forward fix once Trash is active. An older binary can expose retained
+drafts. Never down-migrate a live database. For rollback, block admissions,
+drain or reconcile open jobs including groups with
+`SELECT count(*) FROM entry_trash_groups WHERE closed_at IS NULL`, then stop
+all writers. Restore the verified pre-activation database, media, configuration
+and matching deployment together. Reconcile later writes and rebuild and
+check the public site before reopening access.
 
 ### Adopt entry reference fields
 

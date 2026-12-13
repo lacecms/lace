@@ -2,7 +2,7 @@
 title: Define your content
 description: Define pages, collections, globals, fields and blocks in lace.config.ts and evolve them safely.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 `lace.config.ts` is the source of your content structure. It declares pages,
@@ -15,7 +15,7 @@ settings, and explains how to change a model after it holds content.
 
 - A generated Lace project with `lace.config.ts` at its root and the CMS
   running locally ([Getting started](../getting-started/)).
-- Each configuration change reaches stored content only through
+- Model changes reach stored content through
   [configuration synchronization](synchronization/). Read that page before
   changing a model that already has entries.
 
@@ -97,6 +97,29 @@ The configuration describes content; it does not create Astro pages. Add the
 matching site route files, including a `getStaticPaths` route for each routed
 collection, and render the published data
 ([Astro integration](../astro-integration/)).
+
+## Set Trash retention
+
+On a [Trash-enabled deployment](../operations/#enable-entry-trash), the
+top-level `trash` option in `lace.config.ts` controls automatic cleanup
+for all collections. Omit it for 30 days. To pause cleanup, add this option
+alongside `content` in your existing configuration.
+
+```ts
+trash: { retentionDays: null },
+```
+
+To resume with seven days for new moves, use `trash: { retentionDays: 7 }`.
+Choose a positive whole number of 24-hour days that fits a UTC deadline
+through year 9999. Zero and fractional days are invalid. Restart the Node API
+and dispatcher or redeploy the Worker together with its consumer. Changing
+only retention leaves model hashes unchanged and needs no sync or site build.
+
+Each move fixes its own deadline. A pause suspends even overdue deletions.
+On resumption, already dated entries keep their deadlines and overdue entries
+may disappear on the next pass. Entries moved during the pause have no
+deadline, even after resumption. Restoring and moving one again starts a new
+period under the current policy.
 
 ## Add a collection without a route
 
@@ -259,7 +282,7 @@ See [synchronization](synchronization/) for the full workflow, rename and
 removal hints, and block migrations.
 
 To remove a model, remove its definition from `content` and review the plan. A
-model can be removed only when it has **no entries**. An empty collection can
+model can be removed only when it has **no entries**, including [drafts in Trash](synchronization/#check-drafts-in-trash). An empty collection can
 be removed; a page or global always has its singleton entry, created during
 synchronization, so its removal is refused while that entry exists, and Admin
 cannot delete page or global entries. Synchronization never infers a rename or

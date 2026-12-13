@@ -33,6 +33,7 @@ const defaultPermissions: Readonly<Record<AdminRole, readonly AdminPermission[]>
     "content:read",
     "content:write",
     "content:publish",
+    "content:purge",
     "media:write",
     "users:manage",
     "settings:manage",
@@ -236,8 +237,8 @@ export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
     }),
     confirmTrashGroup: async () => ({ groupId: "trash-group" }),
     recoverTrashGroup: async () => ({ groupId: "trash-group" }),
-    loadTrashGroup: async () => ({
-      groupId: "trash-group",
+    loadTrashGroup: async (groupId) => ({
+      groupId,
       action: "empty",
       completed: 0,
       total: 0,

@@ -185,16 +185,18 @@ contract(
       () => repository.revertDraft(revertCommand(draft.id, 1, "old-publication")),
       () => repository.publish(publish(draft.id, 1, 101)),
       () => repository.unpublish(unpublish),
-      () =>
-        repository.delete({
-          entryId: draft.id,
-          expectedRevision: 1,
-          deletedAt: unixMilliseconds(101),
-          deletedBy: admin,
-          events: [],
-        }),
     ])
       await expect(command()).rejects.toMatchObject({ code: "CONTENT_INVALID_STATE" });
+    // A repeat DELETE sees no active entry, even with the original revision.
+    await expect(
+      repository.delete({
+        entryId: draft.id,
+        expectedRevision: 1,
+        deletedAt: unixMilliseconds(101),
+        deletedBy: admin,
+        events: [],
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
 
     expect(await repository.preview.admitPreview(stale)).toEqual({
       kind: "rejected",

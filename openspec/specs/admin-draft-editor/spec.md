@@ -18,8 +18,9 @@ it SHALL require the writer to explicitly choose whether to leave. The
 in-application choice SHALL be a modal alert dialog that traps focus, and
 dismissing it SHALL count as choosing to stay. Choosing to stay SHALL retain the
 current local values. The navigation to the collection list after a confirmed,
-successful deletion of the entry SHALL NOT ask, because the draft no longer
-exists. Loading, local-validation, saving, saved, and save-failure states SHALL
+successful deletion of the entry SHALL NOT ask, because the writer has already confirmed
+that only the saved draft moves to Trash. A dirty editor SHALL warn that local edits
+will be lost. Cancelling or failure SHALL keep the dirty form. Loading, local-validation, saving, saved, and save-failure states SHALL
 be distinguishable without relying only on color.
 
 #### Scenario: A dirty writer navigates away

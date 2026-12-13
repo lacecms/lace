@@ -1,4 +1,4 @@
-import type { PublicationSelectionControls } from "../publication-selection.js";
+import type { CollectionSelectionControls } from "../collection-selection.js";
 import type { ContentEntrySortDto, ContentEntrySummaryDto } from "@lacecms/contracts";
 import {
   createColumnHelper,
@@ -67,7 +67,7 @@ export function EntryListTable({
   sort,
   selection,
 }: {
-  readonly selection?: PublicationSelectionControls | undefined;
+  readonly selection?: CollectionSelectionControls | undefined;
   readonly busy?: boolean;
   readonly canManage: boolean;
   /** Whether published entries may be deleted from their row menus. */
@@ -197,6 +197,8 @@ export function EntryListTable({
     state: { sorting },
   });
 
+  const eligible = selection ? [...selection.eligible] : [];
+  const checked = eligible.filter((id) => selection?.ids.has(id)).length;
   return (
     <Table
       aria-busy={busy}
@@ -208,23 +210,16 @@ export function EntryListTable({
           <TableRow key={headerGroup.id}>
             {selection && (
               <TableHead>
+                <span className="sr-only">Select</span>
                 <input
                   type="checkbox"
                   aria-label="Select all loaded entries"
-                  checked={items.length > 0 && items.every((row) => selection.ids.has(row.id))}
+                  checked={checked > 0 && checked === eligible.length}
                   ref={(node) => {
-                    if (node)
-                      node.indeterminate =
-                        items.some((row) => selection.ids.has(row.id)) &&
-                        !items.every((row) => selection.ids.has(row.id));
+                    if (node) node.indeterminate = checked > 0 && checked < eligible.length;
                   }}
-                  disabled={selection.disabled}
-                  onChange={(event) =>
-                    selection.toggle(
-                      items.map((row) => row.id),
-                      event.currentTarget.checked,
-                    )
-                  }
+                  disabled={selection.disabled || !eligible.length}
+                  onChange={(event) => selection.toggle(eligible, event.currentTarget.checked)}
                 />
               </TableHead>
             )}
@@ -298,7 +293,7 @@ export function EntryListTable({
                   type="checkbox"
                   aria-label={`Select ${row.original.title}`}
                   checked={selection.ids.has(row.original.id)}
-                  disabled={selection.disabled}
+                  disabled={selection.disabled || !selection.eligible.has(row.original.id)}
                   onChange={(event) =>
                     selection.toggle([row.original.id], event.currentTarget.checked)
                   }

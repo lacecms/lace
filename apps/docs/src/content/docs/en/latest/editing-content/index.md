@@ -2,7 +2,7 @@
 title: Edit and publish content
 description: Create entries, edit fields and blocks, publish drafts, and search collection lists in Admin.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 Admin edits the content that `lace.config.ts` defines: one draft for each page
@@ -13,7 +13,7 @@ publishing it, and how to find entries in long collections.
 
 ## Before you start
 
-- An account with the editor or administrator role. Viewers can open every
+- An account with the editor or administrator role. Viewers can open every active
   entry and expand every section but cannot change anything. Only
   administrators publish ([users and roles](accounts/)).
 - Synchronized models: open **Content** to see the configured pages,
@@ -198,10 +198,11 @@ The **Entry actions** menu offers what your role and the entry allow:
   lists what you would lose.
 - **Unpublish** removes the entry from the site after the next build and keeps
   its draft.
-- **Delete** (collection entries) is permanent. Deleting a published entry
-  requires typing its title.
+- **Move to trash** removes a collection entry and keeps its last saved draft.
+  Save first to keep local edits. Check the saved title and confirm without
+  typing it. Cancelling leaves local edits in place.
 
-Unpublish and Delete show every entry that links to this one and may ask you
+Unpublish and Move to trash show every entry that links to this one and may ask you
 to confirm that working links will stop navigating
 ([internal links](../content-modeling/links/#delete-or-unpublish-a-linked-entry)).
 
@@ -210,15 +211,51 @@ source field or block. If a service page selects a review and the review
 selects Anna, Anna's list shows the review's Author field. The service page
 appears in the review's own list.
 
-A delivered published reference blocks deleting or unpublishing its target.
+A delivered published reference blocks moving its target to Trash or unpublishing it.
 Clear or replace the selection on the source and publish that correction to
 release the blocker. If only saved drafts select the target, you can
-unpublish it and keep those selections. Deleting it requires reviewing and
-acknowledging the draft uses. The saved drafts will show a missing selection
-in its original position. Replace or clear it before publishing that source.
+unpublish it and keep those selections. Before moving it to Trash, review
+and acknowledge the draft uses separately from any link warnings. Writers
+see **In trash** at each saved selection, then **Deleted entry** after
+permanent deletion. Replace or clear unavailable selections before preview
+or publication, or restore and publish the same target to reconnect them.
 
-Published content has no unlimited history: do not rely on recovering every
-earlier publication.
+## Move and restore collection entries
+
+This feature requires a [Trash-enabled deployment](../operations/#enable-entry-trash).
+Editors and administrators share **Library → Trash**. Editors can move
+unpublished drafts. Only administrators can move published entries. Pages,
+globals and media have no Trash action.
+
+1. Choose **Move to trash** from a row or the editor. The entry leaves active
+   lists and its previews expire. A publication disappears from the API
+   immediately and from the static site after the next successful build.
+2. Choose **Undo** after a single move, or open **Trash**, search by saved
+   title or filter by collection, and choose **Restore**. Either action
+   immediately returns the saved draft under its original ID, even if a
+   different writer moved it. Unsaved edits and earlier publications are lost.
+3. Choose **Open entry** to check the draft. Restore leaves dependencies in
+   place and warns about unavailable references. Check the slug in case
+   someone reused the path. Publish separately when the draft is ready.
+
+For a group, select up to 100 eligible rows in one collection and review
+the draft and publication counts before moving them. **Select all loaded
+entries** leaves later pages unchecked. In Trash you can **Restore selected**
+across collections. Review the titles and confirm. Processing continues
+when you leave. Return in the same tab and account to see results, including
+after a refresh. Successful rows stay changed. Check each failure and review
+the failed rows again before retrying. One build covers the group's public
+removals when processing finishes.
+
+Trash normally keeps an entry for 30 days. **Due for cleanup** means you can
+still restore it until deletion completes. **No deadline** means it stays
+until someone takes action. See [retention settings](../content-modeling/#set-trash-retention).
+
+**Permanent deletion cannot be undone.** Administrators can choose **Delete
+permanently** and type the exact saved title. For **Delete selected
+permanently** or **Empty trash**, type `DELETE`. Empty trash covers the
+reviewed total across **all collections**, even with a search or filter
+active. Check the total before confirming. Later arrivals are excluded.
 
 ## Publish selected collection entries
 

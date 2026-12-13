@@ -21,7 +21,7 @@ test("model links retain their relative declaration order", () => {
   expect(labels(navigationGroups(sessionFor({ id: "editor", role: "editor" }), items))).toEqual([
     ["Pages", ["z", "a"]],
     ["Collections", ["b", "a-collection"]],
-    ["Library", ["Media", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds"]],
   ]);
 });
 
@@ -30,7 +30,7 @@ test("navigation groups follow configured models and the role matrix", () => {
     ["Pages", ["Home"]],
     ["Collections", ["posts"]],
     ["Globals", ["Site settings"]],
-    ["Library", ["Media", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds"]],
     ["Admin", ["Users", "Settings"]],
   ]);
   for (const role of ["editor", "viewer"] as const)
@@ -38,17 +38,17 @@ test("navigation groups follow configured models and the role matrix", () => {
       ["Pages", ["Home"]],
       ["Collections", ["posts"]],
       ["Globals", ["Site settings"]],
-      ["Library", ["Media", "Builds"]],
+      ["Library", role === "viewer" ? ["Media", "Builds"] : ["Media", "Trash", "Builds"]],
     ]);
   expect(
     labels(navigationGroups(sessionFor({ id: "user-1", role: "editor" }), models.slice(0, 2))),
   ).toEqual([
     ["Pages", ["Home"]],
     ["Collections", ["posts"]],
-    ["Library", ["Media", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds"]],
   ]);
   expect(labels(navigationGroups(sessionFor({ id: "user-1", role: "editor" })))).toEqual([
-    ["Library", ["Media", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds"]],
   ]);
 });
 

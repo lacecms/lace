@@ -73,7 +73,10 @@ Library, and Admin, in that order. Pages, Collections and Globals SHALL list the
 configured page, collection and global models from the authenticated
 content-model response, and a group without models SHALL be omitted. Library
 SHALL present Media and Builds navigation to every authenticated session
-holding `content:read`. Admin SHALL present Users navigation only to a session
+holding `content:read`. On desktop and mobile, sessions with `content:write` SHALL also see
+Trash between Media and Builds, with the site-wide retained count. The protected `/trash`
+route SHALL require `content:write`. Hide the count and route content from other sessions.
+Refresh counts after moves, restore and purge and when returning to the screen. Admin SHALL present Users navigation only to a session
 holding `users:manage` and Settings navigation only to a session holding
 `settings:manage`, and the Admin group SHALL be omitted entirely when it would
 be empty. A session without the route's permission that opens `/users` or
@@ -106,6 +109,10 @@ and SHALL not change the API's authorization authority.
 - **WHEN** a session summary grants `settings:manage` but not `users:manage`
 - **THEN** the Admin group shows Settings without Users, and `/users` renders
   the access-denied state
+
+#### Scenario: An editor and viewer share a browser
+- **WHEN** an editor views Trash and a viewer signs in after the editor signs out
+- **THEN** the viewer sees no Trash navigation or cached count and a direct visit to /trash shows access denied without loading retained entries
 
 ### Requirement: Admin entry redirects to the content home
 The admin application SHALL redirect the `/admin/` entry path to `/admin/content` and apply the usual session guard before showing protected content.

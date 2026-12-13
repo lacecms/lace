@@ -91,30 +91,30 @@ Each numbered section is one implementation session for `add-entry-trash`. For a
 
 ## 15. TR15 — Collection actions and editor confirmation
 
-- [ ] 15.1 Update the shared row and editor dialog and actions per admin-draft-editor, admin-draft-editor-publication and admin-remote-state-and-lists. Test explicit confirmation without typing, impact review, unsaved edits, failure, cancellation, focus return and revision-bound Undo.
-- [ ] 15.2 Share collection selection with bulk moves while preserving publication behavior. Test editor eligibility, loaded-only select all, query reset, mixed publication summary, reviewed risks, changed revisions and cancellation without mutation.
+- [x] 15.1 Update the shared row and editor dialog and actions per admin-draft-editor, admin-draft-editor-publication and admin-remote-state-and-lists. Test explicit confirmation without typing, impact review, unsaved edits, failure, cancellation, focus return and revision-bound Undo.
+- [x] 15.2 Share collection selection with bulk moves while preserving publication behavior. Test editor eligibility, loaded-only select all, query reset, mixed publication summary, reviewed risks, changed revisions and cancellation without mutation.
 
 **Session checkpoint** — Writers can confirm eligible moves and undo a single move. Publication selection still works.
 
 ## 16. TR16 — Trash screen and single-entry actions
 
-- [ ] 16.1 Add protected Trash navigation, count and responsive screen per admin-application-shell and admin-entry-trash. Test route denial, account switching, search, filters, load more, empty and error states, time boundaries, paused cleanup and no inactive editor access.
-- [ ] 16.2 Add single Restore and Delete permanently actions to Trash. Test immediate restore, unresolved-reference warnings, Open entry, exact saved-title confirmation for purge, denied actions, stale revisions and cache refresh.
+- [x] 16.1 Add protected Trash navigation, count and responsive screen per admin-application-shell and admin-entry-trash. Test route denial, account switching, search, filters, load more, empty and error states, time boundaries, paused cleanup and no inactive editor access.
+- [x] 16.2 Add single Restore and Delete permanently actions to Trash. Test immediate restore, unresolved-reference warnings, Open entry, exact saved-title confirmation for purge, denied actions, stale revisions and cache refresh.
 
 **Session checkpoint** — Writers can find and restore retained entries. Only administrators can permanently delete them.
 
 ## 17. TR17 — Bulk actions and usage indicators
 
-- [ ] 17.1 Add bulk restore, permanent deletion of selected entries and site-wide Empty trash. Recover group results for all actions, including moves, and invalidate affected caches. Test restore without typing, typed `DELETE` for irreversible groups, total scope under filters, partial completion after refresh, account isolation and fresh confirmation on retry.
-- [ ] 17.2 Update reference controls and media details per admin-draft-editor-fields and admin-media-library. Verify In trash, Deleted entry, reconnection, blocked detachment, inactive links and viewer privacy in component tests.
+- [x] 17.1 Add bulk restore, permanent deletion of selected entries and site-wide Empty trash. Recover group results for all actions, including moves, and invalidate affected caches. Test restore without typing, typed `DELETE` for irreversible groups, total scope under filters, partial completion after refresh, account isolation and fresh confirmation on retry.
+- [x] 17.2 Update reference controls and media details per admin-draft-editor-fields and admin-media-library. Verify In trash, Deleted entry, reconnection, blocked detachment, inactive links and viewer privacy in component tests.
 
 **Session checkpoint** — Results survive refresh, filtered views disclose the full cleanup scope and usage indicators reflect the current state.
 
 ## 18. TR18 — Integration, documentation and final checks
 
-- [ ] 18.1 Exercise move, restore, republish, manual and automatic purge and interrupted groups in Node and actual local D1 fixtures. Record statement, bind, payload and full Worker invocation budgets including scheduled recovery, proving the 50-query ceiling and parity.
-- [ ] 18.2 Run browser journeys on desktop and narrow layouts covering both writer roles and viewer denial, keyboard navigation, dialogs, partial results and account isolation. Include the new route and dialogs in accessibility checks and verify existing publication flows.
-- [ ] 18.3 Update the public editing, media, configuration, sync, API, operations and deployment guides plus internal migration and verification notes and the backlog. Verify documentation links and examples for null retention, overdue work, saved-only recovery, new permission, DELETE compatibility and safe upgrade or rollback.
-- [ ] 18.4 Run the relevant focused suites followed by root `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm exec openspec validate add-entry-trash --type change --strict`. Record results and any external verification limits before requesting archive.
+- [x] 18.1 Exercise move, restore, republish, manual and automatic purge and interrupted groups in Node and actual local D1 fixtures. Record statement, bind, payload and full Worker invocation budgets including scheduled recovery, proving the 50-query ceiling and parity.
+- [x] 18.2 Run browser journeys on desktop and narrow layouts covering both writer roles and viewer denial, keyboard navigation, dialogs, partial results and account isolation. Include the new route and dialogs in accessibility checks and verify existing publication flows.
+- [x] 18.3 Update the public editing, media, configuration, sync, API, operations and deployment guides plus internal migration and verification notes and the backlog. Verify documentation links and examples for null retention, overdue work, saved-only recovery, new permission, DELETE compatibility and safe upgrade or rollback.
+- [x] 18.4 Run the relevant focused suites followed by root `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm exec openspec validate add-entry-trash --type change --strict`. Record results and any external verification limits before requesting archive.
 
 **Session checkpoint** — Report the verification results and any unresolved checks. Leave archiving for an explicit request.

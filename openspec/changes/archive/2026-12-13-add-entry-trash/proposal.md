@@ -38,8 +38,8 @@ Deleting a collection entry permanently discards its saved work. A shared trash 
 
 ## Impact
 
-One [backlog](../../../backlog.md) change combines entry trash and the approved related bulk actions. They share the same deletion identity, authorization, dependency checks and public build obligation. Shipping the old destructive path alongside the new selection flow would make recovery inconsistent.
+One [backlog](../../../../backlog.md) change combines entry trash and the approved related bulk actions. They share the same deletion identity, authorization, dependency checks and public build obligation. Shipping the old destructive path alongside the new selection flow would make recovery inconsistent.
 
-[Architecture §§4, 8–10, 12, 14–17, 20–22](../../../docs/architecture/README.md) governs this change. Amend the permission matrix, removal and grouped build invariants before implementation. Apply additive migrations for Node/SQLite and Workers/D1, update shared contracts, Hono/OpenAPI, runtime maintenance, the admin and public guides together. Reuse [collection publication](../../specs/collection-bulk-publication/spec.md) processing patterns, [preview invalidation](../../specs/draft-preview/spec.md) and [outbox dispatch](../../specs/outbox-dispatch/spec.md).
+[Architecture §§4, 8–10, 12, 14–17, 20–22](../../../../docs/architecture/README.md) governs this change. Amend the permission matrix, removal and grouped build invariants before implementation. Apply additive migrations for Node/SQLite and Workers/D1, update shared contracts, Hono/OpenAPI, runtime maintenance, the admin and public guides together. Reuse [collection publication](../../../specs/collection-bulk-publication/spec.md) processing patterns, [preview invalidation](../../../specs/draft-preview/spec.md) and [outbox dispatch](../../../specs/outbox-dispatch/spec.md).
 
 No page, global, media or model trash, automatic republication, revision history, implicit restoration of dependencies, new credential scopes for integrations, or recovery of previously hard-deleted records.

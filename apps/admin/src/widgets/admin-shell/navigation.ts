@@ -6,6 +6,7 @@ import {
   Image,
   Layers,
   Settings,
+  Trash2,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -15,7 +16,7 @@ import { resolveModelNavigationIcon, type ModelNavigationIcon } from "./model-ic
 
 type ModelSummary = Pick<ContentModelDto, "icon" | "key" | "kind" | "label">;
 
-export type ResourcePath = "/builds" | "/media" | "/settings" | "/users";
+export type ResourcePath = "/builds" | "/media" | "/trash" | "/settings" | "/users";
 
 type ModelNavigationGroup = "pages" | "collections" | "globals";
 
@@ -89,6 +90,13 @@ export function navigationGroups(
       items: [
         { icon: Image, kind: "resource", label: "Media", path: "/media", requires: "content:read" },
         {
+          icon: Trash2,
+          kind: "resource",
+          label: "Trash",
+          path: "/trash",
+          requires: "content:write",
+        },
+        {
           icon: Hammer,
           kind: "resource",
           label: "Builds",
@@ -137,6 +145,7 @@ const resourceCrumbs: Readonly<Record<string, string>> = {
   "/_protected/builds": "Builds",
   "/_protected/media": "Media",
   "/_protected/settings": "Settings",
+  "/_protected/trash": "Trash",
   "/_protected/users": "Users",
 };
 

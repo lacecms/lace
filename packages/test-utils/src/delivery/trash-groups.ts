@@ -29,11 +29,12 @@ interface TrashGroupRestFixture {
   readonly request: Requester;
   readonly editorRequest: Requester;
   readonly advanceTime: (milliseconds: number) => void;
+  readonly abandonLease: (groupId: string) => Promise<void>;
   readonly runWorker: () => Promise<unknown>;
 }
 
 export async function assertTrashGroupsRest(
-  { request, editorRequest, advanceTime, runWorker }: TrashGroupRestFixture,
+  { request, editorRequest, advanceTime, abandonLease, runWorker }: TrashGroupRestFixture,
   expect: ExpectStatic,
 ): Promise<void> {
   const base = "/api/v1/admin";
@@ -245,7 +246,19 @@ export async function assertTrashGroupsRest(
     "TRASH_REQUEST_KEY_CONFLICT",
     json("POST", { ...confirmation, reviewId: unused.reviewId }, headers),
   );
-  for (let iteration = 0; iteration < 3; iteration++) await runWorker();
+  await runWorker();
+  await runWorker();
+  // Lose the consumer after both commits but before recording the covering build.
+  await abandonLease(admitted.groupId);
+  await runWorker();
+  expect(await status(admitted.groupId)).toMatchObject({
+    completed: 2,
+    counts: { moved: 2 },
+    closedAt: null,
+    build: null,
+  });
+  advanceTime(5 * 60_000);
+  await runWorker();
   const completed = await status(admitted.groupId);
   expect(completed).toMatchObject({
     total: 2,
@@ -411,5 +424,49 @@ export async function assertTrashGroupsRest(
     counts: { purged: 1 },
     build: null,
     closedAt: expect.any(String),
+  });
+
+  const article = await create("Recover");
+  const path = entry(article.id);
+  const publicPath = "/api/v1/public/collections/notes/recover";
+  const publish = async (expectedRevision: number) => {
+    expect((await request(path + "/publish", json("POST", { expectedRevision }))).status).toBe(200);
+  };
+  await publish(1);
+  expect(
+    (
+      await request(
+        path + "/draft",
+        json("PUT", {
+          expectedRevision: 1,
+          title: "Saved revision",
+          slug: "recover",
+          fields: {},
+          blocks: [],
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(await (await request(publicPath)).json()).toMatchObject({ entry: { title: "Recover" } });
+  const moved = await privateResponse(path, 204, json("DELETE", { expectedRevision: 2 }));
+  expect(moved.headers.get("Trash-Revision")).toBe("3");
+  expect((await request(publicPath)).status).toBe(404);
+  const recovered = await privateResponse(
+    base + "/trash/" + article.id + "/restore",
+    200,
+    json("POST", { expectedRevision: 3 }),
+    editorRequest,
+  );
+  expect(await recovered.json()).toMatchObject({
+    entry: {
+      id: article.id,
+      draft: { id: article.draft.id, title: "Saved revision", revision: 4 },
+    },
+    warnings: [],
+  });
+  expect((await request(publicPath)).status).toBe(404);
+  await publish(4);
+  expect(await (await request(publicPath)).json()).toMatchObject({
+    entry: { title: "Saved revision" },
   });
 }

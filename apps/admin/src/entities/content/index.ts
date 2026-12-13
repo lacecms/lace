@@ -27,6 +27,7 @@ export {
 export { EmbedUrlPreview } from "./EmbedUrlPreview/index.js";
 export { mediaAltPair } from "./media-alt.js";
 export { itemSummary } from "./item-summary.js";
+export { refreshTrashState } from "./trash-cache.js";
 export { entryActions, hasEntryActions, type EntryActions } from "./entry-actions.js";
 export { EntryStatusBadge } from "./EntryStatusBadge/index.js";
 export { useEntryOverview } from "./overview.js";
@@ -110,3 +111,9 @@ export {
   type ReferenceUse,
   type VerifiedReferenceUse,
 } from "./reference-use.js";
+export {
+  beginTrashSubmission,
+  finishTrashSubmission,
+  forgetTrashGroups,
+  useTrashCheckpoints,
+} from "./trash-recovery.js";

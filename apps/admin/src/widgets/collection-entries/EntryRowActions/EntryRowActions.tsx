@@ -16,7 +16,7 @@ import {
 
 /**
  * A collection row's labeled actions menu: Open, Duplicate and, where the
- * permissions and publication state allow, Delete. Delete opens after the menu
+ * permissions and publication state allow, Move to trash. The dialog opens after the menu
  * closes so a dismissed confirmation returns focus to the menu button.
  */
 export function EntryRowActions({
@@ -102,7 +102,7 @@ export function EntryRowActions({
                 variant="destructive"
               >
                 <Trash2Icon aria-hidden />
-                Delete
+                Move to trash
               </DropdownMenuItem>
             </>
           ) : undefined}

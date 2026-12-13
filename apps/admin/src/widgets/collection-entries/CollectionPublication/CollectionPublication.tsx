@@ -1,3 +1,4 @@
+import { MAX_PUBLICATION_SELECTION } from "@lacecms/content";
 import type { ContentEntrySummaryDto } from "@lacecms/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -28,7 +29,12 @@ import {
   type PendingPublication,
 } from "../publication-recovery.js";
 import { loadPublicationResults, publicationIssue, resultLabel } from "../publication-results.js";
-import type { PublicationSelectionControls, ReviewedRow } from "../publication-selection.js";
+import {
+  useCollectionSelection,
+  type CollectionSelectionControls,
+} from "../collection-selection.js";
+import { TrashResults } from "../TrashResults/index.js";
+import { MoveSelectionDialog } from "../MoveSelectionDialog/index.js";
 import { PublicationResults } from "./PublicationResults.js";
 
 interface Props {
@@ -39,15 +45,20 @@ interface Props {
   queryIdentity: string;
   group?: string | undefined;
   onGroupChange?: ((group?: string) => void) | undefined;
-  children(selection?: PublicationSelectionControls): ReactNode;
+  children(selection?: CollectionSelectionControls): ReactNode;
 }
 
 export function CollectionPublication(props: Props) {
-  const authorized = useCan("content:publish");
-  return authorized ? <AuthorizedPublication key={props.group} {...props} /> : props.children();
+  const canWrite = useCan("content:write");
+  const canPublish = useCan("content:publish");
+  return canWrite || canPublish ? (
+    <CollectionActions key={canPublish ? props.group : undefined} {...props} />
+  ) : (
+    props.children()
+  );
 }
 
-function AuthorizedPublication({
+function CollectionActions({
   items,
   label,
   modelKey,
@@ -60,16 +71,21 @@ function AuthorizedPublication({
   const client = useAdminClient();
   const cache = useQueryClient();
   const actor = useSession();
+  const canWrite = useCan("content:write");
+  const canPublish = useCan("content:publish");
   const storageKey = publicationStorageKey(actor.id, modelKey);
-  const checkpoint = usePublicationCheckpoint(storageKey);
+  const checkpoint = usePublicationCheckpoint(canPublish ? storageKey : undefined);
   const pending = checkpoint && "request" in checkpoint ? checkpoint : undefined;
-  const groupId = group ?? (checkpoint && "groupId" in checkpoint ? checkpoint.groupId : undefined);
+  const groupId =
+    (canPublish ? group : undefined) ??
+    (checkpoint && "groupId" in checkpoint ? checkpoint.groupId : undefined);
   useEffect(() => {
     if (!group && groupId) onGroupChange?.(groupId);
   }, [group, groupId, onGroupChange]);
   const config = useQuery({
     queryKey: ["admin", "publication-config", actor.id],
     queryFn: client.loadPublicationGroupConfig,
+    enabled: canPublish,
   });
   const results = useQuery({
     queryKey: ["admin", "publication-group", actor.id, modelKey, groupId],
@@ -87,27 +103,18 @@ function AuthorizedPublication({
     }
   }, [cache, closedAt, groupId, modelKey]);
 
-  const [changes, setChanges] = useState(new Map<string, boolean>());
-  const [open, setOpen] = useState(false);
-  const [previousQuery, setPreviousQuery] = useState(queryIdentity);
-  if (previousQuery !== queryIdentity) {
-    setPreviousQuery(queryIdentity);
-    setChanges(new Map());
-    setOpen(false);
-  }
   const outcomes = new Map(results.data?.items.map((row) => [row.entryId, row]));
-  const ids = new Set(
-    results.data?.items
-      .filter((row) => row.state === "failed" || row.state === "pending")
-      .map((row) => row.entryId),
+  const { ids, eligible, toggle, queryChanged, reset } = useCollectionSelection(
+    items,
+    canPublish,
+    outcomes,
+    queryIdentity,
   );
-  for (const [id, checked] of changes) {
-    if (checked && (outcomes.has(id) || items.some((row) => row.id === id))) ids.add(id);
-    else ids.delete(id);
-  }
+  const [open, setOpen] = useState(false);
+  if (queryChanged && open) setOpen(false);
   const review = useMutation({
     mutationFn: async () => {
-      const rows: ReviewedRow[] = [];
+      const rows: { entryId: string; label: string; revision: number }[] = [];
       for (const id of ids) {
         const failed = outcomes.get(id);
         if (failed?.state === "failed") {
@@ -142,7 +149,7 @@ function AuthorizedPublication({
   function send(attempt: PendingPublication) {
     submit.mutate(attempt, {
       onSuccess: (receipt) => {
-        setChanges(new Map());
+        reset();
         setOpen(false);
         onGroupChange?.(receipt.groupId);
       },
@@ -152,43 +159,39 @@ function AuthorizedPublication({
   useSessionRecovery(results.error);
   useSessionRecovery(review.error);
   useSessionRecovery(submit.error);
-  const toggle = (changed: readonly string[], checked: boolean) => {
-    setChanges((previous) => {
-      const next = new Map(previous);
-      for (const id of changed) next.set(id, checked);
-      return next;
-    });
-  };
   const limit = config.data?.selectionLimit ?? 0;
-  const available = config.data?.available === true;
+  const available = canPublish && config.data?.available === true;
   const locked = busy || submit.isPending || !!pending || (!!groupId && !closedAt);
-  const selection = available
-    ? {
-        ids,
-        toggle,
-        disabled: locked,
-        issue: (id: string) => {
-          const row = outcomes.get(id);
-          return row?.state === "failed" ? publicationIssue(row) : undefined;
-        },
-      }
-    : undefined;
+  const selectedRows = items.filter((row) => ids.has(row.id) && eligible.has(row.id));
+  const selection =
+    available || canWrite
+      ? {
+          ids,
+          eligible,
+          toggle,
+          disabled: locked,
+          issue: (id: string) => {
+            const row = outcomes.get(id);
+            return row?.state === "failed" ? publicationIssue(row) : undefined;
+          },
+        }
+      : undefined;
   function dismiss() {
     if (pending || (checkpoint && "groupId" in checkpoint && checkpoint.groupId === groupId))
       rememberPublication(storageKey);
-    setChanges(new Map());
+    reset();
     onGroupChange?.();
   }
   return (
     <>
-      {config.error && (
+      {canPublish && config.error && (
         <ErrorState
           description={errorDescription(config.error)}
           technicalDetails={technicalDetails(config.error)}
           onRetry={() => void config.refetch()}
         />
       )}
-      {config.data?.available === false && (
+      {canPublish && config.data?.available === false && (
         <p>Bulk publication is unavailable on this installation.</p>
       )}
       {groupId && !results.data && !results.error && (
@@ -240,75 +243,98 @@ function AuthorizedPublication({
           technicalDetails={technicalDetails(submit.error)}
         />
       )}
-      {available && (items.length > 0 || ids.size > 0 || open) && (
+      {canWrite && <TrashResults modelKey={modelKey} />}
+      {selection && (items.length > 0 || ids.size > 0 || open) && (
         <div className="flex flex-wrap items-center gap-3">
           <span role="status">
-            {ids.size} selected · Limit {limit}
+            {ids.size} selected · Limit {available ? limit : MAX_PUBLICATION_SELECTION}
           </span>
-          <Dialog
-            open={open}
-            onOpenChange={(next) => {
-              if (submit.isPending) return;
-              setOpen(next);
-              submit.reset();
-              if (next) review.mutate();
-              else review.reset();
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button variant="outline" disabled={locked || !ids.size || ids.size > limit}>
-                Review publication
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Publish selected entries?</DialogTitle>
-                <DialogDescription>
-                  {label} · {review.data?.rows.length ?? ids.size} selected. Confirm the saved draft
-                  revisions below.
-                </DialogDescription>
-              </DialogHeader>
-              {review.isPending && <p role="status">Loading saved revisions…</p>}
-              <ul className="max-h-60 overflow-y-auto">
-                {review.data?.rows.map((row) => (
-                  <li key={row.entryId}>
-                    {row.label} · Revision {row.revision}
-                  </li>
-                ))}
-              </ul>
-              {(submit.error || review.error) && (
-                <ErrorState
-                  description={errorDescription(submit.error ?? review.error)}
-                  technicalDetails={technicalDetails(submit.error ?? review.error)}
-                />
-              )}
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline" disabled={submit.isPending}>
-                    Cancel
-                  </Button>
-                </DialogClose>
-                <Button
-                  disabled={submit.isPending || !review.data}
-                  onClick={() =>
-                    review.data &&
-                    send({
-                      key: review.data.key,
-                      confirmedAt: Date.now(),
-                      request: {
-                        selection: review.data.rows.map(({ entryId, revision }) => ({
-                          entryId,
-                          revision,
-                        })),
-                      },
-                    })
-                  }
-                >
-                  Confirm publication
+          {canWrite && available && limit !== MAX_PUBLICATION_SELECTION && (
+            <span>Move limit {MAX_PUBLICATION_SELECTION}</span>
+          )}
+          {canWrite && (
+            <MoveSelectionDialog
+              key={queryIdentity}
+              label={label}
+              modelKey={modelKey}
+              rows={selectedRows}
+              disabled={
+                locked ||
+                !ids.size ||
+                ids.size > MAX_PUBLICATION_SELECTION ||
+                ids.size !== selectedRows.length
+              }
+              onAccepted={() => {
+                toggle([...ids], false);
+              }}
+            />
+          )}
+          {available && (
+            <Dialog
+              open={open}
+              onOpenChange={(next) => {
+                if (submit.isPending) return;
+                setOpen(next);
+                submit.reset();
+                if (next) review.mutate();
+                else review.reset();
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline" disabled={locked || !ids.size || ids.size > limit}>
+                  Review publication
                 </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Publish selected entries?</DialogTitle>
+                  <DialogDescription>
+                    {label} · {review.data?.rows.length ?? ids.size} selected. Confirm the saved
+                    draft revisions below.
+                  </DialogDescription>
+                </DialogHeader>
+                {review.isPending && <p role="status">Loading saved revisions…</p>}
+                <ul className="max-h-60 overflow-y-auto">
+                  {review.data?.rows.map((row) => (
+                    <li key={row.entryId}>
+                      {row.label} · Revision {row.revision}
+                    </li>
+                  ))}
+                </ul>
+                {(submit.error || review.error) && (
+                  <ErrorState
+                    description={errorDescription(submit.error ?? review.error)}
+                    technicalDetails={technicalDetails(submit.error ?? review.error)}
+                  />
+                )}
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button variant="outline" disabled={submit.isPending}>
+                      Cancel
+                    </Button>
+                  </DialogClose>
+                  <Button
+                    disabled={submit.isPending || !review.data}
+                    onClick={() =>
+                      review.data &&
+                      send({
+                        key: review.data.key,
+                        confirmedAt: Date.now(),
+                        request: {
+                          selection: review.data.rows.map(({ entryId, revision }) => ({
+                            entryId,
+                            revision,
+                          })),
+                        },
+                      })
+                    }
+                  >
+                    Confirm publication
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       )}
       {children(selection)}

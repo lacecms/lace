@@ -2,7 +2,7 @@
 title: API reference
 description: Every REST endpoint of the versioned API with its audience and required credential, the OpenAPI contract and the query grammar.
 kind: reference
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 The REST contract is versioned under `/api/v1`. Admin and account operations require a signed-in browser session with the listed permission; public build export and build thumbnail reads require a build token. Runtime validation, revisions and concurrency checks apply to direct requests too. The [MCP content server](../mcp/) is a separate OAuth endpoint.
@@ -28,14 +28,15 @@ The reference loads `/api/v1/openapi.json` from the same origin; that JSON endpo
 
 Session permissions come from the user's role:
 
-| Permission        | Roles                 | Purpose                                                        |
-| ----------------- | --------------------- | -------------------------------------------------------------- |
-| `content:read`    | admin, editor, viewer | Read models, entries, media and link destinations.             |
-| `content:write`   | admin, editor         | Create, save, duplicate, revert and delete draft entries.      |
-| `content:publish` | admin                 | Publish and unpublish entries; delete published entries.       |
-| `media:write`     | admin, editor         | Upload media, edit media metadata and tags, delete media.      |
-| `users:manage`    | admin                 | Manage users and invitations.                                  |
-| `settings:manage` | admin                 | Settings, build and import tokens, email test, build requests. |
+| Permission        | Roles                 | Purpose                                                                     |
+| ----------------- | --------------------- | --------------------------------------------------------------------------- |
+| `content:read`    | admin, editor, viewer | Read models, entries, media and link destinations.                          |
+| `content:write`   | admin, editor         | Edit drafts, move unpublished entries to Trash and restore retained drafts. |
+| `content:publish` | admin                 | Publish, unpublish and move published entries to Trash.                     |
+| `content:purge`   | admin                 | Permanently delete retained entries and empty Trash.                        |
+| `media:write`     | admin, editor         | Upload media, edit media metadata and tags, delete media.                   |
+| `users:manage`    | admin                 | Manage users and invitations.                                               |
+| `settings:manage` | admin                 | Settings, build and import tokens, email test, build requests.              |
 
 Failures use one JSON envelope: `error.code`, `error.message` and, for some codes, `error.details`. Missing or rejected credentials return `401 AUTHENTICATION_REQUIRED` with `Cache-Control: no-store` and a `WWW-Authenticate` challenge: `Session realm="lace"` for session routes, `Bearer realm="lace"` for build export and build thumbnails, and both for import routes. An authenticated actor without permission, an unsupported credential kind, or a rejected origin or CSRF check returns `403 AUTHORIZATION_DENIED`. A request that breaks the contract returns `422 VALIDATION_FAILED` with value-free issues. The OpenAPI contract names the accepted credentials of each operation through the `session`, `buildToken` and `importToken` security schemes.
 
@@ -108,13 +109,52 @@ Every account endpoint acts on the signed-in user and needs a session of any rol
 | POST   | `/api/v1/admin/entries/{entryId}/unpublish`        | Withdraw the published snapshot; accepts an `Idempotency-Key` header.                                                | `content:publish`                                                   |
 | POST   | `/api/v1/admin/entries/{entryId}/revert`           | Replace the draft with the published version.                                                                        | `content:write`                                                     |
 | POST   | `/api/v1/admin/entries/{entryId}/duplicate`        | Copy a collection entry into a new unpublished entry.                                                                | `content:write`                                                     |
-| DELETE | `/api/v1/admin/entries/{entryId}`                  | Delete a collection entry at the expected revision.                                                                  | `content:write`; also `content:publish` when the entry is published |
+| DELETE | `/api/v1/admin/entries/{entryId}`                  | Move a collection entry to Trash at the expected revision.                                                           | `content:write`; also `content:publish` when the entry is published |
 | GET    | `/api/v1/admin/entries/{entryId}/link-impact`      | List published links to the entry before delete or unpublish.                                                        | `content:read`                                                      |
 | GET    | `/api/v1/admin/link-targets`                       | Search pages and collection entries that a URL field can link to.                                                    | `content:read`                                                      |
 | POST   | `/api/v1/admin/link-targets/resolve`               | Resolve up to 200 distinct destination IDs.                                                                          | `content:read`                                                      |
 | GET    | `/api/v1/admin/reference-targets`                  | Find eligible page and collection entries, including route-less records.                                             | Browser session with `content:read`                                 |
 | POST   | `/api/v1/admin/reference-targets/resolve`          | Resolve the publication status of up to 200 distinct selected IDs.                                                   | Browser session with `content:read`                                 |
 | GET    | `/api/v1/admin/entries/{entryId}/reference-impact` | Find direct sources and exact reference locations before delete or unpublish.                                        | Browser session with `content:read`                                 |
+
+### Entry Trash
+
+**Client compatibility.** For [Trash-enabled builds](../../operations/#enable-entry-trash), accept `content:purge` in strict session permission
+lists before deploying the new API. The existing
+`DELETE /api/v1/admin/entries/{entryId}` still accepts the revision and
+[impact checks](#typed-entry-references) and returns `204`. It now retains
+the saved draft, removes the publication and returns the new revision in
+`Trash-Revision`. An ordinary GET or repeat DELETE on the retained ID returns
+`404`. For example, after a move with `If-Match: "8"` returns
+`Trash-Revision: 9`, send `{"expectedRevision":9}` to restore. A stale
+revision returns `409`. Never substitute a later deletion's revision for Undo.
+
+All Trash operations require a same-origin browser session. Responses use
+`Cache-Control: no-store`. Import, build and delegated MCP credentials have no
+Trash access.
+
+| Method | Path                                    | Purpose                                                                                                                                                                                                                     |
+| ------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/admin/trash`                   | Writers list newest first. Use literal title search `q`, `modelKey`, `limit` and the matching `nextCursor` as `cursor`. The unfiltered `total`, `cleanup` and server `now` accompany the rows and their nullable `purgeAt`. |
+| POST   | `/api/v1/admin/trash/{entryId}/restore` | Writers send `expectedRevision`. Returns `200` with `entry` and reference `warnings`. The draft remains unpublished.                                                                                                        |
+| DELETE | `/api/v1/admin/trash/{entryId}`         | Requires `content:purge`. Send `expectedRevision` and the exact saved title in `confirmation` for permanent deletion (`204`).                                                                                               |
+| POST   | `/api/v1/admin/trash/reviews`           | Review a selection or the whole site. Returns an actor-bound `reviewId` valid for 15 minutes.                                                                                                                               |
+| POST   | `/api/v1/admin/trash/groups`            | Submit a confirmed review with `Idempotency-Key`. Returns `202` and `groupId` on acceptance or identical replay.                                                                                                            |
+| GET    | `/api/v1/admin/trash/groups`            | Recover the submitting account's group ID with the original `Idempotency-Key` header.                                                                                                                                       |
+| GET    | `/api/v1/admin/trash/groups/{groupId}`  | Read progress, member results and any covering build with `limit` and `cursor`. Only the submitter with current permission can read results.                                                                                |
+
+For `move`, `restore` or `purge`, send `action` and a `selection` of 1–100
+distinct `{entryId, expectedRevision}` pairs. A move requires one `modelKey`
+and publish permission for published rows. Restore and purge can span
+collections. To review the whole site send only `{"action":"empty"}`.
+Manual purge and empty require `content:purge` even for review.
+
+Confirm with `reviewId`, `confirmed: true`, any required per-entry
+`acknowledgments` for draft references and published links, and
+`confirmation: "DELETE"` for purge or empty. Keep keys and confirmations out
+of URLs. Mismatched confirmation returns `422`. Expired or changed reviews
+and conflicting key reuse return `409`. Group results and replay keys expire
+seven days after closure.
 
 ### Collection bulk publication
 
@@ -139,7 +179,8 @@ in `search` (up to 100 characters), `limit` (1–50, default 20) and an
 `after` cursor. The batch resolver accepts `{ "ids": [...] }` and returns
 statuses keyed by ID. A published route-less target has state `published`
 with no `path`. Other states include `unpublished`, `missing` and
-`ineligible`.
+`ineligible`. A retained selection resolves as `missing`, with
+`inTrash: true` only for writers. It stays out of picker results.
 
 Request `reference-impact?action=delete` or `action=unpublish` to page
 direct source snapshots. Supply both `sourceEntryId` and `snapshotId` to page
@@ -192,6 +233,11 @@ edge and 96 KiB. Responses carry a strong thumbnail `ETag` and
 thumbnail. A matching validator returns `304` after access and availability
 checks. An unavailable derivative returns `503 MEDIA_THUMBNAIL_UNAVAILABLE` with
 `Cache-Control: no-store`.
+
+A retained draft still contributes to `usageCount`. Writers see
+`inTrash: true` on that usage. Other readers receive no retained owner
+details. Any retained use blocks deletion and every detach step with
+`409 MEDIA_IN_USE`.
 
 #### Delete media used by drafts
 

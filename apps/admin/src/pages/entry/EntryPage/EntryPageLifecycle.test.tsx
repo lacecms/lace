@@ -268,20 +268,26 @@ test("reverting only unsaved changes discards them locally", async () => {
   expect(screen.getByText(/^Saved revision 3/u)).toBeInTheDocument();
 });
 
-test("deleting a dirty draft returns to the list without the discard prompt", async () => {
+test("moving a dirty draft skips the discard prompt and Undo restores only the saved revision", async () => {
   const user = userEvent.setup();
-  const deleteEntry = vi.fn(async () => 3);
+  const deleteEntry = vi.fn(async () => 17);
+  const saveDraft = vi.fn();
+  const restoreTrashEntry = vi.fn<AdminClient["restoreTrashEntry"]>(async () => ({
+    entry: { ...draftEntry, model: { kind: "collection", key: "posts" } },
+    warnings: [{ path: "/author", targetId: "missing", reason: "unavailable-reference" }],
+  }));
   const router = renderRoute(
     "/content/posts/entry-1",
     editor,
-    client({ deleteEntry, listEntries: async () => entryList([]) }),
+    client({ deleteEntry, saveDraft, restoreTrashEntry, listEntries: async () => entryList([]) }),
   );
   await screen.findByRole("heading", { name: "Edit posts" });
   await typeTitle(user, "Unsaved title");
-  await openEntryAction(user, "Delete");
-  const dialog = await screen.findByRole("dialog", { name: "Delete entry?" });
+  await openEntryAction(user, "Move to trash");
+  const dialog = await screen.findByRole("dialog", { name: "Move to trash?" });
+  expect(dialog).toHaveAccessibleDescription(/“First post”.*unsaved changes will be lost/);
   expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
-  await user.click(within(dialog).getByRole("button", { name: "Delete entry" }));
+  await user.click(within(dialog).getByRole("button", { name: "Move to trash" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/content/posts"));
   expect(deleteEntry).toHaveBeenCalledWith("entry-1", 2, {
     receipt: "receipt",
@@ -291,7 +297,33 @@ test("deleting a dirty draft returns to the list without the discard prompt", as
   await waitFor(() =>
     expect(screen.getByRole("heading", { level: 1, name: "posts" })).toHaveFocus(),
   );
-  expect(await screen.findByText("Deleted “First post”.")).toBeInTheDocument();
+  expect(saveDraft).not.toHaveBeenCalled();
+  expect(await screen.findByText("Moved “First post” to trash.")).toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: "Undo" }));
+  await screen.findByText(/Unavailable references at .*author/);
+  expect(restoreTrashEntry).toHaveBeenCalledExactlyOnceWith("entry-1", 17);
+  await user.click(screen.getByRole("button", { name: "Open entry" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/content/posts/entry-1"));
+  expect(await screen.findByRole("textbox", { name: "Title" })).toHaveValue("First post");
+});
+
+test("a failed move and cancellation preserve local edits and return menu focus", async () => {
+  const user = userEvent.setup();
+  const deleteEntry = vi
+    .fn()
+    .mockRejectedValue(new AdminClientError({ status: 409, message: "Draft changed." }));
+  renderRoute("/content/posts/entry-1", editor, client({ deleteEntry }));
+  await screen.findByRole("heading", { name: "Edit posts" });
+  await typeTitle(user, "Keep this");
+  await openEntryAction(user, "Move to trash");
+  const dialog = within(await screen.findByRole("dialog", { name: "Move to trash?" }));
+  await user.click(dialog.getByRole("button", { name: "Move to trash" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("Draft changed.");
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Entry actions" })).toHaveFocus());
+  expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Keep this");
+  expect(screen.getByText(/Unsaved changes/)).toBeVisible();
+  expect(deleteEntry).toHaveBeenCalledTimes(1);
 });
 
 test("duplicating opens the copy in the editor", async () => {
