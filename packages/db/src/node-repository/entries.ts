@@ -214,7 +214,11 @@ export class NodeEntryCommands extends NodeRepositoryBase implements ContentEntr
     const result = this.executeMove(input);
     if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
     const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
-    return { status: "deleted", ...(build?.eventId === undefined ? {} : build) };
+    return {
+      status: "deleted",
+      revision: input.expectedRevision + 1,
+      ...(build?.eventId === undefined ? {} : build),
+    };
   }
 
   public async moveToTrash(input: MoveToTrashCommand) {

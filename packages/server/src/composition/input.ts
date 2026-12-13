@@ -7,6 +7,8 @@ import type {
   ContentMutation,
   ContentLinkUseCases,
   ContentReferenceUseCases,
+  EntryTrashUseCases,
+  EntryTrashGroupUseCases,
   OAuthConnectionUseCases,
   ImportTokenMetadata,
   RateLimitDecision,
@@ -154,6 +156,8 @@ export interface LaceAppInput {
   readonly adminAssets?: BuiltAdminResponder;
   readonly config: ServerConfig;
   readonly content: ContentUseCases;
+  readonly trash?: EntryTrashUseCases;
+  readonly trashGroups?: EntryTrashGroupUseCases;
   readonly links: ContentLinkUseCases;
   readonly references: ContentReferenceUseCases;
   readonly environment: ServerEnvironmentMetadata;

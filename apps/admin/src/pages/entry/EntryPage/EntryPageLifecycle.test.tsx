@@ -270,7 +270,7 @@ test("reverting only unsaved changes discards them locally", async () => {
 
 test("deleting a dirty draft returns to the list without the discard prompt", async () => {
   const user = userEvent.setup();
-  const deleteEntry = vi.fn(async () => undefined);
+  const deleteEntry = vi.fn(async () => 3);
   const router = renderRoute(
     "/content/posts/entry-1",
     editor,

@@ -3,6 +3,7 @@ import {
   ApiTokenUseCases,
   ContentLinkUseCases,
   ContentReferenceUseCases,
+  EntryTrashUseCases,
   routeLessModelKeys,
   ContentUseCases,
   MediaUseCases,
@@ -51,6 +52,7 @@ export type LaceRepository = ContentInput["content"] &
   MediaInput["media"] &
   MediaInput["publicMedia"] &
   BuildsInput["builds"] &
+  ConstructorParameters<typeof EntryTrashUseCases>[0]["trash"] &
   ConstructorParameters<typeof ContentLinkUseCases>[0] &
   ConstructorParameters<typeof ContentReferenceUseCases>[0] &
   PublicContentReadPort;
@@ -166,6 +168,12 @@ export function composeLaceServices(input: LaceServicesInput): LaceServices {
     });
   const links = new ContentLinkUseCases(repository, routeLessModelKeys(input.config.content));
   const references = new ContentReferenceUseCases(repository);
+  const trash = new EntryTrashUseCases({
+    activeEntries: repository,
+    trash: repository,
+    clock,
+    retention: input.config.runtime.trash,
+  });
   const builds = new SiteBuildUseCases({ builds: repository, clock });
   const publicBaseUrl = input.http.publicBaseUrl.href;
   const requests = input.limits.requests;
@@ -217,6 +225,7 @@ export function composeLaceServices(input: LaceServicesInput): LaceServices {
       : {}),
     config: input.config,
     content,
+    trash,
     // Requests use their own `waitUntil` when they have one; this is the fallback.
     defer: (task) => {
       void task.catch(() => logger.error({ component: "deferred", reason: "task_failed" }));

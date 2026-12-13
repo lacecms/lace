@@ -216,7 +216,36 @@ export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
       receipt: "receipt",
     }),
     createEntry: async () => ({}) as never,
-    deleteEntry: async () => undefined,
+    deleteEntry: async () => 2,
+    listTrash: async () => ({
+      items: [],
+      total: 0,
+      cleanup: "enabled",
+      now: "2026-01-01T00:00:00.000Z",
+    }),
+    restoreTrashEntry: async () => ({
+      entry: { ...draftEntry, model: { kind: "collection", key: draftEntry.model.key } },
+      warnings: [],
+    }),
+    purgeTrashEntry: async () => undefined,
+    reviewTrashGroup: async () => ({
+      reviewId: "review",
+      action: "empty",
+      total: 0,
+      expiresAt: "2026-01-01T00:15:00.000Z",
+    }),
+    confirmTrashGroup: async () => ({ groupId: "trash-group" }),
+    recoverTrashGroup: async () => ({ groupId: "trash-group" }),
+    loadTrashGroup: async () => ({
+      groupId: "trash-group",
+      action: "empty",
+      completed: 0,
+      total: 0,
+      closedAt: null,
+      build: null,
+      items: [],
+      counts: { pending: 0, moved: 0, restored: 0, purged: 0, skipped: 0, failed: 0 },
+    }),
     loadEntry: async () => draftEntry,
     listEntries: async (modelKey) =>
       modelKey === "home"

@@ -16,7 +16,7 @@ import type {
   ReferenceImpactAcknowledgment,
   UnpublishContentEntryCommand,
 } from "@lacecms/application";
-import { DomainError } from "@lacecms/domain";
+import { DomainError, LaceError } from "@lacecms/domain";
 import type { ContentEntry } from "@lacecms/domain";
 import {
   publicationBuildStatements,
@@ -512,6 +512,7 @@ export function removalGuardResult(
         );
       return JSON.parse(miss.responseJson) as ContentEntry;
     case "missing":
+      if (action === "delete") throw new LaceError("NOT_FOUND", "Content entry does not exist.");
       throw new DomainError("CONTENT_INVALID_STATE", "Content entry does not exist.");
     case "forbidden":
       throw new DomainError("AUTHORIZATION_DENIED", "Content operation is not permitted.");

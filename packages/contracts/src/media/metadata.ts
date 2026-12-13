@@ -104,6 +104,7 @@ export const mediaUsageLocationSchema = v.variant("source", [
 ]);
 export const mediaUsageEntrySchema = v.strictObject({
   entryId: identifierSchema,
+  inTrash: v.optional(v.literal(true)),
   locations: v.pipe(v.array(mediaUsageLocationSchema), v.minLength(1)),
   modelKey: identifierSchema,
   slug: v.optional(identifierSchema),

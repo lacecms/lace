@@ -411,9 +411,11 @@ export function createCloudflareRuntime(
     settings.publicationQueue,
     logger,
   );
+  const trashGroups = new EntryTrashGroupUseCases(clock, repository.trashGroups, trashQueue.notify);
   const app = createLaceApp({
     publicationGroups: publication.access,
     ...services.appInput,
+    trashGroups,
     ...(settings.reservedPreviewHostname && {
       reservedPreviewHostname: settings.reservedPreviewHostname,
     }),
@@ -438,7 +440,7 @@ export function createCloudflareRuntime(
   });
   return Object.freeze({
     trash,
-    trashGroups: new EntryTrashGroupUseCases(clock, repository.trashGroups, trashQueue.notify),
+    trashGroups,
     trashQueue,
     maintainTrash: async () => {
       await trashMaintenance.advanceDueGroup();

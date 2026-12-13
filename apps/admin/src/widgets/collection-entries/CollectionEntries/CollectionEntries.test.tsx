@@ -298,7 +298,7 @@ test("column headers sort on the server and expose the direction", async () => {
 
 test("search updates the URL after a pause and deletion returns focus to the heading", async () => {
   const user = userEvent.setup();
-  const deleteEntry = vi.fn(async () => undefined);
+  const deleteEntry = vi.fn(async () => 3);
   const draftLaunch = {
     ...changedEntry,
     publishedAt: undefined,
@@ -371,7 +371,7 @@ test("row menus offer only permitted actions", async () => {
 
 test("an admin deletes a published row only after typing its title and cancel returns focus", async () => {
   const user = userEvent.setup();
-  const deleteEntry = vi.fn(async () => undefined);
+  const deleteEntry = vi.fn(async () => 3);
   renderRoute(
     "/content/posts",
     admin,

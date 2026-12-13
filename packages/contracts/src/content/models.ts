@@ -79,14 +79,16 @@ function hasMatchingBlockDefinitions<
   );
 }
 
+export const collectionModelRouteSchema = v.strictObject({
+  kind: v.literal("collection"),
+  key: identifierSchema,
+  /** Absent for a route-less collection. */
+  route: v.optional(v.string()),
+});
+
 export const contentModelRouteSchema = v.union([
   v.strictObject({ kind: v.literal("page"), key: identifierSchema, path: v.string() }),
-  v.strictObject({
-    kind: v.literal("collection"),
-    key: identifierSchema,
-    /** Absent for a route-less collection. */
-    route: v.optional(v.string()),
-  }),
+  collectionModelRouteSchema,
   v.strictObject({ kind: v.literal("global"), key: identifierSchema }),
 ]);
 

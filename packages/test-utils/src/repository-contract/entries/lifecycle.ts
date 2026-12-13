@@ -346,6 +346,7 @@ contract("guards deletions by draft revision and publication identity", async (r
 
   await expect(remove(1, 24, "guarded-post-published")).resolves.toEqual({
     status: "deleted",
+    revision: 2,
     eventId: published.eventId,
     targetVersion: version + 1,
   });
@@ -368,7 +369,7 @@ contract("guards deletions by draft revision and publication identity", async (r
     publishedSnapshotId: "guarded-post-published",
     targetVersion: version + 1,
   });
-  await expect(remove(1, 25)).rejects.toMatchObject({ code: "CONTENT_INVALID_STATE" });
+  await expect(remove(1, 25)).rejects.toMatchObject({ code: "NOT_FOUND" });
 
   await repository.create({
     entry: entry("draft-only", "posts", { updatedAt: 30 }),

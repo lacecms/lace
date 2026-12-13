@@ -9,12 +9,13 @@ import {
   referenceTargetStatusesSchema,
   resolveReferenceTargetsRequestSchema,
 } from "@lacecms/contracts";
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono } from "hono";
 import { resolver } from "hono-openapi";
 import * as v from "valibot";
 import type { RouteContext } from "../composition/route-context.js";
 import { v1Routes } from "../routing/v1-routes.js";
-import { invalid, response } from "../shared/http.js";
+import { response } from "../shared/http.js";
+import { requireJsonSyntax, strictQuery } from "../shared/request.js";
 import {
   authenticationFailure,
   authorizationFailure,
@@ -25,18 +26,6 @@ import {
 } from "../shared/openapi.js";
 
 const { referenceTargets, resolveReferenceTargets, referenceImpact } = v1Routes.content;
-
-function strictQuery(entries: Record<string, unknown>): MiddlewareHandler {
-  return async (context, next) => {
-    const seen = new Set<string>();
-    for (const key of new URL(context.req.url).searchParams.keys()) {
-      if (seen.has(key) || !Object.hasOwn(entries, key))
-        invalid("Duplicate or unsupported query parameter.");
-      seen.add(key);
-    }
-    await next();
-  };
-}
 
 export function createReferenceRoutes({ actors, capabilities }: RouteContext) {
   return new Hono()
@@ -77,7 +66,7 @@ export function createReferenceRoutes({ actors, capabilities }: RouteContext) {
       describePolicy(resolveReferenceTargets, {
         summary: "Resolve up to 200 distinct reference target IDs",
         description:
-          "Requires a browser session with content:read. Missing IDs have no title and globals are ineligible.",
+          "Requires a browser session with content:read. Missing IDs have no title. A retained ID is marked inTrash only for writers. Globals are ineligible.",
         tags: ["admin"],
         requestBody: {
           content: {
@@ -98,22 +87,15 @@ export function createReferenceRoutes({ actors, capabilities }: RouteContext) {
           ...validationFailure(),
         },
       }),
+      actors.authenticate,
+      requireJsonSyntax,
       validate("json", resolveReferenceTargetsRequestSchema),
       async (context) => {
         const targets = await capabilities.references.resolve(
           await actors.actor(context),
           context.req.valid("json").ids,
         );
-        // TR13 exposes the retained selection marker in the REST contract.
-        return response(
-          referenceTargetStatusesSchema,
-          Object.fromEntries(
-            Object.entries(targets).map(([id, target]) => [
-              id,
-              target.state === "missing" ? { id, state: "missing" } : target,
-            ]),
-          ),
-        );
+        return response(referenceTargetStatusesSchema, targets);
       },
     )
     .on(

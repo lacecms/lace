@@ -10,6 +10,7 @@ import {
   resolveExpectedRevision,
 } from "@lacecms/contracts";
 import * as v from "valibot";
+import type { MiddlewareHandler } from "hono";
 import { invalid, parse } from "./http.js";
 
 export function pagination(request: Request): {
@@ -45,6 +46,28 @@ export async function optionalJsonBody(request: Request): Promise<unknown> {
   } catch {
     invalid("The request body must contain valid JSON.");
   }
+}
+
+// Hono caches the parsed body for the schema validator. Keep syntax errors in the 422 envelope.
+export const requireJsonSyntax: MiddlewareHandler = async (context, next) => {
+  try {
+    await context.req.json();
+  } catch {
+    invalid("The request body must contain valid JSON.");
+  }
+  await next();
+};
+
+export function strictQuery(entries: Record<string, unknown>): MiddlewareHandler {
+  return async (context, next) => {
+    const seen = new Set<string>();
+    for (const key of new URL(context.req.url).searchParams.keys()) {
+      if (seen.has(key) || !Object.hasOwn(entries, key))
+        invalid("Duplicate or unsupported query parameter.");
+      seen.add(key);
+    }
+    await next();
+  };
 }
 
 export function revision(

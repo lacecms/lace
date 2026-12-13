@@ -45,6 +45,9 @@ export const errorCodeSchema = v.picklist([
   "PAYLOAD_TOO_LARGE",
   "RATE_LIMITED",
   "RESET_INVALID",
+  "TRASH_REVIEW_EXPIRED",
+  "TRASH_REVIEW_CHANGED",
+  "TRASH_REQUEST_KEY_CONFLICT",
   "VALIDATION_FAILED",
   ...previewFailureReasons,
 ]);

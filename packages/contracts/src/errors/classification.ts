@@ -32,6 +32,9 @@ export type TransportErrorCode =
   | "PAYLOAD_TOO_LARGE"
   | "RATE_LIMITED"
   | "RESET_INVALID"
+  | "TRASH_REVIEW_EXPIRED"
+  | "TRASH_REVIEW_CHANGED"
+  | "TRASH_REQUEST_KEY_CONFLICT"
   | PreviewFailureReason;
 
 type MappedErrorCode = Exclude<LaceErrorCode, "INTERNAL_ERROR">;
@@ -162,6 +165,18 @@ const errorMappings = {
         : {},
   },
   RESET_INVALID: { status: 410, message: "The password reset link is invalid or has expired." },
+  TRASH_REVIEW_EXPIRED: {
+    status: 409,
+    message: "The Trash review is unavailable. Review the selection again.",
+  },
+  TRASH_REVIEW_CHANGED: {
+    status: 409,
+    message: "The reviewed Trash selection has changed. Review it again.",
+  },
+  TRASH_REQUEST_KEY_CONFLICT: {
+    status: 409,
+    message: "This request key was already used with a different Trash confirmation.",
+  },
   VALIDATION_FAILED: { status: 422, message: "The request did not satisfy the API contract." },
   PREVIEW_CONFIGURATION_UNAVAILABLE: {
     status: 503,

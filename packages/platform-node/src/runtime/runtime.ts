@@ -664,9 +664,11 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
           reason: "PREVIEW_PROVIDER_UNAVAILABLE",
         }),
     });
+  const trashGroups = new EntryTrashGroupUseCases(clock, repository.trashGroups);
   const app = createLaceApp({
     ...services.appInput,
     publicationGroups: repository.publicationGroups,
+    trashGroups,
     ...(input.defer && { defer: input.defer }),
     ...(input.settings.reservedPreviewHostname && {
       reservedPreviewHostname: input.settings.reservedPreviewHostname,
@@ -697,7 +699,7 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
   let nextTrashCleanup = 0;
   return Object.freeze({
     trash,
-    trashGroups: new EntryTrashGroupUseCases(clock, repository.trashGroups),
+    trashGroups,
     advanceTrashGroups: () => trashMaintenance.advanceDueGroup(),
     maintainTrash: async () => {
       const now = clock.now();

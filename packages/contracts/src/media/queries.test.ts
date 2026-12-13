@@ -81,7 +81,11 @@ describe("admin entry list contracts", () => {
         },
         detail.url,
       ),
-    ).toEqual({ ...detail, usageCount: 2 });
+    ).toEqual({
+      ...detail,
+      usageCount: 2,
+      usage: [...detail.usage, { ...detail.usage[0], entryId: "retained", inTrash: true }],
+    });
     expect(v.safeParse(mediaMetadataSchema, { ...detail, usage: undefined }).success).toBe(false);
 
     const { usage: _usage, ...metadata } = detail;

@@ -97,7 +97,7 @@
     "shared": [],
     "adapters": ["shared"],
     "fixtures": [],
-    "delivery": [],
+    "delivery": ["shared"],
     "errors": [],
     "visibility": [],
     "filters": [],

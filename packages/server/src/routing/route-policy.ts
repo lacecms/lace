@@ -43,6 +43,7 @@ export interface RoutePolicy<
   readonly path: Path;
   readonly auth: Auth;
   readonly bodyLimit: "default" | "media-upload";
+  readonly noStore?: true;
   readonly rateLimit: SensitiveRequestLimit | "namespace" | undefined;
   readonly mcpOperation?: (typeof mcpContentOperations)[keyof typeof mcpContentOperations];
 }
@@ -55,7 +56,7 @@ export function defineRoute<
   method: Method,
   path: Path,
   auth: Auth,
-  options: Partial<Pick<RoutePolicy, "bodyLimit" | "rateLimit" | "mcpOperation">> = {},
+  options: Partial<Pick<RoutePolicy, "bodyLimit" | "rateLimit" | "mcpOperation" | "noStore">> = {},
 ): RoutePolicy<Path, Auth, Method> {
   return Object.freeze({
     method,

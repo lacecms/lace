@@ -273,6 +273,7 @@ export interface ContentCommandResult {
 }
 
 export interface DeleteContentEntryResult extends ContentCommandResult {
+  readonly revision: number;
   readonly eventId?: string;
   readonly targetVersion?: number;
 }

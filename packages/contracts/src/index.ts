@@ -61,6 +61,17 @@ export { contentMetadataOpenApi } from "./openapi/field-openapi.js";
 export * from "./content/links.js";
 export * from "./content/publication-groups.js";
 export * from "./content/trash-groups.js";
+export {
+  purgeTrashEntryRequestSchema,
+  restoreTrashEntryRequestSchema,
+  restoreTrashEntryResultSchema,
+  trashListPageSchema,
+  trashListQuerySchema,
+  trashRevisionHeaderSchema,
+  type RestoreTrashEntryResultDto,
+  type TrashListPageDto,
+  type TrashListQueryDto,
+} from "./content/trash.js";
 export * from "./content/references.js";
 export * from "./content/entries.js";
 export * from "./content/entry-requests.js";

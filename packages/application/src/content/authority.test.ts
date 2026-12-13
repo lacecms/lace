@@ -320,7 +320,7 @@ test("browser deletion keeps unpublished-versus-published permission checks", as
         load: async () => entry,
         delete: async (input) => {
           deleted.push(input);
-          return { status: "deleted" };
+          return { status: "deleted", revision: 2 };
         },
       }),
     });

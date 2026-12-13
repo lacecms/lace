@@ -211,7 +211,11 @@ export class D1EntryCommands extends D1RepositoryBase implements ContentEntryCom
     const result = await this.executeMove(input);
     if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
     const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
-    return { status: "deleted", ...(build?.eventId === undefined ? {} : build) };
+    return {
+      status: "deleted",
+      revision: input.expectedRevision + 1,
+      ...(build?.eventId === undefined ? {} : build),
+    };
   }
 
   public async moveToTrash(input: MoveToTrashCommand) {

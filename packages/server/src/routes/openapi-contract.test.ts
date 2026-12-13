@@ -176,6 +176,64 @@ test("entry detail and draft mutations document the same revision tag", async ()
   }
 });
 
+test("Trash operations document the Undo revision and the guarded session commands", async () => {
+  const { doc } = await generated();
+  const move = operationOf(doc, "DELETE", "/api/v1/admin/entries/:entryId");
+  expect(move?.responses?.["204"]?.headers?.["Trash-Revision"]?.schema).toMatchObject({
+    type: "string",
+    pattern: expect.any(String),
+  });
+  const list = operationOf(doc, "GET", "/api/v1/admin/trash");
+  expect(list?.parameters?.map(({ name }) => name).sort()).toEqual([
+    "cursor",
+    "limit",
+    "modelKey",
+    "q",
+  ]);
+  for (const [method, suffix, required] of [
+    ["POST", "/:entryId/restore", ["expectedRevision"]],
+    ["DELETE", "/:entryId", ["expectedRevision", "confirmation"]],
+  ] as const) {
+    const operation = operationOf(doc, method, "/api/v1/admin/trash" + suffix);
+    expect(operation?.security).toEqual([{ session: [] }]);
+    expect(operation?.requestBody?.content?.["application/json"]?.schema).toMatchObject({
+      additionalProperties: false,
+      required,
+      properties: { expectedRevision: { minimum: 1, maximum: Number.MAX_SAFE_INTEGER } },
+    });
+    expect(Object.keys(operation?.responses ?? {})).toEqual(
+      expect.arrayContaining(["401", "403", "404", "409", "422"]),
+    );
+  }
+});
+
+test("Trash groups document session scope, request key headers and bounded continuation", async () => {
+  const { doc } = await generated();
+  const path = "/api/v1/admin/trash/groups";
+  for (const [method, target, status] of [
+    ["POST", "/api/v1/admin/trash/reviews", "200"],
+    ["POST", path, "202"],
+    ["GET", path, "200"],
+    ["GET", `${path}/:groupId`, "200"],
+  ] as const) {
+    const operation = operationOf(doc, method, target);
+    expect(operation?.security).toEqual([{ session: [] }]);
+    expect(operation?.responses?.[status]?.content?.["application/json"]?.schema).toBeDefined();
+    if (target === path) {
+      expect(operation?.parameters).toEqual([
+        expect.objectContaining({ name: "idempotency-key", in: "header", required: true }),
+      ]);
+    }
+  }
+  const status = operationOf(doc, "GET", `${path}/:groupId`);
+  expect(
+    status?.parameters
+      ?.filter(({ in: location }) => location === "query")
+      .map(({ name }) => name)
+      .sort(),
+  ).toEqual(["cursor", "limit"]);
+});
+
 test("protected list operations document the common pagination contract", async () => {
   const { doc } = await generated();
   for (const path of [

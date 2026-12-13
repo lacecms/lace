@@ -79,13 +79,13 @@ Each numbered section is one implementation session for `add-entry-trash`. For a
 
 ## 13. TR13 — Single-entry REST API and Trash list
 
-- [ ] 13.1 Implement strict DTOs, Hono routes and typed admin client methods for the Trash list, single move, restore and permanent deletion, including the `Trash-Revision` header and retained media and reference markers per rest-contracts. Enforce session, origin and no-store rules. Test both runtimes for malformed requests, incorrect titles, stale revisions, permissions and private data. Run `pnpm openapi:generate` and `pnpm openapi:check`.
+- [x] 13.1 Implement strict DTOs, Hono routes and typed admin client methods for the Trash list, single move, restore and permanent deletion, including the `Trash-Revision` header and retained media and reference markers per rest-contracts. Enforce session, origin and no-store rules. Test both runtimes for malformed requests, incorrect titles, stale revisions, permissions and private data. Run `pnpm openapi:generate` and `pnpm openapi:check`.
 
 **Session checkpoint** — The generated API and typed client agree on browsing, moving, restoring and purging a single entry.
 
 ## 14. TR14 — Bulk REST API and result recovery
 
-- [ ] 14.1 Implement strict DTOs, Hono routes and typed admin client methods for review, confirmation, group status and recovery by request key per rest-contracts. Enforce session, origin and no-store rules. Test both runtimes for invalid selections, expired reviews, mismatched confirmations, cross-actor access, lost responses and conflicting replays. Run `pnpm openapi:generate` and `pnpm openapi:check`.
+- [x] 14.1 Implement strict DTOs, Hono routes and typed admin client methods for review, confirmation, group status and recovery by request key per rest-contracts. Enforce session, origin and no-store rules. Test both runtimes for invalid selections, expired reviews, mismatched confirmations, cross-actor access, lost responses and conflicting replays. Run `pnpm openapi:generate` and `pnpm openapi:check`.
 
 **Session checkpoint** — The submitting user can recover the same group after a lost response. Other accounts cannot read it.
 

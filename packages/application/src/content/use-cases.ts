@@ -12,6 +12,7 @@ import {
   toBlockMetadata,
   detachFieldMedia,
   FIELD_KEY_SOURCE,
+  LaceError,
   sha256CanonicalJson,
 } from "@lacecms/content";
 import type { JsonValue } from "@lacecms/content";
@@ -620,9 +621,10 @@ export class ContentUseCases {
   public async delete(
     input: DeleteContentEntryUseCaseInput,
     observer?: ContentMutationObserver,
-  ): Promise<void> {
+  ): Promise<number> {
     authorizeContentOperation(input.actor, "delete");
-    const entry = await this.entry(input.entryId);
+    const entry = await this.dependencies.content.load({ entryId: input.entryId });
+    if (entry === null) throw new LaceError("NOT_FOUND", "Content entry does not exist.");
     const result = await this.dependencies.content.delete(
       prepareTrashMove(
         input.actor,
@@ -633,6 +635,7 @@ export class ContentUseCases {
       ),
     );
     observeContentMutation(observer, "delete", entry, result);
+    return result.revision;
   }
 
   private async entry(entryId: ContentEntryId): Promise<ContentEntry> {

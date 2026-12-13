@@ -83,12 +83,11 @@ export interface MediaDetailDtoSource extends MediaMetadataDtoSource {
 
 /** Maps a media item and its usage without exposing storage or snapshot identities. */
 export function toMediaDetailDto(media: MediaDetailDtoSource, url: string): MediaDetailDto {
-  // TR13 exposes retained owners in the REST contract.
-  const usage = media.usage.filter((entry) => entry.inTrash !== true);
   return {
     ...toMediaMetadataDto(media, url),
-    usage: usage.map((entry) => ({
+    usage: media.usage.map((entry) => ({
       entryId: entry.entryId,
+      ...(entry.inTrash === undefined ? {} : { inTrash: entry.inTrash }),
       locations: entry.locations.map((location) =>
         location.source === "field"
           ? { field: location.field, source: "field" as const, states: [...location.states] }

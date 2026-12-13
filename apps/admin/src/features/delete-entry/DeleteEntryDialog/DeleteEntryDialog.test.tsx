@@ -41,7 +41,7 @@ test("deletes a draft-only entry after one confirmation and keeps failures visib
   const deleteEntry = vi
     .fn()
     .mockRejectedValueOnce(new AdminClientError({ message: "Draft changed.", status: 409 }))
-    .mockResolvedValueOnce(undefined);
+    .mockResolvedValueOnce(5);
   renderInRouter(<Harness onDeleted={onDeleted} />, { client: stubClient({ deleteEntry }) });
 
   await user.click(await screen.findByRole("button", { name: "Open delete" }));
@@ -65,7 +65,7 @@ test("deletes a draft-only entry after one confirmation and keeps failures visib
 
 test("a published entry is deleted only after its saved title is typed exactly", async () => {
   const user = userEvent.setup();
-  const deleteEntry = vi.fn(async () => undefined);
+  const deleteEntry = vi.fn(async () => 5);
   renderInRouter(<Harness published />, { client: stubClient({ deleteEntry }) });
 
   await user.click(await screen.findByRole("button", { name: "Open delete" }));
@@ -94,7 +94,7 @@ test("a published entry is deleted only after its saved title is typed exactly",
 
 test("cancelling sends no request, clears the typed title, and returns focus to the opener", async () => {
   const user = userEvent.setup();
-  const deleteEntry = vi.fn(async () => undefined);
+  const deleteEntry = vi.fn(async () => 5);
   renderInRouter(<Harness published />, { client: stubClient({ deleteEntry }) });
 
   const opener = await screen.findByRole("button", { name: "Open delete" });
@@ -134,7 +134,7 @@ test("deletion submits only the current acknowledged impact after a refresh or c
         status: 409,
       });
     })
-    .mockResolvedValueOnce(undefined);
+    .mockResolvedValueOnce(5);
   const { queryClient } = renderInRouter(<Harness published />, {
     client: stubClient({
       deleteEntry,

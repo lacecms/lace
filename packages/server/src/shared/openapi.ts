@@ -61,6 +61,10 @@ export function conflictFailure(description: string): { readonly 409: EnvelopeRe
   return { 409: envelopeResponse(description) };
 }
 
+export function notFoundFailure(): { readonly 404: EnvelopeResponse } {
+  return { 404: envelopeResponse("The requested resource was not found (NOT_FOUND)") };
+}
+
 /** A missing or rejected credential. */
 export function authenticationFailure(): { readonly 401: EnvelopeResponse } {
   return { 401: envelopeResponse("Authentication required (AUTHENTICATION_REQUIRED)") };

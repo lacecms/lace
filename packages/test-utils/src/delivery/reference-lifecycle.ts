@@ -254,7 +254,7 @@ export async function assertReferenceLifecycleRest(
     await call("POST", `${picker}/resolve`, 200, { ids: [alpha.id, beta.id] }),
   );
   expect(statuses).toMatchObject({
-    [alpha.id]: { id: alpha.id, state: "missing" },
+    [alpha.id]: { id: alpha.id, state: "missing", inTrash: true },
     [beta.id]: { state: "unpublished", title: "Beta" },
   });
   const repaired = v.parse(adminContentEntrySchema, await call("GET", entry(beta.id), 200));

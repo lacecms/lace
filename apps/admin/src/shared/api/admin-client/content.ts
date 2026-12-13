@@ -5,6 +5,7 @@ import {
   contentModelListSchema,
   publishContentEntryResultSchema,
   unpublishContentEntryResultSchema,
+  trashRevisionHeaderSchema,
   type ContentBlockDto,
   type SeoInputDto,
 } from "@lacecms/contracts";
@@ -18,7 +19,14 @@ import {
   referenceImpactPageSchema,
   type ReferenceImpactAcknowledgmentDto,
 } from "@lacecms/contracts";
-import { request, postJson, parse, type Fetcher } from "../admin-transport.js";
+import {
+  AdminClientError,
+  request,
+  requestExchange,
+  postJson,
+  parse,
+  type Fetcher,
+} from "../admin-transport.js";
 import type { AdminClient, EntryListQuery } from "../admin-client-types.js";
 
 export function contentClient(fetcher: Fetcher) {
@@ -133,15 +141,22 @@ export function contentClient(fetcher: Fetcher) {
       linkImpact?: LinkImpactAcknowledgmentDto,
       referenceImpact?: ReferenceImpactAcknowledgmentDto,
     ) => {
-      await request(fetcher, `/api/v1/admin/entries/${encodeURIComponent(entryId)}`, {
-        body: JSON.stringify({
-          expectedRevision,
-          ...(linkImpact === undefined ? {} : { linkImpact }),
-          ...(referenceImpact === undefined ? {} : { referenceImpact }),
-        }),
-        headers: { "content-type": "application/json" },
-        method: "DELETE",
-      });
+      const exchange = await requestExchange(
+        fetcher,
+        `/api/v1/admin/entries/${encodeURIComponent(entryId)}`,
+        {
+          body: JSON.stringify({
+            expectedRevision,
+            ...(linkImpact === undefined ? {} : { linkImpact }),
+            ...(referenceImpact === undefined ? {} : { referenceImpact }),
+          }),
+          headers: { "content-type": "application/json" },
+          method: "DELETE",
+        },
+      );
+      if (exchange.status !== 204)
+        throw new AdminClientError({ message: "The Lace API returned an invalid response." });
+      return parse(trashRevisionHeaderSchema, exchange.headers.get("Trash-Revision"));
     },
     loadEntry: async (entryId: string) =>
       parse(

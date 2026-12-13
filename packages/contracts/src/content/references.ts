@@ -36,7 +36,12 @@ const referenceTargetSchema = v.variant("state", [
 ]);
 export const referenceTargetStatusSchema = v.union([
   referenceTargetSchema,
-  v.strictObject({ id: linkTargetIdSchema, state: v.picklist(["missing", "ineligible"]) }),
+  v.strictObject({
+    id: linkTargetIdSchema,
+    state: v.literal("missing"),
+    inTrash: v.optional(v.literal(true)),
+  }),
+  v.strictObject({ id: linkTargetIdSchema, state: v.literal("ineligible") }),
 ]);
 export const referenceTargetPageSchema = v.strictObject({
   items: v.pipe(v.array(referenceTargetSchema), v.maxLength(50)),

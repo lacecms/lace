@@ -15,6 +15,7 @@ import { settingsClient } from "./admin-client/settings.js";
 import { mediaClient } from "./admin-client/media.js";
 import { publicationClient } from "./admin-client/publication.js";
 import { contentClient } from "./admin-client/content.js";
+import { trashClient } from "./admin-client/trash.js";
 import {
   type AdminClient,
   type EntryListQuery,
@@ -136,6 +137,7 @@ export function createAdminClient(injected?: Fetcher, uploader?: MediaUploader):
     ...settingsClient(fetcher),
     ...publicationClient(fetcher),
     ...contentClient(fetcher),
+    ...trashClient(fetcher),
     ...mediaClient(fetcher, upload),
   });
 }

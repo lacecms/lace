@@ -1,4 +1,4 @@
-// Directory dependencies: shared ← adapters; adapters, delivery, fixtures, shared,
+// Directory dependencies: shared ← adapters, delivery; adapters, delivery, fixtures, shared,
 // visibility ← repository-contract ← security-contract; errors; filters.
 export const packageName = "@lacecms/test-utils";
 export { assertAtomicCheckpoints, assertQueryPlanUsesIndex } from "./shared/assertions.js";
@@ -17,6 +17,8 @@ export {
   assertReferenceLifecycleRest,
   referenceLifecycleConfig,
 } from "./delivery/reference-lifecycle.js";
+export { assertEntryTrashRest, trashRestConfig } from "./delivery/entry-trash.js";
+export { assertTrashGroupsRest, trashGroupRestConfig } from "./delivery/trash-groups.js";
 export { readAllBuildContentPages, readCompleteBuildExport } from "./delivery/build-export.js";
 export type {
   BuildExportHttpResponse,

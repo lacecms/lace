@@ -56,7 +56,7 @@ test("observes resolved entries and committed build receipts without changing co
       },
       delete: async ({ entryId, expectedPublishedSnapshotId }) => {
         entries.delete(entryId);
-        return { status: "deleted", ...(expectedPublishedSnapshotId ? receipt : {}) };
+        return { status: "deleted", revision: 2, ...(expectedPublishedSnapshotId ? receipt : {}) };
       },
     }),
   });
@@ -93,14 +93,12 @@ test("observes resolved entries and committed build receipts without changing co
   });
   replay = true;
   expect((await cases.unpublish(unpublish, observed)).build).toEqual({ status: "not-dispatched" });
-  await expect(
-    cases.delete({ ...input, entryId: duplicate.id }, observed),
-  ).resolves.toBeUndefined();
+  await expect(cases.delete({ ...input, entryId: duplicate.id }, observed)).resolves.toBe(2);
   replay = false;
   await cases.publish(input, () => {
     throw new Error("Diagnostic observer failure");
   });
-  await expect(cases.delete(input, observed)).resolves.toBeUndefined();
+  await expect(cases.delete(input, observed)).resolves.toBe(2);
   expect(observed.mock.calls.map(([value]) => value)).toEqual([
     { ...identity, operation: "create" },
     { ...identity, operation: "duplicate", entryId: duplicate.id },
