@@ -110,7 +110,7 @@ test("Worker configuration enables Better Auth compatibility and declares recove
   expect(config.d1_databases).toEqual([expect.objectContaining({ binding: "DB" })]);
   expect(config.r2_buckets).toEqual([expect.objectContaining({ binding: "MEDIA" })]);
   expect(config.assets).toMatchObject({ binding: "ASSETS", run_worker_first: true });
-  expect(config.triggers.crons).toEqual(["* * * * *"]);
+  expect(config.triggers.crons).toEqual(["* * * * *", "*/3 * * * *"]);
   expect(Object.keys(config.vars)).toEqual(["LACE_PUBLIC_BASE_URL"]);
 });
 

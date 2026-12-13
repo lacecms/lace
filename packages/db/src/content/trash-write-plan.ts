@@ -27,6 +27,10 @@ export interface TrashModelBaseline {
   readonly projectionHash: string;
 }
 
+type TrashRestoreWrite = Omit<RestoreTrashEntryCommand, "restoredBy"> & {
+  readonly restoredBy: Pick<RestoreTrashEntryCommand["restoredBy"], "id" | "authority">;
+};
+
 const outcomes = {
   forbidden: 2,
   missing: 3,
@@ -41,7 +45,7 @@ type TrashMiss = keyof typeof outcomes;
 const retainedDraft = `from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
   where e.id=? and ${retainedEntrySql("e")}`;
 
-export function trashRestoreModelQuery(input: RestoreTrashEntryCommand): WritePlanSql {
+export function trashRestoreModelQuery(input: TrashRestoreWrite): WritePlanSql {
   const authority = trashSessionAuthority(input.restoredBy, ["content:write"]);
   return {
     sql: `select e.model_key ${retainedDraft} and d.revision=? and ${authority.sql}`,
@@ -107,8 +111,9 @@ function trashTransition(guard: WritePlanGuard): readonly WritePlanStatement[] {
 }
 
 export function restoreTrashWritePlan(
-  input: RestoreTrashEntryCommand,
+  input: TrashRestoreWrite,
   model: { readonly key: string; readonly baseline: TrashModelBaseline } | undefined,
+  includeDraft = true,
 ) {
   const compatible =
     model?.baseline.kind !== "collection"
@@ -151,31 +156,44 @@ export function restoreTrashWritePlan(
         params: [input.restoredAt, input.entryId, ...guard.params],
         expectedChanges: 1,
       },
-      {
-        slot: "draft",
-        sql: `${SNAPSHOT_COLUMNS_SQL} where s.id=${draftId} and ${guard.sql}`,
-        params: [input.entryId, ...guard.params],
-      },
-      {
-        slot: "blocks",
-        sql: `${BLOCK_COLUMNS_SQL} where snapshot_id=${draftId} and ${guard.sql} order by position`,
-        params: [input.entryId, ...guard.params],
-      },
-      {
-        slot: "warnings",
-        sql: `select r.source_key,r.area,r.field_path,r.target_entry_id
-          from content_entry_link_references r left join content_entries target
-            on target.id=r.target_entry_id and ${activeEntrySql("target")}
-          where r.snapshot_id=${draftId} and r.purpose='reference' and target.id is null and ${guard.sql}
-          order by r.source_key,r.area,r.field_path`,
-        params: [input.entryId, ...guard.params],
-      },
+      ...(includeDraft
+        ? [
+            {
+              slot: "draft",
+              sql: `${SNAPSHOT_COLUMNS_SQL} where s.id=${draftId} and ${guard.sql}`,
+              params: [input.entryId, ...guard.params],
+            },
+            {
+              slot: "blocks",
+              sql: `${BLOCK_COLUMNS_SQL} where snapshot_id=${draftId} and ${guard.sql} order by position,rowid`,
+              params: [input.entryId, ...guard.params],
+            },
+            {
+              slot: "warnings",
+              sql: trashRestoreWarningsSql(draftId, guard.sql),
+              params: [input.entryId, ...guard.params],
+            },
+          ]
+        : []),
     ],
     Number.MAX_SAFE_INTEGER - 1,
   );
 }
 
-function deleteRetainedEntry(
+/** Prefix the stored field pointer with its location in the restored draft. */
+export function trashRestoreWarningsSql(snapshot: string, guard = "1") {
+  return `select (case when r.area='fields' then '/fields' else '/blocks/' ||
+    (case when b.block_key is null then -1 else (select count(*) from content_blocks prior
+      where prior.snapshot_id=b.snapshot_id and (prior.position,prior.rowid)<(b.position,b.rowid)) end) || '/data' end) ||
+    r.field_path as path,r.target_entry_id as targetId,'unavailable-reference' as reason
+    from content_entry_link_references r left join content_entries target
+      on target.id=r.target_entry_id and ${activeEntrySql("target")}
+    left join content_blocks b on b.snapshot_id=r.snapshot_id and b.block_key=r.source_key and r.area='data'
+    where r.snapshot_id=${snapshot} and r.purpose='reference' and target.id is null and ${guard}
+    order by r.source_key,r.area,r.field_path`;
+}
+
+export function deleteRetainedEntry(
   entryId: string,
   guard: WritePlanGuard,
 ): readonly WritePlanStatement[] {
@@ -205,6 +223,11 @@ export function purgeTrashWritePlan(input: PurgeTrashEntryCommand) {
     ],
     (guard) => deleteRetainedEntry(input.entryId, guard),
   );
+}
+
+/** The group fence supplies reviewed consent and the exact durable membership. */
+export function purgeReviewedTrashWritePlan(input: TrashEntryRevision, authority: WritePlanSql) {
+  return trashWritePlan(input, authority, [], (guard) => deleteRetainedEntry(input.entryId, guard));
 }
 
 export function purgeDueTrashWritePlan(input: PurgeDueTrashEntryCommand) {

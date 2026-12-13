@@ -41,6 +41,7 @@ export class EntryTrashGroupUseCases {
   public constructor(
     private readonly clock: Clock,
     private readonly groups: TrashReviewPort & TrashGroupReadPort,
+    private readonly onAdmitted?: (groupId: string) => Promise<void>,
   ) {}
 
   public async review(actor: Actor, scope: TrashReviewScope) {
@@ -55,7 +56,9 @@ export class EntryTrashGroupUseCases {
 
   public async confirm(actor: Actor, input: ConfirmTrashGroup) {
     const access = groupScope(actor);
-    return this.groups.admitTrashGroup(access, input, this.clock.now());
+    const result = await this.groups.admitTrashGroup(access, input, this.clock.now());
+    if (result.status === "accepted") await this.onAdmitted?.(result.groupId);
+    return result;
   }
 
   public async recover(actor: Actor, requestKey: string) {

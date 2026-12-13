@@ -35,6 +35,7 @@ import { BUMP_INTERNAL_LINK_GRAPH_SQL } from "../links/statements.js";
 import { PUBLICATION_IDEMPOTENCY_TTL_MS } from "../shared/limits.js";
 import type {
   WritePlan,
+  WritePlanGuard,
   WritePlanResult,
   WritePlanSql,
   WritePlanStatement,
@@ -371,59 +372,83 @@ export function deleteEntryWritePlan(
   assertRemovalBuild(input, expectedPublished);
   return {
     ...guard,
-    statements: (g) => {
-      const s: WritePlanStatement[] = [];
-      if (expectedPublished !== null) {
-        s.push({
-          checkpoint: "delete.route",
-          sql: `delete from published_routes where entry_id=? and ${g.sql}`,
-          params: [input.entryId, ...g.params],
-        });
-      }
-      s.push(
+    statements: (g) =>
+      moveTrashStatements(
         {
-          checkpoint: "trash.membership",
-          sql: `update entry_trash_state set version=version+1 where singleton_key=1 and ${g.sql}`,
-          params: g.params,
-          expectedChanges: 1,
+          entryId: input.entryId,
+          actorId: input.deletedBy.id,
+          deletedAt: input.deletedAt,
+          purgeAt,
         },
-        {
-          checkpoint: "trash.draft",
-          sql: `update content_snapshots set revision=revision+1
-            where id=(select draft_snapshot_id from content_entries where id=?) and ${g.sql}`,
-          params: [input.entryId, ...g.params],
-          expectedChanges: 1,
-        },
-        {
-          sql: `update content_link_state set revision=revision+1 where singleton_key=1 and ${g.sql}`,
-          params: g.params,
-          expectedChanges: 1,
-        },
-        {
-          checkpoint: "delete.entry",
-          sql: `update content_entries set published_snapshot_id=null, deleted_at=?, deleted_by=?,
-            purge_at=?, trash_sequence=(select version from entry_trash_state where singleton_key=1)
-            where id=? and ${g.sql}`,
-          params: [input.deletedAt, input.deletedBy.id, purgeAt, input.entryId, ...g.params],
-          expectedChanges: 1,
-        },
-      );
-      if (expectedPublished !== null) {
-        s.push(
-          {
-            checkpoint: "delete.snapshot",
-            sql: `delete from content_snapshots where id=? and entry_id=? and ${g.sql}`,
-            params: [expectedPublished, input.entryId, ...g.params],
-            expectedChanges: 1,
-          },
-          publicStateIncrementStatement(g, input.deletedAt),
-          ...enqueueRequests(input.events, eventIds, g, true),
-        );
-      }
-      s.push(invalidatePreviews("entry", input.entryId, input.deletedAt, g));
-      return s;
-    },
+        expectedPublished,
+        g,
+        (fence) => enqueueRequests(input.events, eventIds, fence, true),
+      ),
   };
+}
+
+/** Both move paths remove the same state. Only standalone moves enqueue here. */
+export function moveTrashStatements(
+  input: {
+    readonly entryId: string;
+    readonly actorId: string;
+    readonly deletedAt: number;
+    readonly purgeAt: number | null;
+  },
+  expectedPublished: string | null,
+  g: WritePlanGuard,
+  buildStatements: (guard: WritePlanGuard) => readonly WritePlanStatement[] = () => [],
+): readonly WritePlanStatement[] {
+  const s: WritePlanStatement[] = [];
+  if (expectedPublished !== null) {
+    s.push({
+      checkpoint: "delete.route",
+      sql: `delete from published_routes where entry_id=? and ${g.sql}`,
+      params: [input.entryId, ...g.params],
+    });
+  }
+  s.push(
+    {
+      checkpoint: "trash.membership",
+      sql: `update entry_trash_state set version=version+1 where singleton_key=1 and ${g.sql}`,
+      params: g.params,
+      expectedChanges: 1,
+    },
+    {
+      checkpoint: "trash.draft",
+      sql: `update content_snapshots set revision=revision+1
+        where id=(select draft_snapshot_id from content_entries where id=?) and ${g.sql}`,
+      params: [input.entryId, ...g.params],
+      expectedChanges: 1,
+    },
+    {
+      sql: `update content_link_state set revision=revision+1 where singleton_key=1 and ${g.sql}`,
+      params: g.params,
+      expectedChanges: 1,
+    },
+    {
+      checkpoint: "delete.entry",
+      sql: `update content_entries set published_snapshot_id=null, deleted_at=?, deleted_by=?,
+        purge_at=?, trash_sequence=(select version from entry_trash_state where singleton_key=1)
+        where id=? and ${g.sql}`,
+      params: [input.deletedAt, input.actorId, input.purgeAt, input.entryId, ...g.params],
+      expectedChanges: 1,
+    },
+  );
+  if (expectedPublished !== null) {
+    s.push(
+      {
+        checkpoint: "delete.snapshot",
+        sql: `delete from content_snapshots where id=? and entry_id=? and ${g.sql}`,
+        params: [expectedPublished, input.entryId, ...g.params],
+        expectedChanges: 1,
+      },
+      publicStateIncrementStatement(g, input.deletedAt),
+      ...buildStatements(g),
+    );
+  }
+  s.push(invalidatePreviews("entry", input.entryId, input.deletedAt, g));
+  return s;
 }
 
 function assertRemovalBuild(

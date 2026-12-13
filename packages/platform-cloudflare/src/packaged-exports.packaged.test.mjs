@@ -29,6 +29,7 @@ test("packaged entry point keeps its public exports", { timeout: 15_000 }, async
     "SCHEDULED_SITE_BUILD_CLAIMS",
     "SCHEDULED_TRACKING_CHECKS",
     "SystemWorkerClock",
+    "TRASH_MAINTENANCE_CRON",
     "UnavailableSiteBuildTrigger",
     "WorkerImageInspector",
     "createCloudflareAdminAssets",

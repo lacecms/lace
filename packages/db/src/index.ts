@@ -2,8 +2,9 @@
 // write-plan ← links, content, media, builds, publication, outbox, sync; content ← sync;
 // content ← media ← delivery ← builds; builds, content, links, reads ← publication;
 // shared ← outbox; builds, delivery, links ← reads; content, links, media, reads, shared, write-plan ← preview.
+// content, links, publication, reads, shared, write-plan ← trash-groups.
 // builds, content, links, media, outbox, publication, reads, shared, sync,
-// preview, write-plan ← node-repository.
+// preview, trash-groups, write-plan ← node-repository.
 export * from "./security/oauth.js";
 export * from "./security/api-tokens.js";
 export { readInvitationPage, readManagedUserPage } from "./security/account-pages.js";
@@ -94,6 +95,7 @@ export * from "./content/entries.js";
 export * from "./content/draft-write-plan.js";
 export * from "./content/revert-write-plan.js";
 export { SqlEntryTrash, type TrashModelResolver } from "./content/trash-repository.js";
+export { SqlTrashGroups } from "./trash-groups/repository.js";
 export * from "./content/blocks.js";
 export * from "./content/snapshots.js";
 export * from "./links/statements.js";
@@ -105,7 +107,12 @@ export type { InvalidReferenceRow } from "./links/reference-targets.js";
 export * from "./publication/projection.js";
 export * from "./publication/idempotency.js";
 export * from "./publication/write-plan.js";
-export * from "./publication/removal-write-plan.js";
+export {
+  deleteEntryWritePlan,
+  removalGuardResult,
+  trashMoveOutcome,
+  unpublishWritePlan,
+} from "./publication/removal-write-plan.js";
 export * from "./links/reader.js";
 export { LINK_IMPACT_EVIDENCE_SQL, type ImpactEvidenceRow } from "./links/impact-evidence.js";
 export * from "./reads/content-reader.js";

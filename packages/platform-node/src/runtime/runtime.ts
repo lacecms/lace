@@ -6,6 +6,8 @@ import {
   PreviewPackages,
   maintainPreviewDelivery,
   reconcileMediaThumbnails,
+  EntryTrashGroupUseCases,
+  TrashMaintenance,
 } from "@lacecms/application";
 import { createNodeOAuthPersistence } from "../security/oauth.js";
 import { engineVersion } from "./release-version.js";
@@ -426,6 +428,7 @@ export interface CreateNodeRuntimeInput {
     fetch(request: Request): Promise<Response>;
   };
   readonly config: NormalizedConfig<readonly ContentModelDefinition[]>;
+  readonly clock?: Clock;
   readonly environment?: LaceAppInput["environment"];
   readonly logger?: ServerLogger;
   readonly maxBodyBytes?: number;
@@ -458,6 +461,9 @@ export function createNodeEmailSender(settings: EmailSettings = { provider: "non
 
 export interface NodeRuntime {
   readonly trash: TrashRetentionPolicy;
+  readonly trashGroups: EntryTrashGroupUseCases;
+  readonly advanceTrashGroups: () => Promise<void>;
+  readonly maintainTrash: () => Promise<void>;
   readonly maintainOAuth: () => Promise<void>;
   /** Purges one bounded batch of expired idempotency records. */
   readonly maintainOperations: () => Promise<void>;
@@ -491,7 +497,7 @@ function hasStartupStorageCheck(
 
 /** Creates the SQLite-backed Node composition without importing Node code into portable packages. */
 export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
-  const clock = new SystemNodeClock();
+  const clock = input.clock ?? new SystemNodeClock();
   const trash = normalizeTrashRetentionPolicy(input.config.runtime.trash, clock.now());
   const clients = new TrustedClientAddresses();
   const requestTargets = new WeakMap<Request, string>();
@@ -519,6 +525,16 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
       resolveTrashModel: (key) => input.config.runtime.content.find((model) => model.key === key),
     },
   );
+  const trashMaintenance = new TrashMaintenance({
+    clock,
+    expiry: repository,
+    groups: repository.trashGroups.worker,
+    retention: trash,
+    logger: {
+      ...nodeOperationalLogger,
+      info: (entry) => console.info(JSON.stringify(entry)),
+    },
+  });
   const security = new NodeSecurityService(database.connection, () => clock.now());
   const sensitiveLimiter = new NodeFixedWindowRateLimiter(
     database.connection,
@@ -678,8 +694,17 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
   const { content, media } = services;
   let nextPreviewMaintenance = 0;
   let nextThumbnailSweep = 0;
+  let nextTrashCleanup = 0;
   return Object.freeze({
     trash,
+    trashGroups: new EntryTrashGroupUseCases(clock, repository.trashGroups),
+    advanceTrashGroups: () => trashMaintenance.advanceDueGroup(),
+    maintainTrash: async () => {
+      const now = clock.now();
+      if (now < nextTrashCleanup) return;
+      nextTrashCleanup = now + 60_000;
+      await trashMaintenance.cleanup(2);
+    },
     setRequestPeer: (request: Request, peer: string | undefined, target?: string) => {
       clients.set(request, resolveNodeClientAddress(request, peer, trusted));
       if (previewPackages && target !== undefined) requestTargets.set(request, target);

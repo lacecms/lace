@@ -38,6 +38,7 @@ type RuntimeConfig = RuntimeInput["config"];
 
 export interface NodeTestRuntimeOptions {
   readonly config: RuntimeConfig;
+  readonly clock?: NonNullable<RuntimeInput["clock"]>;
   /** Resolved for every request; `null` keeps the runtime's anonymous resolver. */
   readonly actor?: Actor | null;
   /** An explicit resolver; wins over `actor`. */
@@ -92,6 +93,7 @@ export async function openNodeTestRuntime(
     platform.createNodeRuntime({
       config,
       settings,
+      ...(options.clock && { clock: options.clock }),
       ...(actors === undefined ? {} : { actors }),
       ...(options.storage === undefined ? {} : { storage: options.storage }),
       ...(options.runtimeDefaults === true

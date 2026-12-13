@@ -54,26 +54,26 @@ Each numbered section is one implementation session for `add-entry-trash`. For a
 
 ## 9. TR9 — Review and admit bulk operations
 
-- [ ] 9.1 Implement bounded actor-bound reviews, expiry, consent checks and durable idempotent admission per entry-trash-groups. Test invalid scopes, duplicate and excessive selections, mixed restore, both acknowledgment kinds, expired reviews, key conflicts and lost acknowledgments.
+- [x] 9.1 Implement bounded actor-bound reviews, expiry, consent checks and durable idempotent admission per entry-trash-groups. Test invalid scopes, duplicate and excessive selections, mixed restore, both acknowledgment kinds, expired reviews, key conflicts and lost acknowledgments.
 
 **Session checkpoint** — One confirmed selection produces one durable group even when the response is lost.
 
 ## 10. TR10 — Process selected entries
 
-- [ ] 10.1 Implement ordered group moves and selected restore and purge under live authority and lease checks. Verify reverse dependency order, changed risks, independent successes, permission loss, retry exhaustion and atomic row outcome rollback in shared repository contracts.
+- [x] 10.1 Implement ordered group moves and selected restore and purge under live authority and lease checks. Verify reverse dependency order, changed risks, independent successes, permission loss, retry exhaustion and atomic row outcome rollback in shared repository contracts.
 
 **Session checkpoint** — Dependent entries run in the correct order and each member has an independent, durable outcome.
 
 ## 11. TR11 — Empty Trash and close groups
 
-- [ ] 11.1 Implement reviewed whole-site emptying with guarded membership and bounded sequence windows. Test over 100 entries, same-count replacement before admission, concurrent restore and re-trash, late additions, skipped totals and restart between windows.
-- [ ] 11.2 Implement fenced group closure via the shared event compiler per site-build-dispatch. Inject a crash after a public removal and before closure, verify exactly one covering request with correct actor and version after recovery, and verify no build for draft-only or cleanup groups.
+- [x] 11.1 Implement reviewed whole-site emptying with guarded membership and bounded sequence windows. Test over 100 entries, same-count replacement before admission, concurrent restore and re-trash, late additions, skipped totals and restart between windows.
+- [x] 11.2 Implement fenced group closure via the shared event compiler per site-build-dispatch. Inject a crash after a public removal and before closure, verify exactly one covering request with correct actor and version after recovery, and verify no build for draft-only or cleanup groups.
 
 **Session checkpoint** — A resumed cleanup preserves later arrivals. Repeated closure cannot duplicate a covering build.
 
 ## 12. TR12 — Background processing and automatic cleanup
 
-- [ ] 12.1 Wire Node polling, Worker queue delivery, independent scheduled progress, due entry sweeps and expired review and result cleanup through local and generated deployments. Use a fake clock and runtime tests to verify pause, resume, permanent null deadlines, duplicate delivery, missing queue, seven-day replay expiry and safe diagnostics.
+- [x] 12.1 Wire Node polling, Worker queue delivery, independent scheduled progress, due entry sweeps and expired review and result cleanup through local and generated deployments. Use a fake clock and runtime tests to verify pause, resume, permanent null deadlines, duplicate delivery, missing queue, seven-day replay expiry and safe diagnostics.
 
 **Session checkpoint** — Both deployments resume interrupted work without a browser and honor the original deadlines across a pause.
 

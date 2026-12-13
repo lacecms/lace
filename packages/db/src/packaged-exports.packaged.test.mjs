@@ -93,6 +93,7 @@ test("packaged entry point keeps its public exports", async () => {
     "SqlOAuthIssuancePersistence",
     "SqlPreviewRepository",
     "SqlPublicationGroups",
+    "SqlTrashGroups",
     "apiTokens",
     "appliedMigrationQuery",
     "assertBuildExportVersion",

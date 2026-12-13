@@ -59,6 +59,7 @@
     "security": ["shared"],
     "links": ["shared", "write-plan"],
     "publication": ["builds", "content", "links", "reads", "shared", "write-plan"],
+    "trash-groups": ["content", "links", "publication", "reads", "shared", "write-plan"],
     "sync": ["content", "links", "shared", "write-plan"],
     "content": ["links", "shared", "write-plan"],
     "media": ["content", "shared", "write-plan"],
@@ -76,6 +77,7 @@
       "reads",
       "shared",
       "sync",
+      "trash-groups",
       "write-plan",
       "preview"
     ],

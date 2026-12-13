@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SqlPublicationGroups } from "../publication/group-repository.js";
+import { SqlTrashGroups } from "../trash-groups/repository.js";
 import { SqlPreviewRepository } from "../preview/repository.js";
 import { executeWritePlan } from "./write-plan.js";
 import type { ListMediaTagsInput, MediaTagCount } from "@lacecms/application";
@@ -145,6 +146,7 @@ export class NodeContentRepository
   private readonly reader: SqlContentReader;
   private readonly trash: SqlEntryTrash;
   public readonly publicationGroups: SqlPublicationGroups;
+  public readonly trashGroups: SqlTrashGroups;
   public readonly preview: SqlPreviewRepository;
 
   public constructor(
@@ -170,6 +172,12 @@ export class NodeContentRepository
       sql,
       async (plan) => executeWritePlan(connection, plan, options.beforeMutation),
       options.nextId ?? randomUUID,
+    );
+    this.trashGroups = new SqlTrashGroups(
+      sql,
+      async (plan) => executeWritePlan(connection, plan, options.beforeMutation),
+      options.nextId ?? randomUUID,
+      options.resolveTrashModel,
     );
     this.preview = new SqlPreviewRepository(
       sql,

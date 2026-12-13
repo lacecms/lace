@@ -1,12 +1,7 @@
 import type { ActorId, ContentEntryId, ContentModelKey, UnixMilliseconds } from "@lacecms/domain";
 import type { CursorPage, CursorPageInput } from "../shared/pagination.js";
 import type { BuildQueueReceipt } from "./builds.js";
-import type {
-  MoveToTrashCommand,
-  RestoreTrashEntryCommand,
-  TrashEntryRevision,
-  TrashRestoreWarning,
-} from "./entry-trash.js";
+import type { TrashEntryRevision, TrashRestoreWarning } from "./entry-trash.js";
 import type {
   TrashGroupAccess,
   TrashGroupAction,
@@ -31,8 +26,7 @@ export interface TrashGroupMember extends TrashEntryRevision {
 export type TrashGroupWork =
   | {
       readonly action: "move";
-      readonly member: TrashGroupMember & TrashMoveReviewRow;
-      readonly expectedGraphRevision: number;
+      readonly member: TrashGroupMember & Pick<TrashMoveReviewRow, "publishedSnapshotId">;
     }
   | { readonly action: "restore" | "purge"; readonly member: TrashGroupMember }
   | {
@@ -45,15 +39,13 @@ export type TrashGroupTransition =
   | {
       readonly action: "move";
       readonly work: Extract<TrashGroupWork, { readonly action: "move" }>;
-      readonly command: MoveToTrashCommand & { readonly events: readonly [] };
+      readonly purgeAt: UnixMilliseconds | null;
     }
   | {
-      readonly action: "restore";
+      readonly action: "restore" | "purge";
       readonly member: TrashGroupMember;
-      readonly command: RestoreTrashEntryCommand;
     }
-  | Extract<TrashGroupWork, { readonly action: "empty" }>
-  | { readonly action: "purge"; readonly member: TrashGroupMember };
+  | Extract<TrashGroupWork, { readonly action: "empty" }>;
 
 export type TrashGroupFailureReason =
   | "AUTHORIZATION_DENIED"
@@ -134,3 +126,8 @@ export interface TrashGroupWorkerPort {
   pruneTrashReviews(now: UnixMilliseconds, limit: number): Promise<number>;
   pruneTrashGroupResults(now: UnixMilliseconds, limit: number): Promise<number>;
 }
+
+export type TrashGroupExecutionPort = Omit<
+  TrashGroupWorkerPort,
+  "pruneTrashReviews" | "pruneTrashGroupResults"
+>;

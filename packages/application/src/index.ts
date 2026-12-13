@@ -50,7 +50,13 @@ export * from "./content/authority.js";
 export * from "./content/collection-queries.js";
 export { EntryTrashUseCases, type MoveToTrashInput } from "./content/entry-trash.js";
 export * from "./content/entry-trash-group-access.js";
+export { finalizeTrashGroup } from "./content/entry-trash-group-closure.js";
+export {
+  processSelectedTrashMember,
+  type TrashMemberProgress,
+} from "./content/entry-trash-member.js";
 export * from "./content/trash-retention.js";
+export { TrashMaintenance } from "./content/trash-maintenance.js";
 export {
   ContentLinkUseCases,
   assertLinkImpactAcknowledgment,

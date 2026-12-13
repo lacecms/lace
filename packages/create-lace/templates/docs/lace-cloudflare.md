@@ -262,7 +262,7 @@ image. Use regular source files without symlinks, submodules or LFS pointers.
    `pnpm exec wrangler r2 bucket create <name>-preview --config worker/wrangler.jsonc`.
    Append `{ "binding": "PREVIEW", "bucket_name": "<name>-preview" }` to
    `r2_buckets`. Keep public bucket access off. Add `*/2 * * * *` to
-   `triggers.crons` alongside the current cron.
+   `triggers.crons` alongside the existing schedules.
 2. Route a separate HTTPS custom hostname, such as `preview.example.com`,
    to the same Worker. Bypass caching there. Add the commented preview vars
    from `worker/wrangler.jsonc`, including bare HTTPS
@@ -304,6 +304,12 @@ after delivery and execution stop. Preserve the media bucket and D1 backups.
 ## Repeat account operations
 
 After editing `lace.config.ts`: run preflight, `pnpm exec lace content sync --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`, then `pnpm exec wrangler deploy --config worker/wrangler.jsonc`, because the Worker bundles the configuration. After upgrading Lace packages: preflight, remote migrate, deploy. Local `cf:*` scripts never change remote data.
+
+When upgrading an existing Worker to the release that adds Trash, add `*/3 * * * *`
+to `triggers.crons` in your `worker/wrangler.jsonc`. Keep the minute trigger for
+outbox dispatch. The Trash trigger advances groups and sweeps due entries even
+when the Queue binding is absent. In local development, open
+`http://127.0.0.1:8787/__scheduled?cron=*/3+*+*+*+*` to run a Trash pass.
 
 ## Recovery
 

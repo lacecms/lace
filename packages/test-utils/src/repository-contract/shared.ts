@@ -32,6 +32,9 @@ import type {
   TrashReadPort,
   TrashCommandPort,
   TrashExpiryPort,
+  TrashGroupReadPort,
+  TrashReviewPort,
+  TrashGroupExecutionPort,
 } from "@lacecms/application";
 
 import type { NormalizedContentModel } from "@lacecms/config";
@@ -72,6 +75,10 @@ export type ContractRepository = ContentLinkReadPort &
   SiteBuildDispatchPort &
   SiteBuildReadPort & {
     readonly publicationGroups: import("@lacecms/application").PublicationGroupPort;
+    readonly trashGroups: TrashReviewPort &
+      TrashGroupReadPort & {
+        readonly worker: TrashGroupExecutionPort;
+      };
     readonly preview: PreviewReadPort & PreviewCommandPort & PreviewMaintenancePort;
   };
 

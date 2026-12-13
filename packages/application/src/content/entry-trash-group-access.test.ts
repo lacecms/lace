@@ -16,7 +16,9 @@ function fixture() {
   const clock = vi.fn(() => now);
   const groups = {
     reviewTrash: vi.fn<TrashReviewPort["reviewTrash"]>(),
-    admitTrashGroup: vi.fn<TrashReviewPort["admitTrashGroup"]>(),
+    admitTrashGroup: vi
+      .fn<TrashReviewPort["admitTrashGroup"]>()
+      .mockResolvedValue({ status: "expired" }),
     findTrashGroupByKey: vi.fn<TrashGroupReadPort["findTrashGroupByKey"]>(),
     readTrashGroup: vi.fn<TrashGroupReadPort["readTrashGroup"]>(),
   };

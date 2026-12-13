@@ -98,7 +98,8 @@ export async function generatedWorkerPreview({ project, commit, cleanups, scratc
   } = bindings;
   config.vars = { ...vars, LACE_PREVIEW_ENABLED: "true" };
   config.r2_buckets.push({ binding: "PREVIEW", bucket_name: "lace-fixture-preview" });
-  config.triggers.crons.push("*/2 * * * *");
+  const previewCron = "*/2 * * * *";
+  config.triggers.crons.push(previewCron);
   try {
     await writeFile(configPath, JSON.stringify(config));
     await command(["cf:build"]);
@@ -165,8 +166,7 @@ export async function generatedWorkerPreview({ project, commit, cleanups, scratc
     previewOrigin,
     fetch,
     runs,
-    reconcile: () =>
-      worker.getWorker().then((entry) => entry.scheduled({ cron: config.triggers.crons[1] })),
+    reconcile: () => worker.getWorker().then((entry) => entry.scheduled({ cron: previewCron })),
     get publications() {
       return publications;
     },

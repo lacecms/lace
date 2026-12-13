@@ -42,7 +42,7 @@ function launch(entry, env) {
 }
 
 test.each(["dev", "dispatcher"])(
-  "%s drains and resumes a confirmed group across process restart",
+  "%s drains and resumes confirmed publication and Trash groups across process restart",
   async (entry) => {
     const config = await loadProjectConfig();
     const h = await openNodeTestRuntime(platform, { config, sync: true });
@@ -68,6 +68,26 @@ test.each(["dev", "dispatcher"])(
     });
     expect(admitted.status).toBe(202);
     const { groupId } = await admitted.json();
+    const admin = { id: "test-admin", role: "admin" };
+    const trashDraft = await h.runtime.content.create({
+      actor: admin,
+      modelKey: "notes",
+      title: "Trash group draft",
+      fields: {},
+      blocks: [],
+    });
+    const review = await h.runtime.trashGroups.review(admin, {
+      action: "move",
+      modelKey: "notes",
+      selection: [{ entryId: trashDraft.id, expectedRevision: trashDraft.draft.revision }],
+    });
+    expect(review.status).toBe("reviewed");
+    const trash = await h.runtime.trashGroups.confirm(admin, {
+      confirmed: true,
+      reviewId: review.review.reviewId,
+      requestKey: "trash-restart",
+    });
+    expect(trash.status).toBe("accepted");
 
     // A media obligation is independently due during the first publication portion.
     const mediaId = "queued-media";
@@ -152,6 +172,14 @@ test.each(["dev", "dispatcher"])(
 
     const stopReplacement = launch(entry, env);
     await expect.poll(async () => (await read()).closedAt, { timeout: 10000 }).toBeTypeOf("number");
+    await expect
+      .poll(
+        async () =>
+          (await h.runtime.trashGroups.page(admin, trash.groupId, { limit: 1 }))?.closedAt,
+        { timeout: 10000 },
+      )
+      .toBeTypeOf("number");
+    expect((await repo.listTrash({ limit: 1 })).items).toMatchObject([{ entryId: trashDraft.id }]);
     await stopReplacement();
     const result = await read();
     expect(result.counts).toEqual({ published: 3, failed: 0, current: 0, pending: 0 });

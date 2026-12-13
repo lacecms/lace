@@ -33,6 +33,7 @@ export interface LocalCloudflare {
   readonly bucket: R2Bucket;
   readonly previewBucket: R2Bucket;
   readonly dispatchFetch: Miniflare["dispatchFetch"];
+  readonly getQueueProducer: Miniflare["getQueueProducer"];
   readonly database: D1Database;
   readonly dispose: () => Promise<void>;
   readonly kv: KVNamespace;
@@ -99,6 +100,7 @@ export async function openLocalCloudflare(
     previewBucket,
     database,
     dispatchFetch: miniflare.dispatchFetch.bind(miniflare),
+    getQueueProducer: miniflare.getQueueProducer.bind(miniflare),
     dispose: () => miniflare.dispose(),
     kv,
   };

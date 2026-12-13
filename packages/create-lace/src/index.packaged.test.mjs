@@ -150,7 +150,7 @@ test("optional Cloudflare files are managed only when selected", async () => {
   expect(config).toContain('"compatibility_flags": ["nodejs_compat"]');
   expect(config).toContain('"migrations_dir": "../node_modules/@lacecms/db/drizzle"');
   expect(config).toContain('"directory": "../node_modules/@lacecms/platform-cloudflare/admin"');
-  expect(config).toContain('"crons": ["* * * * *"]');
+  expect(config).toContain('"crons": ["* * * * *", "*/3 * * * *"]');
   expect(config).toContain('"LACE_BUILD_SITE_ID": "main-site"');
   expect(config).not.toMatch(/^ *\/\/ *lace-(?:site|cloudflare):/mu);
   const activeConfig = config

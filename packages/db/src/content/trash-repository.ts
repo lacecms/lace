@@ -1,4 +1,3 @@
-import { internalLinkIssuePath } from "@lacecms/application";
 import type {
   DueTrashEntry,
   PurgeDueTrashEntryCommand,
@@ -7,8 +6,8 @@ import type {
   RestoreTrashEntryCommand,
   RestoreTrashEntryOutcome,
   TrashExpiryPort,
+  TrashRestoreWarning,
 } from "@lacecms/application";
-import { encodeFieldPath } from "@lacecms/content";
 import { contentEntryId, unixMilliseconds } from "@lacecms/domain";
 import type { UnixMilliseconds } from "@lacecms/domain";
 import { retainedEntrySql } from "../shared/entry-membership.js";
@@ -35,13 +34,6 @@ type ExecuteTrashPlan = <Miss>(
 ) => Promise<WritePlanResult<Miss>>;
 export type TrashModelResolver = (key: string) => TrashModelBaseline | undefined;
 
-interface UnavailableReferenceRow {
-  readonly source_key: string;
-  readonly area: "fields" | "data";
-  readonly field_path: string;
-  readonly target_entry_id: string;
-}
-
 /** Restore and purge share the same admission and committed receipts on both databases. */
 export class SqlEntryTrash implements TrashExpiryPort {
   public constructor(
@@ -67,25 +59,10 @@ export class SqlEntryTrash implements TrashExpiryPort {
     const snapshots = result.slots.draft as readonly SnapshotRow[];
     const blocks = result.slots.blocks as readonly BlockRow[];
     const draft = snapshotValue(storedSnapshots(snapshots, blocks).get(snapshots[0]!.id)!, "draft");
-    const blockKeys = blocks.map((block) => block.block_key);
-    const references = result.slots.warnings as readonly UnavailableReferenceRow[];
     return {
       status: "restored",
       entry: Object.freeze({ id: input.entryId, model: Object.freeze({ ...model! }), draft }),
-      warnings: references.map((row) => ({
-        path: encodeFieldPath(
-          internalLinkIssuePath(
-            {
-              sourceKey: row.source_key,
-              area: row.area,
-              pointer: row.field_path,
-            },
-            blockKeys,
-          ),
-        ),
-        targetId: contentEntryId(row.target_entry_id),
-        reason: "unavailable-reference",
-      })),
+      warnings: result.slots.warnings as readonly TrashRestoreWarning[],
     };
   }
 

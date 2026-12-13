@@ -1,4 +1,4 @@
-import { SqlPublicationGroups } from "@lacecms/db";
+import { SqlPublicationGroups, SqlTrashGroups } from "@lacecms/db";
 declare const crypto: { randomUUID(): string };
 import { SqlPreviewRepository } from "@lacecms/db";
 import { executeWritePlan } from "./write-plan.js";
@@ -159,6 +159,7 @@ export class D1ContentRepository
 
   private readonly reader: SqlContentReader;
   public readonly publicationGroups: SqlPublicationGroups;
+  public readonly trashGroups: SqlTrashGroups;
   public readonly preview: SqlPreviewRepository;
 
   public constructor(
@@ -188,6 +189,16 @@ export class D1ContentRepository
         return result;
       },
       options.nextId ?? (() => crypto.randomUUID()),
+    );
+    this.trashGroups = new SqlTrashGroups(
+      sql,
+      async (plan, now) => {
+        const result = await executeWritePlan(database, plan, now, options.beforeMutation);
+        if (result.committedOutboxWork) options.onOutboxWork?.();
+        return result;
+      },
+      options.nextId ?? (() => crypto.randomUUID()),
+      options.resolveTrashModel,
     );
     this.preview = new SqlPreviewRepository(
       sql,

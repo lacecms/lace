@@ -60,6 +60,7 @@ export * from "./openapi/json-schema.js";
 export { contentMetadataOpenApi } from "./openapi/field-openapi.js";
 export * from "./content/links.js";
 export * from "./content/publication-groups.js";
+export * from "./content/trash-groups.js";
 export * from "./content/references.js";
 export * from "./content/entries.js";
 export * from "./content/entry-requests.js";
