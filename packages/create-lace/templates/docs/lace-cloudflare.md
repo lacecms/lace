@@ -4,7 +4,7 @@ Run the CMS as your own Cloudflare Worker (D1, R2 and the packaged admin): first
 
 Cloudflare operator commands require the project's direct Miniflare dependency, pinned to the version used by Wrangler.
 
-When upgrading from 1.2.0, keep the existing D1 and R2 bindings. Pause writers and schedules, verify a D1 export and matching R2 backup on isolated targets, then follow the [upgrade procedure](lace-operations.md#upgrade-the-cms).
+Upgrade to 1.2.2 (template 0.56.0) from fully migrated and synchronized 1.2.1 (template 0.55.0). From 1.2.0, [install 1.2.1 first](https://github.com/lacecms/lace/blob/v1.2.1/docs/compatibility.md#upgrading-from-120). Keep the existing D1 and R2 bindings. Pause writers and schedules and verify a coordinated restore on isolated targets with the installed 1.2.1 tools. Follow the [upgrade procedure](lace-operations.md#upgrade-the-cms). Both D1 migration runs add zero entries.
 
 **Working directory:** the CMS installation root that contains `package.json`, `lace.config.ts` and `worker/` (for example `cms/`). Run every command from there.
 
@@ -144,10 +144,12 @@ With the intended account and Queue write permission, create it before deploying
 pnpm exec wrangler queues create <name>-publication --config worker/wrangler.jsonc
 ```
 
-For an existing installation, install the matching Worker package, apply the
-D1 migrations and add the following top-level `queues` settings to the
-operator-owned Wrangler file. Replace `<name>` with your project's name in
-both places. Keep the minute cron active and redeploy the Worker.
+Keep the existing queue on upgrades, including its operator-selected name.
+Verify the `PUBLICATION_QUEUE` producer and matching consumer use the same
+queue in the operator-owned Wrangler file. Apply the D1 migrations. Add
+missing settings using the chosen name in both places and keep the minute
+cron active. After deployment, check the Worker binding and the Queue's
+consumer list in the account. Resolve any mismatch before enabling bulk publication.
 
 ```jsonc
 "queues": {

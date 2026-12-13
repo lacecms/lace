@@ -4,7 +4,7 @@
 > and archived under `openspec/changes/archive/`, together with the four
 > changes of the API, backend and database audit of 2026-11-14. The unfinished
 > sessions RF9C–RF9F moved to the
-> [extensibility roadmap](../extensibility-roadmap.md) as EX1A–EX1D, together
+> [extensibility roadmap](extensibility-roadmap.md) as EX1A–EX1D, together
 > with the open audit findings. Kept for delivery history.
 
 > Selected 2026-11-01 after the site migration roadmap was merged
@@ -1318,7 +1318,7 @@ Corrections from the 2026-11-07 inventory:
 - The three CLI fixture `.mjs` modules move in RF7C.
 
 > RF9C–RF9F were not started here; they continue as EX1A–EX1D in the
-> [extensibility roadmap](../extensibility-roadmap.md).
+> [extensibility roadmap](extensibility-roadmap.md).
 
 ### Session RF9C — Test size ceiling
 
@@ -1408,4 +1408,4 @@ preserved in the linked archives. Dates refer to the final recorded event.
 | 2026-11-14 | Audit | [align-openapi-contract](../../openspec/changes/archive/2026-11-14-align-openapi-contract/) | Archived |
 | 2026-11-14 | Audit | [dispatch-on-committed-outbox-work](../../openspec/changes/archive/2026-11-14-dispatch-on-committed-outbox-work/) | Archived |
 | 2026-11-14 | Audit | [report-missing-authentication-as-401](../../openspec/changes/archive/2026-11-14-report-missing-authentication-as-401/) | Archived |
-| 2026-11-14 | RF9C–RF9F | — | Moved to the [extensibility roadmap](../extensibility-roadmap.md) as EX1A–EX1D |
+| 2026-11-14 | RF9C–RF9F | — | Moved to the [extensibility roadmap](extensibility-roadmap.md) as EX1A–EX1D |

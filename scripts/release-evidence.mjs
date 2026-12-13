@@ -1,8 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import published100 from "../release/published-1.0.0.json" with { type: "json" };
-import published110 from "../release/published-1.1.0.json" with { type: "json" };
-import published120 from "../release/published-1.2.0.json" with { type: "json" };
-import published121 from "../release/published-1.2.1.json" with { type: "json" };
+import { resolveUpgradePolicy } from "./release-upgrade-policy.mjs";
 import { link, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,16 +32,14 @@ function publicFields(value, allowed) {
     throw new Error("Private absolute path in acceptance evidence");
 }
 
-function validateStableUpgrades(accepted, inventory) {
+function validateStableUpgrades(accepted, inventory, policy) {
   if (!inventory.complete || !inventory.publicationEligible || accepted.source.preview)
     throw new Error("Stable upgrade evidence requires a complete clean-source inventory");
-  const addsGroups = inventory.release.version === "1.2.0";
-  const [originVersion, stableOrigin] = {
-    "1.1.0": ["1.0.0", published100],
-    "1.2.0": ["1.1.0", published110],
-    "1.2.1": ["1.2.0", published120],
-    "1.2.2": ["1.2.1", published121],
-  }[inventory.release.version];
+  const { origin: originVersion, recorded: stableOrigin, migrations, version } = policy;
+  const addsGroups = migrations.length > 0;
+  // Both runtimes upload the same two PNG fixtures. Compare the bytes as
+  // well as checking that recovery distinguishes the two generations.
+  const baseline = accepted.stableUpgrades?.node;
   for (const kind of ["node", "cloudflareLocal"]) {
     const proof = accepted.stableUpgrades?.[kind];
     if (
@@ -54,14 +49,14 @@ function validateStableUpgrades(accepted, inventory) {
       proof.sourceRevision !== stableOrigin.sourceRevision ||
       proof.generatorSha256 !== stableOrigin.generatorSha256 ||
       !isDeepStrictEqual(proof.originImages, stableOrigin.images) ||
-      proof.migrationsApplied !== (addsGroups ? 1 : 0) ||
-      (addsGroups &&
-        (proof.appliedMigration !== "0007_publication_groups" ||
+      proof.migrationsApplied !== migrations.length ||
+      (version !== "1.1.0" &&
+        (proof.appliedMigration !== (migrations[0] ?? null) ||
           proof.repeatMigrationsApplied !== 0)) ||
-      (["1.2.1", "1.2.2"].includes(inventory.release.version) &&
-        (proof.appliedMigration !== null || proof.repeatMigrationsApplied !== 0)) ||
       proof.oldSdkReads !== true ||
       proof.thumbnailChecks !== true ||
+      proof.originalMediaSha256 !== baseline.originalMediaSha256 ||
+      proof.newMediaSha256 !== baseline.newMediaSha256 ||
       proof.beforeFingerprint !== proof.upgradedFingerprint ||
       proof.beforeFingerprint !== proof.restoredFingerprint ||
       (proof.ledgerFingerprint !== proof.upgradedLedgerFingerprint) !== addsGroups ||
@@ -86,14 +81,18 @@ function validateStableUpgrades(accepted, inventory) {
   }
 }
 
-export function validateAcceptance(report, inventory, inventorySha256) {
+export function validateAcceptance(report, inventory, inventorySha256, root) {
   const historical = report?.schemaVersion === 1;
   if (!historical && report?.schemaVersion !== releaseAcceptanceSchemaVersion)
     throw new Error("Unsupported acceptance schema version");
-  const currentUpgrade = ["1.2.0", "1.2.1", "1.2.2"].includes(inventory.release.version);
-  if (currentUpgrade && historical)
-    throw new Error(`${inventory.release.version} requires version 2 evidence`);
-  publicFields(report, currentUpgrade ? migrationFields : fields);
+  const policy = resolveUpgradePolicy(inventory.release, root);
+  const { version } = inventory.release;
+  const legacyEligible =
+    /^0\.1\.0-(?:alpha\.[1-8]|rc[1-5])$/u.test(version) ||
+    version === "1.0.0" ||
+    version === "1.1.0";
+  if (!legacyEligible && historical) throw new Error(`${version} requires version 2 evidence`);
+  publicFields(report, policy && !legacyEligible ? migrationFields : fields);
   const accepted = report.acceptance;
   const sameRecords = historical
     ? (actual, expected) => JSON.stringify(actual) === JSON.stringify(expected)
@@ -152,8 +151,7 @@ export function validateAcceptance(report, inventory, inventorySha256) {
         throw new Error("Incomplete RC5 cutover and restore evidence for " + kind);
     }
   }
-  if (currentUpgrade || inventory.release.version === "1.1.0")
-    validateStableUpgrades(accepted, inventory);
+  if (policy) validateStableUpgrades(accepted, inventory, policy);
   const expected = inventory.images.filter((image) => image.platform === accepted.platform);
   if (!sameRecords(accepted.images, expected)) throw new Error("Acceptance image identity differs");
   return report;

@@ -151,7 +151,7 @@ privately.
 
 Keep the Compose project name, Nginx and the `static-output` and
 `builder-cache` volumes. Verify the served site during the cutover. Bring up
-the matched services with `pnpm prod:start`, then verify a new publication
+the matching builder and executors before resuming the dispatcher, then check a new publication
 and, when enabled, a protected preview. If an executor is unavailable or
 rollback is required, keep builds offline while you verify the existing
 public release and reconcile the configuration.

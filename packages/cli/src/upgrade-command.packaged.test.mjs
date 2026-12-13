@@ -56,11 +56,10 @@ async function fixture(cloudflare = false, projectFlags = [], templateFlags = pr
   return { root, project, template };
 }
 /** Rewinds a generated project to a synthetic manifest with older managed guides. */
-async function rewind(project, { legacy = false } = {}) {
+async function rewind(project) {
   const manifestPath = join(project, ".lace/manifest.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   manifest.templateVersion = "fixture-before";
-  if (legacy) delete manifest.site;
   const old = Buffer.from("fixture template docs/lace-operations.md\n");
   await writeFile(join(project, "docs/lace-operations.md"), old);
   manifest.files["docs/lace-operations.md"].sha256 = upgradeHash(old);
@@ -95,20 +94,23 @@ async function updateTemplate(root, path, bytes) {
 }
 
 describe("upgrade CLI", () => {
-  it(
-    "refuses a manifest without a site record and changes nothing",
-    async () => {
+  it.each(["project", "template"])(
+    "refuses a %s manifest without a site record and changes neither tree",
+    async (input) => {
       const { root, project, template } = await fixture();
-      const manifestPath = await rewind(project, { legacy: true });
-      expect(JSON.parse(await readFile(manifestPath, "utf8"))).not.toHaveProperty("site");
-      const before = await snapshot(project);
+      await rewind(project);
+      const path = join(input === "project" ? project : template, ".lace/manifest.json");
+      const manifest = JSON.parse(await readFile(path, "utf8"));
+      delete manifest.site;
+      await writeFile(path, JSON.stringify(manifest));
+      const before = await snapshot(root);
       const result = cli(["--project", project, "--template", template, "--apply", "--json"], root);
       expect(result.status, result.stdout + result.stderr).toBe(4);
       expect(JSON.parse(result.stdout)).toMatchObject({ ok: false, code: "UPGRADE_INPUT" });
       expect(JSON.parse(result.stdout).reason + JSON.parse(result.stdout).message).toMatch(
         /site record is required|inputs/u,
       );
-      expect(await snapshot(project)).toEqual(before);
+      expect(await snapshot(root)).toEqual(before);
     },
     integrationTimeout,
   );

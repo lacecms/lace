@@ -56,7 +56,7 @@ test("output claims refuse concurrent reuse and begin incomplete", async () => {
   }
 });
 
-test("injected preparation failure leaves no inventory or success", async () => {
+test("a publication record blocks fresh eligible builds before output but permits previews", async () => {
   const parent = await mkdtemp(join(tmpdir(), "lace-release-failure-"));
   const output = join(parent, "failed");
   try {
@@ -106,12 +106,17 @@ test("injected preparation failure leaves no inventory or success", async () => 
       await fixtureFile(path, contents);
     for (const [path, requires] of Object.entries(model.registry))
       await fixtureFile(path, JSON.stringify({ requires }));
+    await fixtureFile(`release/published-${model.definition.version}.json`, "{}");
     const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
     git("init");
     git("config", "user.name", "Release test");
     git("config", "user.email", "release@lace.test");
     git("add", ".");
     git("commit", "-m", "coherent fixture");
+    await expect(
+      prepareRelease({ root, output }, { pnpmVersion: async () => "12.21.0" }),
+    ).rejects.toThrow(`Release ${model.definition.version} is already published`);
+    await expect(readdir(output)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(
       prepareRelease(
         { root, output, phase: "packages", preview: true },

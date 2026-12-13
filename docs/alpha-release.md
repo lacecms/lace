@@ -1,6 +1,19 @@
 # Preparing and publishing Lace 1.2.2
 
-Lace 1.2.2 is the source candidate for npm `latest` with ownership template 0.56.0. The artifact build, acceptance, real deployment and restore checks, and publication are pending. Its direct upgrade origin is published 1.2.1. [1.2.1 publication record](../release/published-1.2.1.json) · [Patch upgrade procedure](compatibility.md#upgrading-from-121).
+[Lace 1.2.2](../release/published-1.2.2.json) shipped on 2026-12-04 with
+template 0.56.0. [GitHub tag v1.2.2](https://github.com/lacecms/lace/releases/tag/v1.2.2)
+identifies source `9fe487f3`. Merge `bf9652d8` supplied the notes. The four
+public assets match the saved inventory and receipt, 16 npm archives and
+both GHCR image indexes with amd64 and arm64 manifests. The local receipt
+covers 32 journeys on linux/arm64, image smoke on both platforms and
+populated upgrades and isolated restores on Node/SQLite/SILO and Worker/local D1/R2.
+See [qualification limits](compatibility.md#122-publication-and-qualification)
+and the [patch procedure from 1.2.1](compatibility.md#upgrading-from-121).
+
+The commands below show the release workflow with the published coordinates.
+Use saved sets for read-only checks. Select a successor before preparing or
+publishing again. A publication record blocks a fresh eligible build even
+while 1.2.2 remains selected outside `publishedVersions`.
 
 ## Coordinates and ownership
 
@@ -23,6 +36,14 @@ Choose an unused registry version outside `publishedVersions`. When selecting
 it, append the previous published version to `publishedVersions` and advance
 the selected version in the same change to `release/alpha.json`. The release
 validator rejects a selected version already in `publishedVersions`.
+
+For a stable successor, append its direct published origin, target template
+and reviewed migration list to [upgrade-policy.json](../release/upgrade-policy.json).
+Keep earlier mappings. Align [origin provenance](../release/upgrade-origin.json)
+and both retained template fixtures with that origin's publication record.
+New targets currently require identical migration chains and an empty list.
+A schema change needs a reviewed migration check before qualification.
+Both populated upgrades and isolated restores must pass before a receipt is saved.
 
 Update every public manifest, generated dependencies and image defaults, the
 Dockerfile `LACE_VERSION` defaults, versioned guide commands, and the block
@@ -321,7 +342,7 @@ instructions live in [compatibility](compatibility.md#upgrading-from-121).
 
 ## Stable approval
 
-Before publishing any 1.2.2 package to npm `latest`, the owner records the
+Before publishing any stable package to npm `latest`, the owner records the
 inventory digest, matching acceptance receipt, real VPS and Cloudflare
 deployment and restore results, residual risks and explicit approval in the
 [verification record](verification.md#owner-checks-on-real-infrastructure).

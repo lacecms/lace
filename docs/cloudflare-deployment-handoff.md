@@ -5,7 +5,7 @@ after completion of the implementation roadmap. Use it alongside
 [the real-application verification plan](verification.md#owner-checks-on-real-infrastructure), which
 also covers VPS, shared product scenarios and recovery. It deploys a
 project generated with `create-lace --cloudflare` to a real Cloudflare account:
-the CMS Worker (D1, R2, packaged admin, scheduled recovery) and the separate
+the CMS Worker (D1, R2, publication Queue, packaged admin, scheduled recovery) and the separate
 static Astro site rebuilt through a deploy hook.
 
 **Local acceptance does not count.** `pnpm acceptance:cloudflare` runs the
@@ -24,7 +24,7 @@ real values privately, never in the repository.
 - The exact candidate artifacts from Step 33: `create-lace`, `@lacecms/*`
   packages (including `@lacecms/platform-cloudflare` with `admin/`) at one
   version and template version. Record both versions.
-- Node `>=24.12.0` and pnpm `>=12` (minimums declared by the generated project; tested with Node 24.12.0 and pnpm 12.3.4).
+- Node `>=24.12.0` and pnpm `>=12` (minimums declared by the generated project; tested with Node 24.12.0 and pnpm 12.21.0).
 - A Git repository (GitHub or GitLab) the release owner controls, for the
   static site's Pages project.
 - A dedicated Cloudflare account, or one where creating and deleting the
@@ -33,7 +33,7 @@ real values privately, never in the repository.
 ## Account prerequisites and permissions
 
 Products: Workers (a `workers.dev` subdomain or a zone for a custom domain),
-D1, R2 (enabled on the account) and Pages. KV is optional.
+D1, R2 (enabled on the account), Queues and Pages. KV is optional.
 
 Create an account API token for the operator CLI and Wrangler with at least:
 
@@ -41,6 +41,7 @@ Create an account API token for the operator CLI and Wrangler with at least:
 | --- | --- |
 | Account · Workers Scripts · Edit | `wrangler deploy`, `wrangler secret put` |
 | Account · D1 · Edit | `wrangler d1 create`, remote migration, `lace … --target cloudflare-remote` |
+| Account · Queues · Edit | Queue write permission for provisioning and attaching the consumer |
 | Account · Workers R2 Storage · Edit | `wrangler r2 bucket create` |
 | Account · Cloudflare Pages · Edit | creating the Pages project and its deploy hook from the CLI (optional when done in the dashboard) |
 | Account · Workers KV Storage · Edit | only when adding the optional `CACHE` binding |
@@ -67,6 +68,7 @@ was insufficient or unnecessary, correct this document.
 | Account ID | `.lace/cloudflare-operator.env` `CLOUDFLARE_ACCOUNT_ID` (private) |
 | D1 database name and ID | `worker/wrangler.jsonc` `database_id`, `.lace/cloudflare-operator.env` `LACE_D1_DATABASE_ID` |
 | R2 bucket name | `worker/wrangler.jsonc` `bucket_name` |
+| Publication Queue name and ownership | `worker/wrangler.jsonc` producer and consumer, private record of disposable resources |
 | KV namespace ID (optional) | `worker/wrangler.jsonc` `kv_namespaces` |
 | Worker name and public origin (`https://<name>.<subdomain>.workers.dev/` or custom domain) | `worker/wrangler.jsonc` `name` and `vars.LACE_PUBLIC_BASE_URL` (trailing slash) |
 | Pages project name and production URL | Pages settings, evidence |
@@ -90,14 +92,19 @@ project root unless noted.
    `.lace/cloudflare-operator.env` or `worker/.dev.vars`. All commands run from
    the generated CMS root. Follow `docs/lace-operations.md` to choose either
    a private D1 operator token with separate Wrangler OAuth, or a single token
-   with the necessary D1/Workers/Pages permissions. Copy the credential-free
+   with the necessary D1/R2/Queues/Workers/Pages permissions. Copy the credential-free
    `docs/cloudflare-operator.env.example` to the private path with mode `0600`,
    then edit it privately. If a token is still stored in a root dotenv file,
    move it out of both root dotenv files, remove both assignments and
    `unset CLOUDFLARE_API_TOKEN` before OAuth.
-2. **Provision.** `pnpm exec wrangler d1 create <name>-cms`,
-   `pnpm exec wrangler r2 bucket create <name>-media`, optionally
-   `pnpm exec wrangler kv namespace create CACHE`.
+2. **Provision.** Verify Wrangler authentication and account first. Create D1
+   with `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc`
+   and R2 with `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`.
+   For a new installation create the configured publication Queue before any
+   secret upload or deployment with
+   `pnpm exec wrangler queues create <name>-publication --config worker/wrangler.jsonc`.
+   Keep the existing queue on upgrades, including its operator-selected name.
+   Record which resources this drill created. KV remains optional.
 3. **Configure.** Put the D1 ID into `worker/wrangler.jsonc` and `.env`
    (`LACE_D1_DATABASE_ID`), add the optional KV binding, set
    `vars.LACE_PUBLIC_BASE_URL` to the Worker's HTTPS origin, and set
@@ -116,6 +123,10 @@ project root unless noted.
    A placeholder ID must be refused. Test this once before setting the ID.
 6. **Sync.** `pnpm exec lace content sync --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`.
 7. **Deploy the Worker.** `pnpm exec wrangler deploy --config worker/wrangler.jsonc`.
+   Verify the `PUBLICATION_QUEUE` producer and matching consumer use the same
+   queue in `worker/wrangler.jsonc` and in the account. Check the deployed
+   Worker binding and the Queue's consumer list. Resolve any missing or
+   mismatched binding before declaring bulk publication ready.
    Confirm `GET <origin>health/ready` returns `{"status":"ready"}`.
 8. **Bootstrap and set up.** `pnpm exec lace auth bootstrap --target cloudflare-remote --operator-env .lace/cloudflare-operator.env` prints
    one expiring token. Open `<origin>admin/`, create the administrator in the
@@ -182,7 +193,9 @@ hook but the deployment cannot be confirmed, the gate fails with that reason.
 
 ## Cleanup
 
-Delete the Pages project and its hook, the Pages-Read tracking token, the Worker
+Confirm the account and ownership list first. Remove only disposable resources
+created for this drill. Detach the Worker consumer before deleting the disposable
+Queue and preserve any existing queue. Delete the disposable Pages project and its hook, the Pages-Read tracking token, the Worker
 (`wrangler delete --config worker/wrangler.jsonc`), the D1 database, the R2
 bucket (after emptying it) and the KV namespace, and revoke the API token and
 build token. Deleting resources is irreversible. Confirm the account before

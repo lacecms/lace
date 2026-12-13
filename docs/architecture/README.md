@@ -43,9 +43,10 @@ website. One installation manages one website, with the same content model and
 domain behavior on Cloudflare (Workers, D1, R2, optionally KV) or a VPS (Docker
 Compose, Node.js, SQLite, and private S3 storage bundled as SILO). Authority
 order, highest first: this directory, `openspec/specs/**` (accepted behavior), the active OpenSpec change
-(proposed delta), then the [active roadmap](../extensibility-roadmap.md)
-(delivery order and decisions), [backlog.md](../../backlog.md) (future work)
-and `docs/archive/` (completed roadmaps). A lower level may add detail but
+(proposed delta), then a roadmap when selected, [backlog.md](../../backlog.md)
+(future work) and `docs/archive/` (completed roadmaps). With the
+[extensibility roadmap](../archive/extensibility-roadmap.md) complete, select
+work from the backlog through a just-in-time OpenSpec proposal. A lower level may add detail but
 never silently contradicts a higher one.
 
 ### Maintaining the architecture

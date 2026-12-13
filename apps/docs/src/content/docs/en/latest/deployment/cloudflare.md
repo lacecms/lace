@@ -2,7 +2,7 @@
 title: Deploy on Cloudflare
 description: Run the CMS as a Worker with D1 and R2, and deploy the static site separately on Pages.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 On Cloudflare, the CMS API and Admin run as a Worker with D1 for content and accounts and a private R2 bucket for media. Your Astro site is a separate static deployment, usually on Cloudflare Pages, that reads published content from the Worker at build time. This guide runs the Worker locally, prepares your account, deploys the Worker and connects the site's deployment.
@@ -76,10 +76,12 @@ With the intended account and Queue write permission, create it before deploying
 pnpm exec wrangler queues create <name>-publication --config worker/wrangler.jsonc
 ```
 
-For an existing installation, install the matching Worker package, apply the
-D1 migrations and add the following top-level `queues` settings to the
-operator-owned Wrangler file. Replace `<name>` with your project's name in
-both places. Keep the minute cron active and redeploy the Worker.
+Keep the existing queue on upgrades, including its operator-selected name.
+Verify the `PUBLICATION_QUEUE` producer and matching consumer use the same
+queue in the operator-owned Wrangler file. Apply the D1 migrations. Add
+missing settings using the chosen name in both places and keep the minute
+cron active. After deployment, check the Worker binding and the Queue's
+consumer list in the account. Resolve any mismatch before enabling bulk publication.
 
 ```jsonc
 "queues": {

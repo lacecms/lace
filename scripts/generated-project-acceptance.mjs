@@ -5,8 +5,9 @@ import {
   tlsEdgeProxy,
 } from "./journeys/list-settings-mcp-proxy.mjs";
 import { backupComposeJourney } from "./journeys/backup-compose.mjs";
-import { stableUpgrade } from "./journeys/stable-upgrade.mjs";
-import upgradeOrigin from "../release/upgrade-origin.json" with { type: "json" };
+import { stableUpgrade, runStableUpgrades } from "./journeys/stable-upgrade.mjs";
+import release from "../release/alpha.json" with { type: "json" };
+import { resolveUpgradePolicy } from "./release-upgrade-policy.mjs";
 import { packedPreviewJourney } from "./journeys/packed-preview.mjs";
 import { configurePackedWorkspace, pinAcceptancePnpm } from "./acceptance-pnpm.mjs";
 import { packedOperationsCases, runAcceptanceVerification } from "./acceptance-verification.mjs";
@@ -2423,23 +2424,17 @@ async function main() {
     const context = await prepareCompose(project, parent, artifacts);
     context.shipping = shipping;
     context.sdkTarball = basename(artifacts.tarballs.get("@lacecms/sdk"));
-    const stableUpgrades = {};
-    if (phase === "release" && artifacts.inventory.release.version === "1.2.2") {
-      for (const kind of ["node", "cloudflare"]) {
-        const proofKind = kind === "node" ? "node" : "cloudflareLocal";
-        stableUpgrades[proofKind] = await stableUpgrade(parent, kind, {
-          workspace,
-          run,
-          freePort,
-          sanitize,
-          secretValues,
-          images: artifacts.images,
-          generator: artifacts.generator,
-          cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
-          installPackedConsumer: (dir) => installPackedConsumer(dir, artifacts.tarballs),
-        });
-      }
-    }
+    const stableUpgrades = await runStableUpgrades(phase, artifacts.inventory.release, parent, {
+      workspace,
+      run,
+      freePort,
+      sanitize,
+      secretValues,
+      images: artifacts.images,
+      generator: artifacts.generator,
+      cli: join(project, "node_modules/@lacecms/cli/dist/bin.js"),
+      installPackedConsumer: (dir) => installPackedConsumer(dir, artifacts.tarballs),
+    });
     const session = await nodeJourney(context);
     record("node-development-guide-browser");
     if (phase === "release-mcp") {
@@ -2617,18 +2612,24 @@ async function main() {
   if (phase === "upgrade-cloudflare" || phase === "upgrade-node") {
     const kind = phase.slice("upgrade-".length);
     const context = kind === "node" ? await prepareCompose(project, parent) : undefined;
-    const proof = await stableUpgrade(parent, kind, {
-      ...upgradeOperations,
-      freePort,
-      sanitize,
-      images: context && {
-        api: { imageId: context.images.api },
-        builder: { imageId: context.images.builder },
+    const policy = resolveUpgradePolicy(release, workspace);
+    const proof = await stableUpgrade(
+      parent,
+      kind,
+      {
+        ...upgradeOperations,
+        freePort,
+        sanitize,
+        images: context && {
+          api: { imageId: context.images.api },
+          builder: { imageId: context.images.builder },
+        },
+        installPackedConsumer: (dir) => installPackedConsumer(dir, tarballs),
       },
-      installPackedConsumer: (dir) => installPackedConsumer(dir, tarballs),
-    });
+      policy,
+    );
     console.info(
-      `Published ${upgradeOrigin.generator} ${kind} upgrade and restore passed (${proof.migrationsApplied} migrations applied)`,
+      `Published ${policy.provenance.generator} ${kind} upgrade and restore passed (${proof.migrationsApplied} migrations applied)`,
     );
     return;
   }

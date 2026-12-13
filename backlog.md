@@ -1,20 +1,29 @@
 # Lace backlog
 
-Unscheduled proposals and deferrals live here. The [active roadmap](docs/extensibility-roadmap.md)
-tracks selected work. Completed work is indexed in the [documentation archive](docs/README.md#docsarchive)
-and [OpenSpec change archive](openspec/changes/archive/). Selecting an item for
-the roadmap requires a just-in-time OpenSpec proposal and an explicit apply request.
+No roadmap is active. Choose future work here and prepare a just-in-time
+OpenSpec proposal before requesting explicit apply. The
+[completed extensibility roadmap](docs/archive/extensibility-roadmap.md),
+[documentation archive](docs/README.md#docsarchive) and
+[OpenSpec change archive](openspec/changes/archive/) preserve delivery history.
+[Outstanding verification](docs/verification.md#outstanding-verification)
+tracks the remaining local runs and owner checks.
 
 ## Architecture and operations
 
-- **Audit deferrals (2026-11-14, outside the extensibility roadmap):**
-  compacting idempotency `response_json` (only rows near the 2 MB D1 limit);
-  keeping `site_builds.published_snapshot_id` after the next publication
-  instead of `SET NULL`; ETag, `Cache-Control` and CORS on public reads (when
-  SSR, preview or mobile clients arrive); one public endpoint family per
-  content kind; a generated admin API client. Postgres, JSON field storage,
-  revision history, locales, multiple sites and model-key cascades need an
-  ADR first (extensibility roadmap §5).
+Remaining [audit deferrals](docs/archive/extensibility-roadmap.md#4-delivery-overview)
+from 2026-11-14 include the following.
+
+- Compact idempotency `response_json` for rows approaching the 2 MB D1 limit.
+- Consider retaining `site_builds.published_snapshot_id` after the next
+  publication instead of clearing it with `SET NULL`.
+- Evaluate ETag, `Cache-Control` and CORS for ordinary anonymous content reads.
+  [Build export and admin ETags](openspec/specs/rest-contracts/spec.md) already ship.
+- Review endpoint families per content kind and a generated admin API client.
+- Consider pruning the OpenSpec change archive separately.
+
+Changes to the SQLite dialect, JSON field storage, revision history,
+locales, single-site scope or model-key cascades require an ADR first.
+See [owner decisions](docs/archive/extensibility-roadmap.md#5-owner-decisions-2026-11-14).
 
 ## Content and editing
 
@@ -35,23 +44,23 @@ the roadmap requires a just-in-time OpenSpec proposal and an explicit apply requ
   [superseded upload and delivery draft](openspec/superseded/2026-11-01-video-a-media-upload-delivery-superseded/SUPERSEDED.md)
   remains historical planning input. No tasks were applied or delta specs
   synchronized. Replan against accepted specs before selecting this work.
-  Start by evaluating short H.264 MP4 clips with native `<video>` in the shared
-  player. Workers can stream known-length uploads to private R2 and read byte
-  ranges, with SILO as the Node equivalent. Measure CPU on a deployed Worker
-  before choosing the upload cap and verify seeking on iPhone Safari. Stream
-  SHA-256 over the stored bytes for existing import reuse, and integrate range
-  delivery with the current publication gate, ETag and cache behavior.
+  [Embedded video](openspec/specs/video-embeds/spec.md) is supported.
+  Storage, range delivery, upload limits and device testing for uploaded
+  files remain open design questions.
 
 - **Word/Google Docs paste cleanup (deferred from CE8/B1):** normalize source
   markup into supported rich text, preserve meaningful text/lists/links and
   remove unsupported styling and unsafe attributes. Define loss handling and
   test representative clipboard samples. Document-file import, tables and
   image import are separate scope decisions, not implied by this item.
-- **General conditional forms (deferred from CE9/B2):** design visibility
-  together with conditional validation, dependencies/cycles, hidden-value
-  retention and public delivery. Cover groups, per-item list scope, defaults,
-  server enforcement and reachable validation errors. Honor the bounded scalar
-  block-settings exception in the [content and editor roadmap](docs/archive/content-editor-roadmap.md).
+
+- **Conditional logic beyond siblings.** [Conditional fields](openspec/specs/conditional-fields/spec.md)
+  already support sibling select and boolean controllers in models, groups,
+  grouped list items and block data. Hidden values retain draft validation
+  and stay out of public projections. Block settings have separate
+  [presentation rules](openspec/specs/block-settings-visibility/spec.md).
+  Cross-scope dependencies, chained rules and compound predicates would
+  need a new proposal under [ADR 0018](docs/adr/0018-conditional-fields.md).
 
 - **Preview extensions (deferred from PV1):** live editing and guest preview links
   need separate proposals. See the [draft preview decision](docs/adr/0033-protected-static-draft-preview.md).

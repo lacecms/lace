@@ -105,27 +105,31 @@ async function mockEditor(page: Page, role: Role, onRequest?: (route: Route) => 
   });
 }
 
-test("authors, reorders, and saves blocks through the browser", async ({ page }) => {
-  let savedTypes: string[] = [];
-  await mockEditor(page, "editor", async (route) => {
-    if (new URL(route.request().url()).pathname !== "/api/v1/admin/entries/entry-1/draft")
+test(
+  "authors, reorders, and saves blocks through the browser",
+  { tag: "@editor-smoke" },
+  async ({ page }) => {
+    let savedTypes: string[] = [];
+    await mockEditor(page, "editor", async (route) => {
+      if (new URL(route.request().url()).pathname !== "/api/v1/admin/entries/entry-1/draft")
+        return false;
+      savedTypes = (
+        route.request().postDataJSON() as { blocks: Array<{ type: string }> }
+      ).blocks.map((block) => block.type);
       return false;
-    savedTypes = (route.request().postDataJSON() as { blocks: Array<{ type: string }> }).blocks.map(
-      (block) => block.type,
-    );
-    return false;
-  });
-  await page.goto("/admin/content/posts/entry-1");
-  await page.getByRole("heading", { name: "Edit posts" }).waitFor();
-  await addBlock(page, "Hero");
-  await addBlock(page, "Quote");
-  await page.getByRole("button", { name: "Actions for Quote block" }).click();
-  await page.getByRole("menuitem", { name: "Move up" }).click();
-  await expect(page.getByRole("article").first()).toHaveAccessibleName("Quote");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Saved revision 3")).toBeVisible();
-  expect(savedTypes).toEqual(["quote", "hero"]);
-});
+    });
+    await page.goto("/admin/content/posts/entry-1");
+    await page.getByRole("heading", { name: "Edit posts" }).waitFor();
+    await addBlock(page, "Hero");
+    await addBlock(page, "Quote");
+    await page.getByRole("button", { name: "Actions for Quote block" }).click();
+    await page.getByRole("menuitem", { name: "Move up" }).click();
+    await expect(page.getByRole("article").first()).toHaveAccessibleName("Quote");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Saved revision 3")).toBeVisible();
+    expect(savedTypes).toEqual(["quote", "hero"]);
+  },
+);
 
 test("inserts between blocks and reorders with the keyboard drag handle", async ({ page }) => {
   let savedTypes: string[] = [];
@@ -337,27 +341,28 @@ test("offers only explicit conflict recovery after a concurrent save", async ({ 
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Server draft");
 });
 
-test("limits publication to admins and preserves public output after a later draft save", async ({
-  page,
-  browser,
-}) => {
-  await mockEditor(page, "editor");
-  await page.goto("/admin/content/posts/entry-1");
-  await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
+test(
+  "limits publication to admins and preserves public output after a later draft save",
+  { tag: "@editor-smoke" },
+  async ({ page, browser }) => {
+    await mockEditor(page, "editor");
+    await page.goto("/admin/content/posts/entry-1");
+    await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
 
-  const admin = await browser.newPage();
-  await mockEditor(admin, "admin");
-  await admin.goto("/admin/content/posts/entry-1");
-  await admin.getByRole("button", { name: "Publish" }).click();
-  await admin.getByRole("button", { name: "Confirm publication" }).click();
-  await expect(admin.getByText("Published. Build pending.")).toBeVisible();
-  await admin.getByRole("textbox", { name: "Title" }).fill("Later private draft");
-  await admin.getByRole("button", { name: "Save draft" }).click();
-  await expect(admin.getByRole("region", { name: "Publication status" })).toContainText(
-    "/posts/first-post",
-  );
-  await admin.close();
-});
+    const admin = await browser.newPage();
+    await mockEditor(admin, "admin");
+    await admin.goto("/admin/content/posts/entry-1");
+    await admin.getByRole("button", { name: "Publish" }).click();
+    await admin.getByRole("button", { name: "Confirm publication" }).click();
+    await expect(admin.getByText("Published. Build pending.")).toBeVisible();
+    await admin.getByRole("textbox", { name: "Title" }).fill("Later private draft");
+    await admin.getByRole("button", { name: "Save draft" }).click();
+    await expect(admin.getByRole("region", { name: "Publication status" })).toContainText(
+      "/posts/first-post",
+    );
+    await admin.close();
+  },
+);
 
 test("admin routes distinguish empty and failure states at a narrow width", async ({ browser }) => {
   const empty = await browser.newPage({ viewport: { width: 375, height: 740 } });

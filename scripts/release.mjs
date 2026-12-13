@@ -1,3 +1,4 @@
+import { lstat } from "node:fs/promises";
 import { withArtifactLock } from "./release-lock.mjs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,6 +57,18 @@ async function prepareUnlocked(
   )
     throw new Error("Select supported distinct release platforms");
   if (!["all", "packages", "images"].includes(phase)) throw new Error("Invalid preparation phase");
+  if (!preview && phase === "all" && selected.length === model.definition.platforms.length) {
+    const { version } = model.definition;
+    const record = await lstat(join(root, "release", `published-${version}.json`)).catch(
+      (error) => {
+        if (error.code !== "ENOENT") throw error;
+      },
+    );
+    if (record)
+      throw new Error(
+        `Release ${version} is already published; select a new version before preparation`,
+      );
+  }
   await claimOutput(output);
   try {
     const snapshot = join(output, "source");

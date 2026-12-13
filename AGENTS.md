@@ -14,8 +14,9 @@ Read these before planning or implementing product work:
    [`docs/README.md`](docs/README.md) indexes internal documents and their status.
 2. `openspec/specs/**` — accepted detailed capability behavior.
 3. The selected active OpenSpec change — the proposed implementation delta.
-4. `docs/extensibility-roadmap.md` — the active roadmap: delivery order, session
-   boundaries and recorded decisions. `backlog.md` — future work.
+4. No roadmap is active. Select future work from [backlog.md](backlog.md)
+   with a just-in-time OpenSpec proposal. [Verification](docs/verification.md#outstanding-verification)
+   lists pending checks. [Extensibility](docs/archive/extensibility-roadmap.md),
    `docs/archive/refactoring-roadmap.md`,
    `docs/archive/site-migration-roadmap.md`,
    `docs/archive/content-editor-roadmap.md` and
@@ -35,8 +36,8 @@ workflow. One roadmap session unit is normally one just-in-time OpenSpec change.
    `openspec-apply-change`, read every CLI-reported context file, complete tasks in
    order, verify them, and update task checkboxes immediately.
 3. If implementation exposes a design or scope issue, stop and revise the active
-   planning artifacts with `openspec-update-change`. Update architecture and the
-   roadmap first when their invariants change.
+   planning artifacts with `openspec-update-change`. Update architecture and any
+   active roadmap first when their invariants change.
 4. Validate completed changes with
    `openspec validate <change-name> --type change --strict`.
 5. Archive only after an explicit user request using `openspec-archive-change`;

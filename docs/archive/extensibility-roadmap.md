@@ -1,13 +1,18 @@
 # Lace Extensibility Roadmap
 
-> Selected 2026-11-14 after the [refactoring roadmap](archive/refactoring-roadmap.md)
+Archived 2026-12-12. EX1–EX8 are complete. The scheduling notes and progress
+log below record decisions at the time. See the [backlog](../../backlog.md)
+for future work and [verification](../verification.md#outstanding-verification)
+for outstanding commands and owner checks.
+
+> Selected 2026-11-14 after the [refactoring roadmap](refactoring-roadmap.md)
 > (RF1–RF8, RF9A–RF9B) and the four changes from the API, backend and database
 > audit of 2026-11-14 were archived. Carries over the unfinished test
 > foundation sessions (RF9C–RF9F) and plans every open audit finding. The goal
 > is that new features (revision history, webhooks, locales, new model kinds,
 > another API version) cost one definition each instead of one copy per runtime.
 
-Future work outside this roadmap stays in the root [backlog](../backlog.md).
+Future work outside this roadmap stays in the root [backlog](../../backlog.md).
 
 ## 1. Purpose and source of truth
 
@@ -18,21 +23,21 @@ session.
 
 Authority follows `AGENTS.md`:
 
-1. [architecture](architecture/README.md) owns product scope and
+1. [architecture](../architecture/README.md) owns product scope and
    invariants.
-2. [`openspec/specs/**`](../openspec/specs) owns accepted capability behavior.
+2. [`openspec/specs/**`](../../openspec/specs) owns accepted capability behavior.
 3. The selected active OpenSpec change owns the proposed delta.
 4. This document owns delivery order, session boundaries and recorded
    decisions for this roadmap.
 
 Steps that change an architecture invariant list the sections to update. The
 architecture is updated in the same OpenSpec change, before code, with a short
-ADR under [`docs/adr/`](adr) when a recorded decision changes.
+ADR under [`docs/adr/`](../adr) when a recorded decision changes.
 
 ## 2. How to use this roadmap
 
 The conventions of the archived
-[refactoring roadmap](archive/refactoring-roadmap.md) apply unchanged:
+[refactoring roadmap](refactoring-roadmap.md) apply unchanged:
 
 - A **session unit** is one cohesive change set that can be implemented,
   reviewed and verified independently. It maps to one OpenSpec change.
@@ -59,7 +64,7 @@ Status values: `planned`, `proposed`, `in progress`, `done` (archived).
 
 ### BP1 — Collection bulk publication
 
-[BP1 tasks](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) were completed in one
+[BP1 tasks](../../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) were completed in one
 archived change across four session gates.
 
 | Session | Verification gate |
@@ -111,14 +116,14 @@ from committed outbox work, and `401 AUTHENTICATION_REQUIRED`.
 | EX8 | Coordinated backup and recovery | M | EX8A → EX8B | done |
 
 **Deployment maintenance outside EX1–EX7:** the owner selected
-[`adopt-silo-object-storage`](../openspec/changes/archive/2026-11-17-adopt-silo-object-storage/)
+[`adopt-silo-object-storage`](../../openspec/changes/archive/2026-11-17-adopt-silo-object-storage/)
 as one maintenance unit. It replaces the unavailable default MinIO image
 with pinned SILO across repository and generated Node Compose deployments,
 and verifies the template and media volume transitions together. The Node S3
 and native R2 boundaries and the release preparation sequence stay in place.
 
 **MP1 — Admin media performance:** the owner selected
-[`add-admin-media-thumbnails`](../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/)
+[`add-admin-media-thumbnails`](../../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/)
 as one maintenance session outside EX1–EX7. It covers durable private CMS
 thumbnails and explicit 24-item continuation in the media library and picker.
 The session verifies both together against the same populated browser fixture
@@ -126,14 +131,14 @@ and measures cold generation and stored reads on Node and Cloudflare. Public
 delivery and Astro image processing are outside MP1.
 
 **MP2 — Published Astro image placeholders:** the owner selected
-[`use-media-thumbnails-for-astro-placeholders`](../openspec/changes/archive/2026-11-24-use-media-thumbnails-for-astro-placeholders/)
+[`use-media-thumbnails-for-astro-placeholders`](../../openspec/changes/archive/2026-11-24-use-media-thumbnails-for-astro-placeholders/)
 as one maintenance session after MP1. Astro uses the existing private CMS
 derivative for inline blur in optimized published builds. Verification covers
 build-token access on Node and Cloudflare, cold and warm build requests, and
 painting on a slow connection in Chromium.
 
 **AC1 — Direct admin account creation:** the owner requested
-[`add-admin-user-creation`](../openspec/changes/archive/2026-11-24-add-admin-user-creation/)
+[`add-admin-user-creation`](../../openspec/changes/archive/2026-11-24-add-admin-user-creation/)
 as one maintenance session outside EX1–EX7. It covers permission-gated direct
 account creation, the first-password handoff with and without email, and the
 last-administrator guard on Node and Cloudflare.
@@ -192,7 +197,7 @@ endpoint family per content kind; a generated admin API client; pruning
 
 **Selected:** 2026-11-17. **Status:** Verified through PV1F and archived on
 2026-11-21. **Session unit:** PV1,
-[`add-protected-draft-preview`](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/proposal.md).
+[`add-protected-draft-preview`](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/proposal.md).
 The owner selected this as the first product priority before Lace 1.0, outside
 EX1–EX7. It does not depend on the unfinished EX5/EX7 work or combine their
 sessions. PV1 is an explicit staged exception to one session per change: one
@@ -206,12 +211,12 @@ was disabled in the deployment entry points at archive time.
 
 | Checkpoint | Scope | Completion evidence |
 | --- | --- | --- |
-| PV1A | Lifecycle, immutable inputs, SQLite/D1 persistence | [Verified on SQLite and local D1](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md) |
-| PV1B | Session handoff and protected artifact delivery | [Verified on SQLite/SILO, local D1/R2 and Chromium](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1b-verified-on-2026-11-17) |
-| PV1C | Astro single-route integration | [Verified with packed sites and Chromium](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1c-verified-on-2026-11-17) |
-| PV1D | Fixed VPS runner and publication priority | [Verified with Docker, SILO, Nginx and Chromium](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1d-verified-on-2026-11-17) |
-| PV1E | GitHub runner and private R2 | [Verified on GitHub Actions, Worker, D1 and private R2](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1e-real-provider-acceptance-on-2026-11-21) |
-| PV1F | Admin, documentation and complete acceptance | [Tasks 6.1–6.7 verified](../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1f-final-acceptance-on-2026-11-21), including packed Node and local Worker acceptance, Chromium, upgrade, rollback and the root quality checks. |
+| PV1A | Lifecycle, immutable inputs, SQLite/D1 persistence | [Verified on SQLite and local D1](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md) |
+| PV1B | Session handoff and protected artifact delivery | [Verified on SQLite/SILO, local D1/R2 and Chromium](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1b-verified-on-2026-11-17) |
+| PV1C | Astro single-route integration | [Verified with packed sites and Chromium](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1c-verified-on-2026-11-17) |
+| PV1D | Fixed VPS runner and publication priority | [Verified with Docker, SILO, Nginx and Chromium](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1d-verified-on-2026-11-17) |
+| PV1E | GitHub runner and private R2 | [Verified on GitHub Actions, Worker, D1 and private R2](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1e-real-provider-acceptance-on-2026-11-21) |
+| PV1F | Admin, documentation and complete acceptance | [Tasks 6.1–6.7 verified](../../openspec/changes/archive/2026-11-21-add-protected-draft-preview/verification.md#pv1f-final-acceptance-on-2026-11-21), including packed Node and local Worker acceptance, Chromium, upgrade, rollback and the root quality checks. |
 
 Scope: saved routed pages/collection entries, explicit single-page generation,
 one preview per entity, one active generation per installation, protected
@@ -225,27 +230,27 @@ editing, guest links, automatic rebuilds or preview queue.
 
 Architecture §§3–5/10/13/14 and ADR 0033 record the selected scope before code.
 The verified deltas are synchronized into the
-[accepted specs](../openspec/specs/README.md#protected-draft-preview).
+[accepted specs](../../openspec/specs/README.md#protected-draft-preview).
 The existing release-preparation change remains separate.
 
 ### PV1 deployment follow-up
 
 **Status:** Implemented and verified locally and on the hosted Cloudflare
 Worker on 2026-11-21. The change is archived and its deltas are in the
-[accepted specs](../openspec/specs/README.md#protected-draft-preview).
+[accepted specs](../../openspec/specs/README.md#protected-draft-preview).
 **Session unit:**
-[`enable-opt-in-draft-preview-deployments`](../openspec/changes/archive/2026-11-21-enable-opt-in-draft-preview-deployments/proposal.md).
+[`enable-opt-in-draft-preview-deployments`](../../openspec/changes/archive/2026-11-21-enable-opt-in-draft-preview-deployments/proposal.md).
 The follow-up delivers explicit opt-in for the repository and generated Node
 development stacks, Node VPS and the deployed Cloudflare Worker. Local Node
 adds loopback HTTPS and a private preview-only runner using committed source.
-The [verification record](../openspec/changes/archive/2026-11-21-enable-opt-in-draft-preview-deployments/verification.md)
+The [verification record](../../openspec/changes/archive/2026-11-21-enable-opt-in-draft-preview-deployments/verification.md)
 covers the shipped entry points, including hosted activation, a successful
 saved-draft build through GitHub Actions and withdrawal on `test-homepage`.
 
 ## Pre-1.0 priority REL1 — Entry reference fields
 
 Selected on 2026-11-21 after protected single-entry preview. Status:
-**implemented, synchronized and archived on 2026-11-22** in [`add-entry-reference-fields`](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/proposal.md).
+**implemented, synchronized and archived on 2026-11-22** in [`add-entry-reference-fields`](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/proposal.md).
 The owner selected one change with six ordered implementation sessions. They
 share the same field identity, publication guarantees and checker on Node and
 Cloudflare. The editor, import and generated-site scenarios verified those
@@ -261,19 +266,19 @@ guarantees.
 | REL1F | Verify import and retry ordering, public documentation, generated-site journeys, upgrade/rollback and final cross-runtime checks. |
 
 The change records verification for
-[field descriptors and configuration](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1a--field-descriptors-and-configuration),
-[persistence and acyclic writes](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1b--persistence-and-acyclic-writes),
-[removal, direct impact and admin API](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1c--removal-direct-impact-and-admin-api),
-[published SDK, Astro and saved-draft preview](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1d--published-sdk-astro-and-saved-draft-preview),
-[editor selection and repair](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1e--editor-and-repair-workflows),
-and [import, adoption and cross-runtime verification](../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1f--import-adoption-and-end-to-end-verification).
+[field descriptors and configuration](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1a--field-descriptors-and-configuration),
+[persistence and acyclic writes](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1b--persistence-and-acyclic-writes),
+[removal, direct impact and admin API](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1c--removal-direct-impact-and-admin-api),
+[published SDK, Astro and saved-draft preview](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1d--published-sdk-astro-and-saved-draft-preview),
+[editor selection and repair](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1e--editor-and-repair-workflows),
+and [import, adoption and cross-runtime verification](../../openspec/changes/archive/2026-11-22-add-entry-reference-fields/verification.md#rel1f--import-adoption-and-end-to-end-verification).
 
-[ADR 0034](adr/0034-acyclic-entry-reference-fields.md) records the scope and
+[ADR 0034](../adr/0034-acyclic-entry-reference-fields.md) records the scope and
 rationale. Direct published references block withdrawal and deletion.
 Draft-only uses allow deletion after a warning and acknowledgment. Editors
 can prepare both halves of a reversed reference in drafts before publishing
 them in dependency order. A page preview reads the published version of each
-selected target. Rich-text navigation stays in the [backlog](../backlog.md).
+selected target. Rich-text navigation stays in the [backlog](../../backlog.md).
 
 ## 5. Owner decisions (2026-11-14)
 
@@ -289,15 +294,15 @@ Not sessions; each needs an ADR before work starts, because it revisits a
 recorded decision:
 
 - SQLite as the only dialect
-  ([ADR 0024](adr/0024-sqlite-dialect-capability-adapters.md)) versus Postgres
+  ([ADR 0024](../adr/0024-sqlite-dialect-capability-adapters.md)) versus Postgres
   or another host.
 - Model fields stored as JSON (`fields_json`): collection filters and sorts
   scan the model twice (page and totals); measured only up to about 1,000
   entries.
 - Draft and published only, without history
-  ([ADR 0026](adr/0026-code-defined-models-two-snapshots.md)), versus CE12.
+  ([ADR 0026](../adr/0026-code-defined-models-two-snapshots.md)), versus CE12.
 - No locales; one site with global singleton counters
-  ([ADR 0021](adr/0021-single-site-static-architecture.md)).
+  ([ADR 0021](../adr/0021-single-site-static-architecture.md)).
 - Model keys as foreign keys with `ON UPDATE CASCADE`: renaming a model
   rewrites every entry.
 
@@ -488,7 +493,7 @@ same identity for Lace rate limiting and Better Auth sign-in, and that two
 trusted client addresses retain separate buckets. Cover caller-supplied
 forwarding headers and the conservative fallback when trusted identity is
 unavailable. Add regression coverage for the existing rules in
-[bootstrap-user-token-abuse-controls](../openspec/specs/bootstrap-user-token-abuse-controls/spec.md)
+[bootstrap-user-token-abuse-controls](../../openspec/specs/bootstrap-user-token-abuse-controls/spec.md)
 and keep it through EX4A.
 
 ### Session EX6B — Restrict host port bindings in production Compose
@@ -503,7 +508,7 @@ supported endpoint for host-side commands and manual builds.
 
 Verify the resolved Compose port bindings across generated site modes and
 check that Nginx can still reach the API and serve the admin through the
-documented ingress path. Update [deployment architecture](architecture/deployment.md)
+documented ingress path. Update [deployment architecture](../architecture/deployment.md)
 and the affected Compose, project generator and generated acceptance specs in
 the OpenSpec change.
 
@@ -522,15 +527,15 @@ Generated projects continue to declare the minimum `engines.pnpm: ">=12"`.
 Verify a frozen workspace installation, native SQLite, the packed starter and
 local Worker, and the API and builder images on `linux/amd64` and `linux/arm64`.
 Complete exact-artifact acceptance for the new build set before recording
-`12.21.0` as the tested baseline. See [the runtime tooling policy](../openspec/specs/runtime-tooling-minimum-policy/spec.md).
+`12.21.0` as the tested baseline. See [the runtime tooling policy](../../openspec/specs/runtime-tooling-minimum-policy/spec.md).
 
 ## After EX7A — CMS 1.0.0 release preparation
 
 Local qualification verified the direct RC5 upgrade and restore on Node and
 Cloudflare-local. `1.0.0` was published from `357ebbbc`. The GitHub release,
 all 16 npm packages and both GHCR image indexes were verified on 2026-11-24.
-[Release evidence](../release/published-1.0.0.json)
-and [historical support floor](adr/0035-stable-rc5-upgrade-origin.md).
+[Release evidence](../../release/published-1.0.0.json)
+and [historical support floor](../adr/0035-stable-rc5-upgrade-origin.md).
 
 ## CMS 1.1.0 release preparation
 
@@ -539,10 +544,10 @@ This session follows MP1, MP2, AC1 and the link-review fix. It selects template
 and restores from published `1.0.0` on Node/SQLite and Worker/local D1. Local
 qualification passed 25 saved-artifact journeys. Both migration runs per
 runtime applied zero steps. Real staging and publication are owner actions.
-[Verification](../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/verification.md) ·
-[Release handoff](../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/handoff.md).
+[Verification](../../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/verification.md) ·
+[Release handoff](../../openspec/changes/archive/2026-11-24-prepare-cms-1-1-0/handoff.md).
 
-1.1.0 was published from `c09ada63`. [Publication evidence](../release/published-1.1.0.json).
+1.1.0 was published from `c09ada63`. [Publication evidence](../../release/published-1.1.0.json).
 
 ## CMS 1.2.0 release preparation
 
@@ -551,31 +556,40 @@ After EX8A, EX8B and BP1, Lace 1.2.0 and template 0.54.0 shipped on
 SQLite and D1. The saved artifacts passed local upgrade and isolated restore
 on both runtimes. Deployment and coordinated restore on a real VPS and
 remote Cloudflare remain unverified for 1.2.0.
-[Publication record](../release/published-1.2.0.json) ·
+[Publication record](../../release/published-1.2.0.json) ·
 [GitHub release and assets](https://github.com/lacecms/lace/releases/tag/v1.2.0) ·
-[Qualification status](compatibility.md#120-publication-and-qualification) ·
-[Dated preparation handoff](../openspec/changes/archive/2026-11-30-prepare-cms-1-2-0/tasks.md#prepared-artifact-set).
+[Qualification status](../compatibility.md#120-publication-and-qualification) ·
+[Dated preparation handoff](../../openspec/changes/archive/2026-11-30-prepare-cms-1-2-0/tasks.md#prepared-artifact-set).
 
-On 2026-11-30, the [documentation reconciliation](../openspec/changes/archive/2026-11-30-reconcile-1-2-0-upgrade-and-release-docs/proposal.md)
+On 2026-11-30, the [documentation reconciliation](../../openspec/changes/archive/2026-11-30-reconcile-1-2-0-upgrade-and-release-docs/proposal.md)
 corrected the pre-upgrade recovery instructions and synchronized the five
 affected capability specs with publication and local qualification evidence.
-The initial cache state for [RC5 exact-artifact acceptance](../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
-remains unverified.
+On 2026-12-12 the owner closed [RC5 exact-artifact acceptance](../../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
+based on the published receipt and inventory. The initial pnpm cache state
+is unknown. The owner accepted the receipt for task 2.4 and waived the RC5
+rerun only. The cold-cache requirement for release tooling still applies.
+
+## Post-EX8 maintenance
+
+On 2026-12-12 the [maintenance session](../../openspec/changes/archive/2026-12-13-harden-release-checks-and-reconcile-1-2-2/proposal.md)
+reconciles the published 1.2.2 baseline, explicit manifest site selection,
+release checks, operator guidance and CI, then retires this roadmap.
 
 ## CMS 1.2.2 patch preparation
 
-The candidate uses template 0.56.0 and upgrades published 1.2.1 without a
+The release uses template 0.56.0 and upgrades published 1.2.1 without a
 new migration. It packages the Compose builder isolation, account security
 fixes and admin support for imported block keys already in source history.
-Building, exact-artifact acceptance, real deployment and restore checks,
-and publication are pending. See the [release runbook](alpha-release.md).
+[Published 2026-12-04](../../release/published-1.2.2.json) from `9fe487f3`.
+See [local acceptance and owner checks](../compatibility.md#122-publication-and-qualification)
+and the [release runbook](../alpha-release.md).
 
 ## CMS 1.2.1 patch preparation
 
-The candidate uses template 0.55.0 and upgrades published 1.2.0 without a
+The release uses template 0.55.0 and upgrades published 1.2.0 without a
 new migration. It includes admin workspace and publication result improvements,
 build history pagination, and request-to-build diagnostics. See the
-[1.2.1 publication record](../release/published-1.2.1.json).
+[1.2.1 publication record](../../release/published-1.2.1.json).
 
 ## Step EX8 — Coordinated backup and recovery
 
@@ -583,8 +597,8 @@ EX8A delivered the CLI for private, verified capture and isolated restore on
 Node/Compose and remote Cloudflare. EX8B adds an opt-in Settings action and
 the latest run status on both platforms. It delegates capture to EX8A
 after verifying a maintenance window and keeps restore in the CLI.
-[EX8B change](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) ·
-[ADR 0036](adr/0036-managed-backup-coordination.md)
+[EX8B change](../../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) ·
+[ADR 0036](../adr/0036-managed-backup-coordination.md)
 
 ## 6. Progress log
 
@@ -594,35 +608,35 @@ recorded event.
 
 | Date | Session | Change | Status |
 | --- | --- | --- | --- |
-| 2026-11-30 | Maintenance after EX3 | [Correlate content mutations and builds](../openspec/changes/archive/2026-11-30-correlate-content-mutations-and-builds/tasks.md) | Node/SQLite and Worker/local D1 request IDs lead to the exact successful or failed build. Group admission leads to the stored group receipt and closure summary. [Local operations evidence](verification.md#publication-and-build-correlation). |
-| 2026-11-28 | BP1D | [Collection publication in Chromium](verification.md#bp1d-collection-publication-in-chromium) | BP1 archived with five specs synchronized. Verified mixed results after tab closure, a reviewed single-row retry and both covering builds on Node/SQLite and local Worker/D1. |
-| 2026-11-28 | BP1C | [Cloudflare Queue delivery](verification.md#bp1c-publication-groups-on-local-d1) | Verified both local Worker entry points, lost and duplicate delivery, backup drain and the complete D1 recovery cron. |
-| 2026-11-28 | BP1B | [Collection publication groups](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |
-| 2026-11-28 | BP1A | [Collection publication groups](../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified migration 0007, fenced item publication, dependency recovery and atomic build closure on file-backed SQLite, in-memory SQLite and local D1. BP1B–BP1D remain open. |
-| 2026-11-28 | EX8B | [Admin backup creation](../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) | done. Five specs synchronized. [Local verification](verification.md#admin-initiated-backup) passed. The [real-account Cloudflare drill](cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources) remains pending until after the next CMS release. |
-| 2026-11-25 | EX8A | [Backup and restore CLI](../openspec/changes/archive/2026-11-25-ex08a-backup-restore-cli/proposal.md) | done. Archived with its operational CLI spec synchronized. [Verification](verification.md#backup-cli) distinguishes Compose, controlled Cloudflare and real-account coverage. |
-| 2026-11-24 | MP1 | [Admin media performance](../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/verification.md) | done. Chromium verified five 24-item batches on Node and local Worker. The first batch transferred 0.54 MiB, and a fresh runtime read persisted derivatives without reopening originals. The isolated real Images binding produced static WebP for all seven representative inputs. |
-| 2026-11-24 | MP2 | [Published Astro image placeholders](../openspec/changes/archive/2026-11-24-use-media-thumbnails-for-astro-placeholders/verification.md) | done. Node and local Worker passed build-token and publication eligibility checks. The reference and packed starter builds revalidated cached blur. Chromium painted the inline blur before the responsive asset arrived and kept the image bounds stable. |
-| 2026-11-24 | AC1 | [Direct admin account creation](../openspec/changes/archive/2026-11-24-add-admin-user-creation/tasks.md) | done. Node/SQLite and local D1 passed the account lifecycle and administrator guard checks. Chromium verified first sign-in and invitation flows with email disabled and with an accepting test provider. Five specs synchronized. |
-| 2026-11-22 | CMS 1.0.0 | [RC5 upgrade and release qualification](../openspec/changes/archive/2026-11-24-prepare-cms-1-0-0/verification.md) | Published. Local qualification is recorded in the change. |
-| 2026-11-22 | EX7A | [pnpm release toolchain](../openspec/changes/archive/2026-11-22-ex07a-upgrade-pnpm-toolchain/verification.md) | done. Verified the frozen install, native SQLite, packed starter and local Worker with pnpm 12.21.0. Both Linux platforms passed API and builder smoke checks. Full acceptance on linux/arm64 matched the 16 tarballs and host images from revision `0f8f8be0`. |
-| 2026-11-22 | EX5A | [Model kind descriptors](../openspec/changes/archive/2026-11-22-ex05a-model-kind-descriptors/) | done. Synchronized both specs after verification on both Node SQLite modes and local D1. The [comparison inventory and verification](#ex5a-model-kind-comparisons) record the results. |
-| 2026-11-16 | EX4D | [HTTP consistency](../openspec/changes/archive/2026-11-16-ex04d-http-consistency/) | done. Verified entry tags and protected cursor pages through Node/SQLite and Worker/local D1, 105-build traversal on both SQLite modes and local D1, and continuation recovery and refresh in Admin. OpenAPI, docs, typecheck, lint, format and strict OpenSpec validation passed. |
-| 2026-11-16 | EX4C | [Typed handlers](../openspec/changes/archive/2026-11-16-ex04c-typed-handlers/) | done. Production route `as never` casts fell from 24 after EX4B to zero, and the shared hook cast was removed. Hono client types passed against source and emitted declarations. The server suite, shared Node/SQLite and Worker/local D1 HTTP tests, and OpenAPI comparison passed. |
-| 2026-11-16 | EX4B | [Security use cases](../openspec/changes/archive/2026-11-16-ex04b-security-use-cases/) | done. Application use cases authorize account, user, token, settings, and build operations. Removed twelve route-level helper calls and the inline build-site permission check. Node/SQLite and Worker/local D1, the shared HTTP security scenarios, OpenAPI comparison, and MCP compatibility passed. |
-| 2026-11-16 | EX4A | [Route metadata](../openspec/changes/archive/2026-11-16-ex04a-route-metadata/) | done. The v1 mount uses declared body, credential and rate-limit policies and shares delegated scopes with MCP. Build export registers only with a verifier. Node/SQLite, Worker/local D1, the security boundary and MCP compatibility suites passed, and the checked-in OpenAPI matches the full composition. |
-| 2026-11-16 | EX3B | [Use cases emit events](../openspec/changes/archive/2026-11-16-ex03b-use-cases-emit-events/) | done. Nine producer paths supply explicit event requests: publish, unpublish, published deletion, media metadata, media deletion and retry, manual build and retry, and final configuration sync. The combined public-state/enqueue helper was removed; every production event insert remains in the shared enqueue compiler. |
-| 2026-11-16 | EX3A | [Event registry and one enqueue path](../openspec/changes/archive/2026-11-16-ex03a-event-registry-and-enqueue/) | done. Two version 1 event descriptors in one registry. Hardcoded event identities in live SQL and the Drizzle predicate fell from eight to zero, excluding historical migrations. Two insert owners became one shared enqueue compiler. Verified both SQLite modes, local D1, Worker wake-ups, and mixed dispatch with invalid work within the D1 budgets. |
-| 2026-11-16 | EX1C | [Type db and platform tests](../openspec/changes/archive/2026-11-16-ex01c-type-db-and-platform-tests/) | done: workspace test typecheck exceptions fell from 48 to 0; removed the empty baseline. Verified DB, Node and Cloudflare suites, including both SQLite repository modes and local D1 contracts. |
-| 2026-11-16 | EX2D | [One test store](../openspec/changes/archive/2026-11-16-ex02d-one-test-store/) | done. Content repositories fell from three to two, with the same contract suite on file-backed SQLite, in-memory SQLite and local D1. Removed 1,671 lines of the JavaScript content store and reduced direct content-to-provider SQL reads from seven to zero. Verified actor attribution and existing D1 statement, bind and batch limits. |
-| 2026-11-15 | EX2C | [Shared configuration synchronization write plan](../openspec/changes/archive/2026-11-15-ex02c-shared-write-plans-configuration-sync/) | done. Node/D1 write SQL counts 48/58 → 39/50 and shared `db` count 111 → 116 using the §3 counting pattern. Repository modules remain 9/11. The Node and D1 sync modules shrink from 400/498 to 214/333 lines. Local D1 applies 34 model creates in one 40-statement batch, with 13 binds at most and 42 queries including revalidation. The migration test confirms whole-unit packing, published-before-draft splitting and one final build request after resume. |
-| 2026-11-15 | EX2B | [Shared media, build and outbox write plans](../openspec/changes/archive/2026-11-15-ex02b-shared-write-plans-media-builds-outbox/) | done: Node/D1 write SQL counts 79/84 → 48/58; shared `db` count 88 → 111 using the same §3 counting pattern. Runtime repository modules remain 9/11; five shared plan modules cover media creation and edits, deletion, generic outbox, build claims and build transitions. Mixed scheduled dispatch of five media deletions, five provider checks and one build stays within 50 D1 queries. |
-| 2026-11-15 | EX2A | [Shared entry write plans](../openspec/changes/archive/2026-11-15-ex02a-shared-write-plans-entries/) | done: Node/D1 write SQL counts 97/99 → 79/84; shared `db` count 88 (the §3 baseline records 60; the same current counting pattern finds 63 at that commit). Runtime repository modules 8/10 → 9/11 with the two executors; entry-command modules 488/659 → 241/262 lines. Five entry commands now share plans, and application compositions require explicit list limits. |
-| 2026-11-15 | EX1D | [Type CLI, generator and app tests](../openspec/changes/archive/2026-11-15-ex01d-type-cli-generator-and-app-tests/) | done: restored typechecking for 29 source test files and retained the remaining baseline |
-| 2026-11-15 | EX1B | [Type core package tests](../openspec/changes/archive/2026-11-15-ex01b-type-core-package-tests/) | done: restored typechecking for the eight core packages and verified their tests, typechecks and public declarations. |
-| 2026-11-15 | EX1A | [Test size ceiling](../openspec/changes/archive/2026-11-15-ex01a-test-size-ceiling/) | done: workspace test files above 1,000 lines fell from 8 to 0; standalone OAuth/MCP fixture remains outside the guard |
-| 2026-11-15 | EX6A | [Preserve trusted client identity](../openspec/changes/archive/2026-11-15-ex06a-preserve-trusted-client-identity/) | done: request identity survives body replacement on Node and Worker |
-| 2026-11-15 | EX6B | [Restrict production Compose ingress](../openspec/changes/archive/2026-11-15-ex06b-restrict-production-compose-ingress/) | done: production reaches the private API through loopback Nginx; development retains a separate loopback API port |
+| 2026-11-30 | Maintenance after EX3 | [Correlate content mutations and builds](../../openspec/changes/archive/2026-11-30-correlate-content-mutations-and-builds/tasks.md) | Node/SQLite and Worker/local D1 request IDs lead to the exact successful or failed build. Group admission leads to the stored group receipt and closure summary. [Local operations evidence](../verification.md#publication-and-build-correlation). |
+| 2026-11-28 | BP1D | [Collection publication in Chromium](../verification.md#bp1d-collection-publication-in-chromium) | BP1 archived with five specs synchronized. Verified mixed results after tab closure, a reviewed single-row retry and both covering builds on Node/SQLite and local Worker/D1. |
+| 2026-11-28 | BP1C | [Cloudflare Queue delivery](../verification.md#bp1c-publication-groups-on-local-d1) | Verified both local Worker entry points, lost and duplicate delivery, backup drain and the complete D1 recovery cron. |
+| 2026-11-28 | BP1B | [Collection publication groups](../../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified session-only admission, replay and paged results, restarts of the compiled Node dev and VPS dispatcher processes, media progress, overlapping selections and account removal on file-backed SQLite. |
+| 2026-11-28 | BP1A | [Collection publication groups](../../openspec/changes/archive/2026-11-28-add-collection-bulk-publication/tasks.md) | Verified migration 0007, fenced item publication, dependency recovery and atomic build closure on file-backed SQLite, in-memory SQLite and local D1. BP1B–BP1D remain open. |
+| 2026-11-28 | EX8B | [Admin backup creation](../../openspec/changes/archive/2026-11-28-ex08b-admin-backup-create/proposal.md) | done. Five specs synchronized. [Local verification](../verification.md#admin-initiated-backup) passed. The [real-account Cloudflare drill](../cloudflare-deployment-handoff.md#rehearse-admin-initiated-capture-on-disposable-resources) remains pending until after the next CMS release. |
+| 2026-11-25 | EX8A | [Backup and restore CLI](../../openspec/changes/archive/2026-11-25-ex08a-backup-restore-cli/proposal.md) | done. Archived with its operational CLI spec synchronized. [Verification](../verification.md#backup-cli) distinguishes Compose, controlled Cloudflare and real-account coverage. |
+| 2026-11-24 | MP1 | [Admin media performance](../../openspec/changes/archive/2026-11-24-add-admin-media-thumbnails/verification.md) | done. Chromium verified five 24-item batches on Node and local Worker. The first batch transferred 0.54 MiB, and a fresh runtime read persisted derivatives without reopening originals. The isolated real Images binding produced static WebP for all seven representative inputs. |
+| 2026-11-24 | MP2 | [Published Astro image placeholders](../../openspec/changes/archive/2026-11-24-use-media-thumbnails-for-astro-placeholders/verification.md) | done. Node and local Worker passed build-token and publication eligibility checks. The reference and packed starter builds revalidated cached blur. Chromium painted the inline blur before the responsive asset arrived and kept the image bounds stable. |
+| 2026-11-24 | AC1 | [Direct admin account creation](../../openspec/changes/archive/2026-11-24-add-admin-user-creation/tasks.md) | done. Node/SQLite and local D1 passed the account lifecycle and administrator guard checks. Chromium verified first sign-in and invitation flows with email disabled and with an accepting test provider. Five specs synchronized. |
+| 2026-11-22 | CMS 1.0.0 | [RC5 upgrade and release qualification](../../openspec/changes/archive/2026-11-24-prepare-cms-1-0-0/verification.md) | Published. Local qualification is recorded in the change. |
+| 2026-11-22 | EX7A | [pnpm release toolchain](../../openspec/changes/archive/2026-11-22-ex07a-upgrade-pnpm-toolchain/verification.md) | done. Verified the frozen install, native SQLite, packed starter and local Worker with pnpm 12.21.0. Both Linux platforms passed API and builder smoke checks. Full acceptance on linux/arm64 matched the 16 tarballs and host images from revision `0f8f8be0`. |
+| 2026-11-22 | EX5A | [Model kind descriptors](../../openspec/changes/archive/2026-11-22-ex05a-model-kind-descriptors/) | done. Synchronized both specs after verification on both Node SQLite modes and local D1. The [comparison inventory and verification](#ex5a-model-kind-comparisons) record the results. |
+| 2026-11-16 | EX4D | [HTTP consistency](../../openspec/changes/archive/2026-11-16-ex04d-http-consistency/) | done. Verified entry tags and protected cursor pages through Node/SQLite and Worker/local D1, 105-build traversal on both SQLite modes and local D1, and continuation recovery and refresh in Admin. OpenAPI, docs, typecheck, lint, format and strict OpenSpec validation passed. |
+| 2026-11-16 | EX4C | [Typed handlers](../../openspec/changes/archive/2026-11-16-ex04c-typed-handlers/) | done. Production route `as never` casts fell from 24 after EX4B to zero, and the shared hook cast was removed. Hono client types passed against source and emitted declarations. The server suite, shared Node/SQLite and Worker/local D1 HTTP tests, and OpenAPI comparison passed. |
+| 2026-11-16 | EX4B | [Security use cases](../../openspec/changes/archive/2026-11-16-ex04b-security-use-cases/) | done. Application use cases authorize account, user, token, settings, and build operations. Removed twelve route-level helper calls and the inline build-site permission check. Node/SQLite and Worker/local D1, the shared HTTP security scenarios, OpenAPI comparison, and MCP compatibility passed. |
+| 2026-11-16 | EX4A | [Route metadata](../../openspec/changes/archive/2026-11-16-ex04a-route-metadata/) | done. The v1 mount uses declared body, credential and rate-limit policies and shares delegated scopes with MCP. Build export registers only with a verifier. Node/SQLite, Worker/local D1, the security boundary and MCP compatibility suites passed, and the checked-in OpenAPI matches the full composition. |
+| 2026-11-16 | EX3B | [Use cases emit events](../../openspec/changes/archive/2026-11-16-ex03b-use-cases-emit-events/) | done. Nine producer paths supply explicit event requests: publish, unpublish, published deletion, media metadata, media deletion and retry, manual build and retry, and final configuration sync. The combined public-state/enqueue helper was removed; every production event insert remains in the shared enqueue compiler. |
+| 2026-11-16 | EX3A | [Event registry and one enqueue path](../../openspec/changes/archive/2026-11-16-ex03a-event-registry-and-enqueue/) | done. Two version 1 event descriptors in one registry. Hardcoded event identities in live SQL and the Drizzle predicate fell from eight to zero, excluding historical migrations. Two insert owners became one shared enqueue compiler. Verified both SQLite modes, local D1, Worker wake-ups, and mixed dispatch with invalid work within the D1 budgets. |
+| 2026-11-16 | EX1C | [Type db and platform tests](../../openspec/changes/archive/2026-11-16-ex01c-type-db-and-platform-tests/) | done: workspace test typecheck exceptions fell from 48 to 0; removed the empty baseline. Verified DB, Node and Cloudflare suites, including both SQLite repository modes and local D1 contracts. |
+| 2026-11-16 | EX2D | [One test store](../../openspec/changes/archive/2026-11-16-ex02d-one-test-store/) | done. Content repositories fell from three to two, with the same contract suite on file-backed SQLite, in-memory SQLite and local D1. Removed 1,671 lines of the JavaScript content store and reduced direct content-to-provider SQL reads from seven to zero. Verified actor attribution and existing D1 statement, bind and batch limits. |
+| 2026-11-15 | EX2C | [Shared configuration synchronization write plan](../../openspec/changes/archive/2026-11-15-ex02c-shared-write-plans-configuration-sync/) | done. Node/D1 write SQL counts 48/58 → 39/50 and shared `db` count 111 → 116 using the §3 counting pattern. Repository modules remain 9/11. The Node and D1 sync modules shrink from 400/498 to 214/333 lines. Local D1 applies 34 model creates in one 40-statement batch, with 13 binds at most and 42 queries including revalidation. The migration test confirms whole-unit packing, published-before-draft splitting and one final build request after resume. |
+| 2026-11-15 | EX2B | [Shared media, build and outbox write plans](../../openspec/changes/archive/2026-11-15-ex02b-shared-write-plans-media-builds-outbox/) | done: Node/D1 write SQL counts 79/84 → 48/58; shared `db` count 88 → 111 using the same §3 counting pattern. Runtime repository modules remain 9/11; five shared plan modules cover media creation and edits, deletion, generic outbox, build claims and build transitions. Mixed scheduled dispatch of five media deletions, five provider checks and one build stays within 50 D1 queries. |
+| 2026-11-15 | EX2A | [Shared entry write plans](../../openspec/changes/archive/2026-11-15-ex02a-shared-write-plans-entries/) | done: Node/D1 write SQL counts 97/99 → 79/84; shared `db` count 88 (the §3 baseline records 60; the same current counting pattern finds 63 at that commit). Runtime repository modules 8/10 → 9/11 with the two executors; entry-command modules 488/659 → 241/262 lines. Five entry commands now share plans, and application compositions require explicit list limits. |
+| 2026-11-15 | EX1D | [Type CLI, generator and app tests](../../openspec/changes/archive/2026-11-15-ex01d-type-cli-generator-and-app-tests/) | done: restored typechecking for 29 source test files and retained the remaining baseline |
+| 2026-11-15 | EX1B | [Type core package tests](../../openspec/changes/archive/2026-11-15-ex01b-type-core-package-tests/) | done: restored typechecking for the eight core packages and verified their tests, typechecks and public declarations. |
+| 2026-11-15 | EX1A | [Test size ceiling](../../openspec/changes/archive/2026-11-15-ex01a-test-size-ceiling/) | done: workspace test files above 1,000 lines fell from 8 to 0; standalone OAuth/MCP fixture remains outside the guard |
+| 2026-11-15 | EX6A | [Preserve trusted client identity](../../openspec/changes/archive/2026-11-15-ex06a-preserve-trusted-client-identity/) | done: request identity survives body replacement on Node and Worker |
+| 2026-11-15 | EX6B | [Restrict production Compose ingress](../../openspec/changes/archive/2026-11-15-ex06b-restrict-production-compose-ingress/) | done: production reaches the private API through loopback Nginx; development retains a separate loopback API port |
 
 ### EX5A model kind comparisons
 

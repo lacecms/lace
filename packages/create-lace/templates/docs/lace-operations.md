@@ -830,9 +830,9 @@ Use that explicit Wrangler invocation also for provisioning and `secret put` in 
 
 ### Deploy the Worker to your account
 
-Every provisioning/deployment command here is an explicit mutation of your Cloudflare account; generation, installation and the local `cf:*` scripts never perform them. Preflight and `whoami` are diagnostic steps. You need Workers, D1 and R2. First choose the credential workflow above; the commands below show split credentials, while the single-token choice uses its explicit Node env-file Wrangler invocation.
+Every provisioning/deployment command here is an explicit mutation of your Cloudflare account; generation, installation and the local `cf:*` scripts never perform them. Preflight and `whoami` are diagnostic steps. You need Workers, D1, R2 and Queues. First choose the credential workflow above; the commands below show split credentials, while the single-token choice uses its explicit Node env-file Wrangler invocation.
 
-1. Provision: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`. Create the installation's [publication Queue](lace-cloudflare.md#enable-bulk-publication) for the generated Worker. Optionally create a KV namespace for `CACHE`.
+1. Provision: `pnpm exec wrangler d1 create <name>-cms --config worker/wrangler.jsonc` and `pnpm exec wrangler r2 bucket create <name>-media --config worker/wrangler.jsonc`. With Queue write permission, create the [publication Queue](lace-cloudflare.md#enable-bulk-publication) before deployment for new installations. Keep the existing queue on upgrades. Check that the `PUBLICATION_QUEUE` producer and matching consumer use the same queue in the configuration and the deployed account. Optionally create a KV namespace for `CACHE`.
 2. Configure: put the returned D1 ID into `worker/wrangler.jsonc`, local `LACE_D1_DATABASE_ID` in `.env` and remote `LACE_D1_DATABASE_ID` in the private operator file; align the account ID and public HTTPS origin. Configure `vars` with a trailing-slash `LACE_PUBLIC_BASE_URL`. Changing the D1 ID selects different local simulated data.
 3. Preflight: `pnpm exec lace cloudflare preflight --target cloudflare-remote --wrangler-auth oauth --operator-env .lace/cloudflare-operator.env`, then `pnpm exec wrangler whoami --account <account-id> --config worker/wrangler.jsonc` and review operation permissions.
 4. Secrets: `pnpm exec wrangler secret put LACE_AUTH_SECRET --config worker/wrangler.jsonc` with at least 32 random bytes, optionally `LACE_DEPLOY_HOOK_URL` and the separate `LACE_PAGES_API_TOKEN`. Secret changes can create/deploy a Worker version; they are explicit account mutations.
@@ -1007,12 +1007,12 @@ spaces trimmed; tags-only edits request no build.
 ## Upgrade the CMS
 
 Start with a fully migrated and synchronized `1.2.1` installation on template
-`0.55.0`. Earlier installations first follow the
+`0.55.0` to upgrade to 1.2.2 on template `0.56.0`. Earlier installations first follow the
 [published 1.2.1 upgrade procedure](https://github.com/lacecms/lace/blob/v1.2.1/docs/compatibility.md#upgrading-from-120).
 
 1. Pause writers, drain the dispatcher and stop builder work. Back up the database, objects,
    configuration, source, lockfiles, managed manifest and last served static
-   output together. Verify a private recovery copy.
+   output together. Verify an isolated restore with the installed 1.2.1 tools.
 2. Generate a pristine 1.2.2 target with the same project name, mode and
    Cloudflare choice. Run `pnpm dlx @lacecms/cli@1.2.2 upgrade --template <target>`,
    review conflicts, then rerun with `--apply`. Preserve the existing storage
@@ -1020,14 +1020,15 @@ Start with a fully migrated and synchronized `1.2.1` installation on template
    overrides. For a Compose installation with a site, preserve the project name
    and the static-output and builder-cache volumes while replacing all three
    builder roles with their matching image. Keep the builder roles stopped
-   while reconciling Compose overrides. Verify existing public pages before
-   resuming dispatch.
+   while reconciling Compose overrides.
 3. With conflicting services stopped, run `pnpm db:migrate` on Node and
    `pnpm cf:db:migrate` for local D1. For remote D1 use
    `pnpm exec lace db migrate --target cloudflare-remote --operator-env .lace/cloudflare-operator.env`.
    A fully migrated 1.2.1 ledger already includes `0007_publication_groups.sql`. The first run and repeat both add zero entries. Check the
    existing configuration with the matching content sync command.
-4. Start or redeploy the CMS. Check original sign-in, roles, draft and published
+4. Start or redeploy the CMS. For Compose with a site, start the matching
+   `builder`, `publication-executor` and `preview-executor` before resuming
+   the dispatcher. Verify existing public pages. Check original sign-in, roles, draft and published
    values, gallery, links and media bytes. Existing images acquire thumbnails on
    request.
 5. Update SDK and Astro packages together after the CMS is ready, rebuild the

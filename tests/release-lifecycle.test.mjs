@@ -456,3 +456,48 @@ test("gh upload uses a temporary allowlisted filename without clobber and remove
   );
   await expect(readFile(uploadedPath)).rejects.toThrow();
 });
+
+test("publication verification refuses a different source, changed generator and duplicate platform", () =>
+  use(async (f) => {
+    const { inventory, directory, operations } = f;
+    const published = await verifyPublishedInventory(inventory, directory, operations);
+    const changed = structuredClone(inventory);
+    changed.source.revision = "e".repeat(40);
+    await expect(publicAssets(directory, changed, published)).rejects.toThrow("identity");
+    const partial = structuredClone(inventory);
+    partial.images[2].platform = partial.images[0].platform;
+    await expect(verifyPublishedInventory(partial, directory, operations)).rejects.toThrow(
+      "platform",
+    );
+    const generator = inventory.packages.find((item) => item.name === "create-lace");
+    await writeFile(join(directory, generator.file), "substituted archive");
+    await expect(verifyPublishedInventory(inventory, directory, operations)).rejects.toThrow(
+      "Published archive differs",
+    );
+  }));
+
+test("the 1.2.2 record preserves the tagged public asset digests and complete local coverage", async () => {
+  const record = JSON.parse(
+    await readFile(new URL("../release/published-1.2.2.json", import.meta.url)),
+  );
+  expect(record.sourceRevision).toBe("9fe487f372783b2c6e773e8221e0c235d943c6d8");
+  expect(record.generatorSha256).toBe(
+    "b83914bd1639517ce4e416e9ac3b6ee334e22dea42ea38574b3398f1b80ca79b",
+  );
+  expect(record.inventorySha256).toBe(record.assets["inventory.json"].sha256);
+  expect(
+    Object.fromEntries(Object.entries(record.assets).map(([name, asset]) => [name, asset.sha256])),
+  ).toEqual({
+    "acceptance.json": "0ad63021ca88b3e1d0941935fd54f2755a2271234ca54a67c3206033b0942b74",
+    "inventory.json": "83d6bdd04260d70bbd1530222c9f506de818733e28304a4e6cfe8947ed395760",
+    "publication-images.json": "ae6091d95a62f8573658589aa52f0b95d2703b2005b2cd75b7afdb1bd93b1705",
+    "publication-npm.json": "960a0309dc81738a0d0ab52b2b496e4b7e101262c35fb0f7243f51200f6f92fc",
+  });
+  expect(Object.keys(record.npm)).toHaveLength(16);
+  for (const kind of ["api", "builder"])
+    expect(Object.keys(record.images[kind].platforms).sort()).toEqual(["amd64", "arm64"]);
+  expect(record.acceptance).toMatchObject({
+    journeyCount: 32,
+    imageSmokePlatforms: ["linux/amd64", "linux/arm64"],
+  });
+});
