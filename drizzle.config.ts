@@ -15,6 +15,9 @@ const tableModules = [
   "oauth",
   "preview",
   "publication-groups",
+  "entry-trash",
+  "entry-trash-reviews",
+  "entry-trash-groups",
 ];
 
 export default defineConfig({

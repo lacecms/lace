@@ -59,6 +59,7 @@ export const permissionSchema = v.picklist([
   "content:read",
   "content:write",
   "content:publish",
+  "content:purge",
   "media:write",
   "users:manage",
   "settings:manage",

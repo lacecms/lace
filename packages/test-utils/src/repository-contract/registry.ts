@@ -32,6 +32,7 @@ import { cases as registeredClaims } from "./builds/registered-claims.js";
 
 import { cases as routeLess } from "./entries/route-less.js";
 import { cases as retention } from "./entries/retention.js";
+import { cases as trashVisibility } from "./entries/trash-visibility.js";
 import { cases as attribution } from "./entries/attribution.js";
 import { cases as previewAdmission } from "./preview/admission.js";
 import { cases as previewCapture } from "./preview/capture.js";
@@ -77,6 +78,7 @@ export const contentRepositoryContractCases: readonly RepositoryContractCase[] =
 
   ...routeLess,
   ...retention,
+  ...trashVisibility,
   ...attribution,
   ...previewAdmission,
   ...previewCapture,

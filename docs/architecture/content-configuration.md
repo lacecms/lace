@@ -17,6 +17,12 @@ are created once during application startup. Arbitrary executable user code is
 never serialized and sent to the admin application; descriptors and metadata
 are detached, portable JSON ([field-descriptors]).
 
+Both runtimes normalize `trash.retentionDays` as a runtime-only policy. It
+defaults to 30 and accepts positive whole days within the supported UTC
+deadline range or `null` to pause automatic entry cleanup. Retention stays
+outside model projections and hashes. A policy change alone requires no
+schema migration, synchronization write or site rebuild.
+
 ### Content-model kinds
 
 `content_models.kind` is `page` (a singleton with one fixed path),
@@ -122,10 +128,11 @@ manual URLs ([internal-url-links], [guide](../internal-url-links.md)).
 - Drafts keep missing or unpublished targets; publication requires delivered
   targets to have published routes, except a self-reference. Hidden blocks'
   references stay tracked but are not delivered and never block publication.
-  Deleting or unpublishing a target with published incoming links needs a
+  Moving a target to Trash or unpublishing it with published incoming links needs a
   current impact acknowledgment, which bypasses no authorization or singleton
-  rule. Sync still refuses to remove a model while entries exist; there is no
-  model-deletion command or impact override.
+  rule. Retained drafts preserve their URLs and are excluded as sources of
+  active impact until restored. Incoming IDs keep their original destination
+  and resolve for public navigation only when that entry is published.
 - A snapshot holds at most 200 internal-reference occurrences, separate from
   media references, including hidden blocks and defaults.
 - One complete published export resolves IDs to paths at build time; rendering
@@ -272,6 +279,13 @@ and renames, refuses to remove a model while entries exist, and reports
 incompatible changes; `--check` is a non-mutating dry run for CI
 ([configuration-synchronization]). Sync never guesses a rename or silently
 transforms content.
+
+Sync counts and evolves retained drafts alongside active drafts, including
+model and field renames, defaults, hinted removals and block migrations.
+Its write guards include retained content and preserve its Trash membership,
+deleting actor and deadline. Even a model with only retained entries blocks
+removal. After a purge using the persisted model identity, a fresh sync plan
+can confirm that the model is empty.
 
 **Identity.** Every model has an integer `version` starting at `1`. A
 structural change to fields, allowed blocks, path or route must increment it;

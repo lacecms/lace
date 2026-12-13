@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 test("packaged entry point keeps its public exports", async () => {
   expect(Object.keys(await import("../dist/index.js")).sort()).toEqual([
     "ConfigurationError",
+    "TRASH_RETENTION_DAY_MS",
     "contentModelStructure",
     "defineCollection",
     "defineConfig",
@@ -11,6 +12,7 @@ test("packaged entry point keeps its public exports", async () => {
     "definePage",
     "normalizeCollectionRoute",
     "normalizePagePath",
+    "normalizeTrashRetentionPolicy",
     "packageName",
     "resolveCollectionRoute",
   ]);
@@ -65,6 +67,8 @@ test("packaged entry declaration keeps its exported names, including types", asy
     "RuntimeConfigProjection",
     "SeoDefaultsDefinition",
     "SeoDefaultsInput",
+    "TRASH_RETENTION_DAY_MS",
+    "TrashRetentionPolicy",
     "contentModelStructure",
     "defineCollection",
     "defineConfig",
@@ -72,6 +76,7 @@ test("packaged entry declaration keeps its exported names, including types", asy
     "definePage",
     "normalizeCollectionRoute",
     "normalizePagePath",
+    "normalizeTrashRetentionPolicy",
     "packageName",
     "resolveCollectionRoute",
   ]);

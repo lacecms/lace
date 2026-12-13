@@ -195,10 +195,13 @@ test("a populated RC5 database upgrades with each index once and its rows intact
     ];
     const dump = () =>
       Object.fromEntries(
-        tables.map((table) => [
-          table,
-          database.prepare(`select * from ${table} order by rowid`).all(),
-        ]),
+        tables.map((table) => {
+          const columns =
+            table === "content_entries"
+              ? "id, model_key, singleton_key, draft_snapshot_id, published_snapshot_id, created_by, created_at, updated_at"
+              : "*";
+          return [table, database.prepare(`select ${columns} from ${table} order by rowid`).all()];
+        }),
       );
     const before = dump();
     for (const migration of forward) database.exec(await migrationSql(migration.name));

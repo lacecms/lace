@@ -29,6 +29,7 @@ import {
 } from "../structure/canonical.js";
 import { modelForHash, normalizedModelForHash } from "../structure/hash-input.js";
 import { assertReferenceTargetModels } from "./reference-target-models.js";
+import { normalizeTrashRetentionPolicy } from "./trash-retention.js";
 
 function assertUniqueModels(models: readonly ContentModelDefinition[]): void {
   const currentKeys = new Map<string, ContentModelDefinition>();
@@ -158,6 +159,7 @@ export async function defineConfig<const Models extends readonly ContentModelDef
     fail("config.content must be an array of models.");
   }
 
+  const trash = normalizeTrashRetentionPolicy(input.trash);
   const registry = defineBlockRegistry(input.blocks ?? []);
   const models = [...input.content];
   assertUniqueModels(models);
@@ -241,7 +243,7 @@ export async function defineConfig<const Models extends readonly ContentModelDef
   const normalized: NormalizedConfig<Models> = {
     ...publicProjection,
     public: deepFreeze({ ...publicProjection }),
-    runtime: deepFreeze({ blocks: registry, content: deepFreeze(normalizedModels) }),
+    runtime: deepFreeze({ blocks: registry, content: deepFreeze(normalizedModels), trash }),
   };
   return deepFreeze(normalized);
 }

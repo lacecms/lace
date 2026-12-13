@@ -40,6 +40,12 @@ test("session summaries carry a closed, unique permission list", () => {
   };
   expect(v.parse(adminSessionSchema, session)).toEqual(session);
   const parse = (value: unknown) => v.safeParse(adminSessionSchema, value).success;
+  expect(
+    parse({
+      permissions: [...session.permissions, "content:purge"],
+      user: { ...session.user, role: "admin" },
+    }),
+  ).toBe(true);
   expect(parse({ ...session, permissions: ["content:read", "content:delete"] })).toBe(false);
   expect(parse({ ...session, permissions: ["content:read", "content:read"] })).toBe(false);
   expect(parse({ ...session, token: "secret" })).toBe(false);

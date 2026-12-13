@@ -1,11 +1,12 @@
 import type { SnapshotEntryReference } from "@lacecms/content";
+import { activeEntrySql } from "../shared/entry-membership.js";
 
 export type ImpactPurpose = SnapshotEntryReference["purpose"];
 
 export const EXTERNAL_URL_USAGE = "not (e.id=? and (?='delete' or e.published_snapshot_id=s.id))";
 
 export function impactSourceCondition(purpose: ImpactPurpose): string {
-  return purpose === "url" ? EXTERNAL_URL_USAGE : "e.id<>?";
+  return `${activeEntrySql("e")} and ${purpose === "url" ? EXTERNAL_URL_USAGE : "e.id<>?"}`;
 }
 
 export function incomingUsageSql(purpose: ImpactPurpose, phase: "draft" | "published"): string {
@@ -24,7 +25,7 @@ function impactEvidenceSql(purpose: ImpactPurpose): string {
   return `select g.revision as graph_revision, d.revision as draft_revision,
     t.published_snapshot_id, t.id,
     exists(${incomingUsageSql(purpose, "published")}) as has_published_usages${draftUsages}
-    from content_link_state g left join content_entries t on t.id=?
+    from content_link_state g left join content_entries t on t.id=? and ${activeEntrySql("t")}
     left join content_snapshots d on d.id=t.draft_snapshot_id where g.singleton_key=1`;
 }
 

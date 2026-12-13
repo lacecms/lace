@@ -20,7 +20,8 @@ permissions ([§14](security.md)); the API remains the authorization boundary.
 The primary routes are `/login`; the public `/accept-invite`,
 `/forgot-password` and `/reset-password`; `/account` for any signed-in user;
 `/content`, `/content/:modelKey` and `/content/:modelKey/:entryId`; `/media`;
-`/builds`; `/users` (`users:manage`); and `/settings` (`settings:manage`)
+`/trash` (`content:write`); `/builds`; `/users` (`users:manage`); and
+`/settings` (`settings:manage`)
 ([admin-application-shell](../../openspec/specs/admin-application-shell/spec.md)).
 
 - The content-model response and model kind descriptors drive navigation and
@@ -82,6 +83,20 @@ Uploads validated for type and size in the browser use `XMLHttpRequest` for
 byte progress; other requests use `fetch`, with shared error mapping and response
 validation. A media field resolves its stored ID through the detail read, not
 loaded pages, and retains it until replaced or removed ([admin-media-library](../../openspec/specs/admin-media-library/spec.md)).
+
+### Trash
+
+The Library shows Trash and its site-wide count to writers. Writers browse
+retained entries by saved title and collection, see their deadlines and
+cleanup status, and restore the saved draft without automatic publication.
+Retained rows have no editor link. Only administrators receive permanent
+actions, with typed confirmation and a site-wide count for Empty trash.
+
+The editor and collection list share a cancellable move confirmation with
+impact review, a warning for lost local edits where relevant and revision-bound
+Undo after a successful single move. Bulk selection covers eligible loaded
+rows. Submitted groups remain recoverable for the same account, report partial
+results and refresh affected views. Signing out clears account-specific data.
 
 ### Entry editor
 

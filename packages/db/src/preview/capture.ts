@@ -1,6 +1,7 @@
 import type { PreviewObject } from "@lacecms/application";
 import type { MediaId, PreviewFailureReason } from "@lacecms/domain";
 import type { WritePlan, WritePlanSql, WritePlanStatement } from "../write-plan/plan.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import { PREVIEW_CONFIGURATION_SQL, PREVIEW_EPOCH_SQL, PREVIEW_VERSION_SQL } from "./rows.js";
 
 export const MAX_PREVIEW_MEDIA = 2000;
@@ -16,6 +17,7 @@ const preparing: WritePlanSql["sql"] = `exists (
   select 1 from preview_generations g
   join preview_execution_slot slot on slot.generation_id = g.id
   join preview_current c on c.generation_id = g.id and c.entry_id = g.entry_id
+  join content_entries e on e.id=g.entry_id and ${activeEntrySql("e")}
   where g.id = ? and g.state = 'preparing' and g.overall_deadline > ?
   and g.public_version = ${PREVIEW_VERSION_SQL}
   and g.capture_epoch = ${PREVIEW_EPOCH_SQL}

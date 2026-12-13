@@ -1,4 +1,5 @@
 import { invalidatePreviews } from "../write-plan/preview-invalidation.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import {
   decodeLinkImpactReceipt,
   decodeReferenceImpactReceipt,
@@ -63,7 +64,7 @@ function receiptGuard(evidence: LinkImpactEvidence): WritePlanSql {
   return {
     sql: `(select revision from content_link_state where singleton_key=1)=?
       and exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
-        where e.id=? and d.revision=? and e.published_snapshot_id is ?)`,
+        where e.id=? and ${activeEntrySql("e")} and d.revision=? and e.published_snapshot_id is ?)`,
     params: [
       evidence.graphRevision,
       evidence.targetId,
@@ -144,7 +145,8 @@ function guardParts(input: RemovalInput, replay?: { scope: string; key: string; 
   const referenceReview = referenceReviewGuard(input);
   const blockers = incomingUsageSql("reference", "published");
   const publication = {
-    sql: "exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id where e.id=? and e.published_snapshot_id is ?",
+    sql: `exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
+      where e.id=? and ${activeEntrySql("e")} and e.published_snapshot_id is ?`,
     params: [input.entryId, input.expectedPublished],
   };
   const revision =
@@ -171,7 +173,8 @@ function guardParts(input: RemovalInput, replay?: { scope: string; key: string; 
     },
     diagnostics: {
       state: {
-        sql: "select e.id,e.published_snapshot_id,d.revision as draft_revision from content_entries e left join content_snapshots d on d.id=e.draft_snapshot_id where e.id=?",
+        sql: `select e.id,e.published_snapshot_id,d.revision as draft_revision from content_entries e
+          left join content_snapshots d on d.id=e.draft_snapshot_id where e.id=? and ${activeEntrySql("e")}`,
         params: [input.entryId],
       },
       impact: {
@@ -186,8 +189,9 @@ function guardParts(input: RemovalInput, replay?: { scope: string; key: string; 
         ? {}
         : {
             replay: {
-              sql: LIVE_IDEMPOTENCY_RECORD_SQL,
-              params: [replay.scope, replay.key, replay.now],
+              sql: `${LIVE_IDEMPOTENCY_RECORD_SQL}
+                and not exists(select 1 from content_entries where id=? and not (${activeEntrySql()}))`,
+              params: [replay.scope, replay.key, replay.now, input.entryId],
             },
           }),
     },

@@ -6,6 +6,7 @@ import type {
   PublicationMemberState,
 } from "@lacecms/application";
 import { DomainError } from "@lacecms/domain";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import type { WritePlan, WritePlanSql } from "../write-plan/plan.js";
 import { groupFence, ACTIVE_ADMIN } from "./group-admission.js";
 import { publicationResultEntry, publishWritePlan } from "./write-plan.js";
@@ -22,7 +23,7 @@ export function memberStatus(
     when e.model_key<>? then 'COLLECTION_CHANGED'
     when d.revision<>? then 'CONTENT_REVISION_CONFLICT'
     when p.revision=d.revision then 'current' end
-    from (select 1) left join content_entries e on e.id=?
+    from (select 1) left join content_entries e on e.id=? and ${activeEntrySql("e")}
     left join content_snapshots d on d.id=e.draft_snapshot_id
     left join content_snapshots p on p.id=e.published_snapshot_id`,
     params: [lease.actorId, lease.modelKey, member.revision, member.entryId],

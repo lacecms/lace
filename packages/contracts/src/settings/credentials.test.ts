@@ -62,6 +62,12 @@ test("import-token, slug and hash contracts are strict and point at their parame
       token,
     }).success,
   ).toBe(true);
+  expect(
+    v.safeParse(c.importCredentialSchema, {
+      permissions: ["content:read", "content:purge"],
+      token,
+    }).success,
+  ).toBe(false);
 
   const hash = "0123456789abcdef".repeat(4);
   expect(v.parse(c.contentEntryListQuerySchema, { slug: "hello-world" }).slug).toBe("hello-world");

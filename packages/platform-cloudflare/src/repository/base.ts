@@ -3,7 +3,7 @@ import {
   linkRemovalCondition,
   SqlContentReader,
   replaceInternalLinkStatements,
-  ENTRY_COLUMNS_SQL,
+  ACTIVE_ENTRY_BY_ID_SQL,
   chunks,
   failure,
   sqliteWriteError,
@@ -136,7 +136,7 @@ export abstract class D1RepositoryBase {
   }
 
   protected async entryRow(id: string): Promise<EntryRow | undefined> {
-    return this.first<EntryRow>(`${ENTRY_COLUMNS_SQL} where id = ?`, id);
+    return this.first<EntryRow>(ACTIVE_ENTRY_BY_ID_SQL, id);
   }
 
   /**

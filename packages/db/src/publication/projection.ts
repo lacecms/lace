@@ -1,6 +1,7 @@
 import type { EntryReferenceCandidate, PublishedProjection } from "@lacecms/application";
 import { publishedProjectionBlockData } from "@lacecms/application";
 import { DomainError } from "@lacecms/domain";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import { INTERNAL_LINK_ROWS_SQL, internalLinkRowsJson } from "../links/statements.js";
 
 /**
@@ -92,6 +93,6 @@ export function projectedInternalLinksSql(condition = "1 = 1"): string {
  */
 export const INVALID_PROJECTED_LINK_TARGETS_SQL = `select r.source_key, r.area, r.field_path, r.target_entry_id
   from (${INTERNAL_LINK_ROWS_SQL}) r
-  left join content_entries target on target.id=r.target_entry_id
+  left join content_entries target on target.id=r.target_entry_id and ${activeEntrySql("target")}
   left join published_routes route on route.entry_id=target.id and route.snapshot_id=target.published_snapshot_id
   where r.purpose='url' and r.delivered=1 and not (r.target_entry_id=? and ? is not null) and route.path is null`;

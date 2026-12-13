@@ -28,7 +28,7 @@ permission-based internally over the roles `admin`, `editor` and `viewer`:
 | --- | ---: | ---: | ---: |
 | `content:read` | yes | yes | yes |
 | `content:write`, `media:write` | yes | yes | no |
-| `content:publish`, `users:manage`, `settings:manage` | yes | no | no |
+| `content:publish`, `content:purge`, `users:manage`, `settings:manage` | yes | no | no |
 
 Application use cases check permissions and account ownership before reads,
 writes, or email delivery. User and invitation administration, settings,
@@ -44,6 +44,16 @@ and maps use-case outcomes to the REST contract.
 authorizes settings, build and import token administration, and manual build
 requests and retries. A signed-in user with `content:read` can read the
 configured build site and build history.
+
+All user-initiated Trash operations require a browser session. `content:write`
+allows writers to see Trash, move active collection drafts and restore any
+retained draft. Moving a publication also requires `content:publish`.
+`content:purge` authorizes manual permanent deletion, including review and
+confirmation of selected or site-wide purges. Group results require the
+submitting actor and current permission. Execution rechecks authority at
+each transition. Internal maintenance may purge only due retained entries
+under enabled policy. Delegated MCP, import and build credential allowlists
+grant no Trash access.
 
 An opted-in installation also uses `settings:manage` and a validated browser
 session for managed backup requests and status. The status exposes phases and

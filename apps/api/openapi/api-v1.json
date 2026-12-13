@@ -1299,6 +1299,7 @@
                           "content:read",
                           "content:write",
                           "content:publish",
+                          "content:purge",
                           "media:write",
                           "users:manage",
                           "settings:manage"
@@ -7906,14 +7907,7 @@
                   "properties": {
                     "permissions": {
                       "items": {
-                        "enum": [
-                          "content:read",
-                          "content:write",
-                          "content:publish",
-                          "media:write",
-                          "users:manage",
-                          "settings:manage"
-                        ],
+                        "enum": ["content:read", "content:write", "content:publish", "media:write"],
                         "type": "string"
                       },
                       "type": "array"
@@ -12444,6 +12438,7 @@
                           "content:read",
                           "content:write",
                           "content:publish",
+                          "content:purge",
                           "media:write",
                           "users:manage",
                           "settings:manage"

@@ -17,7 +17,7 @@ function database() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
     create table content_models (key text primary key, kind text);
-    create table content_entries (id text primary key, model_key text, draft_snapshot_id text, published_snapshot_id text);
+    create table content_entries (id text primary key, model_key text, draft_snapshot_id text, published_snapshot_id text, deleted_at integer);
     create table content_snapshots (id text primary key, entry_id text, revision integer, slug text, title text,
       fields_json text, seo_json text, schema_version integer, created_at integer, updated_at integer, updated_by text);
     create table content_blocks (snapshot_id text, block_key text, block_type text, position integer,
@@ -32,7 +32,7 @@ function database() {
     create table content_entry_link_references (snapshot_id text, source_key text, area text, field_path text, target_entry_id text, delivered integer, purpose text not null default 'url');
     insert into content_models values ('posts', 'collection'), ('cv', 'collection'),
       ('testimonials', 'collection'), ('settings', 'global');
-    insert into content_entries values
+    insert into content_entries (id, model_key, draft_snapshot_id, published_snapshot_id) values
       ('a', 'posts', 'a-d', 'a-p'), ('cv2', 'cv', 'cv2-d', 'cv2-p'), ('cv1', 'cv', 'cv1-d', 'cv1-p'),
       ('cv3', 'cv', 'cv3-d', null), ('t1', 'testimonials', 't1-d', 't1-p'), ('g', 'settings', 'g-d', 'g-p');
     insert into content_snapshots values

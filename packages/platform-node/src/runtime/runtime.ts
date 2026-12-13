@@ -24,7 +24,12 @@ import type {
   ThumbnailGenerator,
   ThumbnailStorage,
 } from "@lacecms/application";
-import { type ContentModelDefinition, type NormalizedConfig } from "@lacecms/config";
+import { normalizeTrashRetentionPolicy } from "@lacecms/config";
+import type {
+  ContentModelDefinition,
+  NormalizedConfig,
+  TrashRetentionPolicy,
+} from "@lacecms/config";
 import { resolveNodeClientAddress, trustedProxyPolicy } from "./client-address.js";
 import {
   TrustedClientAddresses,
@@ -452,6 +457,7 @@ export function createNodeEmailSender(settings: EmailSettings = { provider: "non
 }
 
 export interface NodeRuntime {
+  readonly trash: TrashRetentionPolicy;
   readonly maintainOAuth: () => Promise<void>;
   /** Purges one bounded batch of expired idempotency records. */
   readonly maintainOperations: () => Promise<void>;
@@ -485,6 +491,8 @@ function hasStartupStorageCheck(
 
 /** Creates the SQLite-backed Node composition without importing Node code into portable packages. */
 export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
+  const clock = new SystemNodeClock();
+  const trash = normalizeTrashRetentionPolicy(input.config.runtime.trash, clock.now());
   const clients = new TrustedClientAddresses();
   const requestTargets = new WeakMap<Request, string>();
   const trusted = trustedProxyPolicy(input.settings.trustedProxyCidrs);
@@ -508,7 +516,6 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     contentModelResolver(input.config),
     { nextId: () => ids.next() },
   );
-  const clock = new SystemNodeClock();
   const security = new NodeSecurityService(database.connection, () => clock.now());
   const sensitiveLimiter = new NodeFixedWindowRateLimiter(
     database.connection,
@@ -669,6 +676,7 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
   let nextPreviewMaintenance = 0;
   let nextThumbnailSweep = 0;
   return Object.freeze({
+    trash,
     setRequestPeer: (request: Request, peer: string | undefined, target?: string) => {
       clients.set(request, resolveNodeClientAddress(request, peer, trusted));
       if (previewPackages && target !== undefined) requestTargets.set(request, target);

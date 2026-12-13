@@ -53,6 +53,18 @@ published snapshot pointers, creator and timestamps.
   `WHERE singleton_key = 1` enforces one entry per page or global model. The
   application still validates cardinality; the index is the final guarantee.
 
+Trash is entry membership. An active entry has no deletion metadata. A retained
+collection entry has a deletion time, actor ID, move sequence and optional
+deadline. It keeps its original entry ID and sole draft with saved authorship,
+fields, SEO, block keys and order. The publication pointer, published snapshot
+and route are removed. A forward migration starts all existing entries active
+and preserves their revisions and public state.
+
+Move and restore each advance the draft revision, distinguishing separate
+moves even when the timestamps match. A site-wide membership counter advances
+on each move, restore or purge. Each move records its new counter value as
+the sequence for bounded enumeration of a reviewed Empty trash selection.
+
 ### 9.3 Content snapshots
 
 `content_snapshots` holds an entry's draft and published versions. System
@@ -206,9 +218,9 @@ and views. This adds no SQL field or change to publication.
 
 The projection is the only source of media usage: an entry uses an item when
 its current draft or current published snapshot references it in an entry
-field, a block field or its SEO image. Only current snapshots keep references,
-so usage and the deletion guard agree: deletion is refused exactly when
-`usageCount` is greater than zero.
+field, a block field or its SEO image. Retained drafts, including hidden block
+locations, count toward usage and protect the objects. Readers without Trash
+access receive the total with retained owner details redacted.
 
 `alt`, `caption` and `focalPoint` are stored once per item and shared by every
 usage; the database enforces their lengths, the 0–1 coordinate range and that
@@ -233,7 +245,8 @@ persists its progress reconciles late derivative writes for confirmed absent or
 inactive owners and defers cleanup when ownership is uncertain.
 
 Draft detachment admits up to 50 distinct entry IDs and revisions from the
-current reference projection. Any published use blocks admission. Each
+current reference projection. Any published use blocks admission. A retained
+use blocks admission, each subsequent step and finish. Each
 confirmed draft is a separate atomic save with live media, usage and revision
 guards. Replaying a step after its reference disappeared acknowledges it without
 advancing the revision. Published snapshots stay immutable. Finish checks all
@@ -324,8 +337,8 @@ clients; the admin UI always sends one and reuses it when retrying.
 Site builds are coalesced, with a 5-second debounce from the most recent
 request. At most one unprocessed, unlocked `site.build.requested` event exists,
 enforced by the partial unique index `outbox_pending_site_build_idx` on `type`
-where `processed_at` and `locked_at` are `NULL`. A standalone publication or
-a group closing with newly published members creates that
+where `processed_at` and `locked_at` are `NULL`. A standalone public change or
+a group closing with newly published or removed snapshots creates that
 event or extends its deadline, through `INSERT OR IGNORE` and a guarded update
 of the unlocked row. A claimed event is never modified; later publications
 create the next event, allowing at most one redundant build around a claim race
@@ -342,8 +355,10 @@ retry each insert a distinct event available at the request time.
 
 ### 9.9 Referential actions
 
-- Deleting an entry cascades to its snapshots, blocks, media-reference rows and
-  published route, after application authorization and validation.
+- Physical purge of a collection entry is restricted to the exact retained
+  revision after guarded manual confirmation or a due cleanup check. It
+  cascades to the draft and owned projections and preserves incoming entry
+  IDs, media objects and durable group results.
 - Deleting a snapshot cascades to its blocks and media-reference rows.
 - Entry snapshot pointers use `ON DELETE SET NULL` to avoid a deletion cycle;
   application invariants still require a committed draft.

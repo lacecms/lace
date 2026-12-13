@@ -239,6 +239,12 @@ export type NormalizedContentModel<Fields extends FieldMap = FieldMap> =
 export interface LaceConfigInput<Models extends readonly ContentModelDefinition[]> {
   readonly blocks?: readonly BlockDefinition[];
   readonly content: Models;
+  readonly trash?: Partial<TrashRetentionPolicy>;
+}
+
+/** Site-wide runtime policy. Null pauses automatic entry cleanup. */
+export interface TrashRetentionPolicy {
+  readonly retentionDays: number | null;
 }
 
 /** JSON-safe configuration sent to admin and public consumers. */
@@ -253,6 +259,7 @@ export interface PublicConfigProjection {
 export interface RuntimeConfigProjection {
   readonly blocks: BlockRegistry;
   readonly content: readonly NormalizedContentModel[];
+  readonly trash: TrashRetentionPolicy;
 }
 
 /** Complete portable configuration with explicit runtime and JSON projections. */

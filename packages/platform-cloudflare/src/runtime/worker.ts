@@ -35,7 +35,12 @@ import {
 // Load the auth graph before the SDK: their shared Zod ESM initialization
 // otherwise runs after SDK schemas in a combined esbuild bundle.
 import { createMcpContentHandler } from "@lacecms/mcp";
-import type { ContentModelDefinition, NormalizedConfig } from "@lacecms/config";
+import { normalizeTrashRetentionPolicy } from "@lacecms/config";
+import type {
+  ContentModelDefinition,
+  NormalizedConfig,
+  TrashRetentionPolicy,
+} from "@lacecms/config";
 import { betterAuthSchema, checkedInMigrations, IDEMPOTENCY_PURGE_LIMIT } from "@lacecms/db";
 import { unixMilliseconds } from "@lacecms/domain";
 import {
@@ -112,6 +117,7 @@ export interface CreateCloudflareWorkerInput {
 }
 
 export interface CloudflareRuntime {
+  readonly trash: TrashRetentionPolicy;
   readonly publication: ReturnType<typeof composePublicationQueue>;
   readonly previewPackages?: PreviewPackages;
   /** Internal composition for checkpoint acceptance and the later admin surface. */
@@ -232,6 +238,7 @@ export function createCloudflareRuntime(
 ): CloudflareRuntime {
   const logger = input.operationalLogger ?? defaultOperationalLogger;
   const clock = input.clock ?? new SystemWorkerClock();
+  const trash = normalizeTrashRetentionPolicy(input.config.runtime.trash, clock.now());
   const ids = { next: () => ulid() };
   const repository = new D1ContentRepository(
     settings.database,
@@ -403,6 +410,7 @@ export function createCloudflareRuntime(
     }),
   });
   return Object.freeze({
+    trash,
     publication,
     ...(preview && { createPreview: preview.create }),
     ...(previewPackages && { previewPackages }),

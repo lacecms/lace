@@ -4,6 +4,7 @@ import { MAX_MEDIA_USAGE_ENTRIES } from "@lacecms/content";
 import { DomainError, isSingletonKind } from "@lacecms/domain";
 import type { DraftMediaReference } from "@lacecms/domain";
 import { replaceInternalLinkStatements } from "../links/statements.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import type { EntryUsage } from "../links/statements.js";
 import { guardEntryReferences, rejectReferenceWrite } from "../links/reference-admission.js";
 import type { ReferenceMiss } from "../links/reference-admission.js";
@@ -74,8 +75,9 @@ export function createDraftWritePlan(
   const source = input.duplicateOf;
   const stateSql = `select exists(select 1 from content_models where key=?) as model_ok,
     (?=0 or not exists(select 1 from content_entries where model_key=? and singleton_key=1)) as singleton_ok,
-    (? is null or exists(select 1 from content_entries where id=?)) as source_ok,
-    (? is null or exists(select 1 from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id where e.id=? and s.revision=?)) as revision_ok,
+    (? is null or exists(select 1 from content_entries where id=? and ${activeEntrySql()})) as source_ok,
+    (? is null or exists(select 1 from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id
+      where e.id=? and s.revision=? and ${activeEntrySql("e")})) as revision_ok,
     ${mediaCheck} as media_ok`;
   const stateParams = [
     model.key,
@@ -143,8 +145,9 @@ export function saveDraftWritePlan(
       when count(*) > ${MAX_MEDIA_USAGE_ENTRIES} or max(published)=1 then -2
       when count(case when entry_id=? then 1 end)=0 then 0
       else 1 end from owners)`;
-  const stateSql = `select exists(select 1 from content_entries where id=? and draft_snapshot_id is not null) as model_ok,
-    exists(select 1 from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id where e.id=? and s.id=? and s.revision=?) as revision_ok,
+  const stateSql = `select exists(select 1 from content_entries where id=? and draft_snapshot_id is not null and ${activeEntrySql()}) as model_ok,
+    exists(select 1 from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id
+      where e.id=? and s.id=? and s.revision=? and ${activeEntrySql("e")}) as revision_ok,
     ${mediaCheck} as media_ok, ${detachState} as detach_ok`;
   const stateParams = [
     input.entryId,

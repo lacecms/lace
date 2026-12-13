@@ -13,6 +13,7 @@ test("uses the complete default role-to-permission matrix", () => {
     "content:read",
     "content:write",
     "content:publish",
+    "content:purge",
     "media:write",
     "users:manage",
     "settings:manage",
@@ -26,6 +27,9 @@ test("uses the complete default role-to-permission matrix", () => {
   expectDomainError(() => requirePermission(editor, "content:publish"), "AUTHORIZATION_DENIED");
   expectDomainError(() => requirePermission(viewer, "media:write"), "AUTHORIZATION_DENIED");
   expect(() => requirePermission(admin, "settings:manage")).not.toThrow();
+  expect(() => requirePermission(admin, "content:purge")).not.toThrow();
+  for (const actor of [editor, viewer])
+    expectDomainError(() => requirePermission(actor, "content:purge"), "AUTHORIZATION_DENIED");
 });
 
 test("derives each role's permissions from the same frozen policy", () => {

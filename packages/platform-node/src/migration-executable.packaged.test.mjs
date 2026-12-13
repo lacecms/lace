@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkedInMigrations } from "@lacecms/db";
 import { expect, test } from "vitest";
 
 test(
@@ -25,7 +26,9 @@ test(
       );
       expect(result.error, result.error?.message ?? result.stderr).toBeUndefined();
       expect(result.status, result.stderr).toBe(0);
-      expect(JSON.parse(result.stdout).length).toBeGreaterThan(0);
+      expect(JSON.parse(result.stdout).map(({ createdAt }) => createdAt)).toEqual(
+        checkedInMigrations.map(({ createdAt }) => createdAt),
+      );
       expect(await readFile(join(root, "nested/data/lace.sqlite"))).toBeDefined();
     } finally {
       await rm(root, { recursive: true, force: true });

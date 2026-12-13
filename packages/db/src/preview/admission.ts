@@ -4,6 +4,7 @@ import { PREVIEW_MAX_MODELS, PREVIEW_OVERALL_MS } from "@lacecms/domain";
 import { SQL_MAX_DRAFT_BLOCKS, SQL_MAX_DRAFT_MEDIA_REFERENCES } from "../shared/limits.js";
 import type { WritePlan, WritePlanStatement } from "../write-plan/plan.js";
 import { guardEntryReferences } from "../links/reference-admission.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import type { ReferenceMiss } from "../links/reference-admission.js";
 import {
   fenceParams,
@@ -12,7 +13,7 @@ import {
   PREVIEW_REPLAY_SQL,
   replay,
 } from "./rows.js";
-import type { PreviewGenerationRow } from "./rows.js";
+import type { PreviewReplayRow } from "./rows.js";
 
 type Rejection = Exclude<PreviewAdmission, { kind: "admitted" }>;
 export const PREVIEW_ADMITTED_ROW = "generation";
@@ -57,7 +58,7 @@ export function previewAdmissionPlan(
   const checks = {
     revision: {
       sql: `exists(select 1 from content_entries e join content_snapshots d on d.id = e.draft_snapshot_id
-        where e.id = ? and e.model_key = ? and d.id = ? and d.revision = ?)`,
+        where e.id = ? and e.model_key = ? and d.id = ? and d.revision = ? and ${activeEntrySql("e")})`,
       params: [entryId, modelKey, draftSnapshotId, expectedRevision],
     },
     route: {
@@ -96,7 +97,7 @@ export function previewAdmissionPlan(
       },
     },
     diagnose: (rows) => {
-      const old = rows.existing?.[0] as PreviewGenerationRow | undefined;
+      const old = rows.existing?.[0] as PreviewReplayRow | undefined;
       if (old !== undefined) {
         return replay(old, input);
       }

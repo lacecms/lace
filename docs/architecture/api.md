@@ -150,7 +150,7 @@ the export and static site.
 ### Admin endpoints
 
 Admin resources are content models, entries and their lifecycle commands,
-media and media tags, site builds, the session summary, users, invitations,
+Trash, media and media tags, site builds, the session summary, users, invitations,
 settings status, build tokens, import tokens and the import-credential
 description.
 
@@ -175,6 +175,17 @@ unavailable derivative returns `503 MEDIA_THUMBNAIL_UNAVAILABLE` with
   accept that tag through `If-Match`. A supplied body revision must agree
   with the header. Media metadata uses its monotonic `updatedAt` tag.
   Unpublish guards the observed publication with `expectedPublishedSnapshotId`.
+- `DELETE /api/v1/admin/entries/:entryId` moves the guarded collection entry
+  to Trash, returns `204` and carries its committed revision in
+  `Trash-Revision` for Undo. Ordinary entry lookup and repeat DELETE treat a
+  retained ID as absent.
+- Trash uses browser-session-only routes with origin checks and no-store
+  responses. Listing provides bounded, query-bound pages and a site-wide
+  count. Restore and permanent deletion bind to the reviewed revision.
+  Permanent single-entry deletion requires the exact saved title, and group
+  purge and Empty trash require `DELETE`. Group review and admission are
+  separate. The submitter can recover accepted work by an actor-scoped
+  request key and page through its results.
 - The draft `PUT` takes a revision precondition plus the complete editable draft
   (title, slug, fields, ordered blocks and, for SEO-enabled models, `seo`),
   validates and persists it atomically, and returns the incremented revision.
@@ -199,7 +210,8 @@ unavailable derivative returns `503 MEDIA_THUMBNAIL_UNAVAILABLE` with
 - Media deletion with `detach=drafts` uses the session-authenticated DELETE
   route for admission, one named entry and revision per request, and finish.
   Every request requires both write permissions. HTTP 200 carries progress,
-  and HTTP 202 carries the deleting item after the outbox commit.
+  and HTTP 202 carries the deleting item after the outbox commit. Retained
+  usage blocks ordinary deletion and every detach phase.
 - Media tags are read with `content:read` and changed with `media:write`; tag
   filters and the tag catalog are bounded reads
   ([media-use-cases](../../openspec/specs/media-use-cases/spec.md), "Media

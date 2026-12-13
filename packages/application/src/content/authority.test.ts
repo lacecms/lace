@@ -132,6 +132,27 @@ test("shared operation policy preserves browser roles and denies unregistered/de
   }
 });
 
+test("Trash operations require browser write or purge authority", () => {
+  const reversible = ["listTrash", "moveToTrash", "restoreTrashEntry"] as const;
+  const permanent = ["purgeTrashEntry", "emptyTrash"] as const;
+  for (const role of ["viewer", "editor", "admin"] as const) {
+    const actor = { id: actorId("browser"), role };
+    for (const operation of reversible)
+      expect(canContentOperation(actor, operation)).toBe(role !== "viewer");
+    for (const operation of permanent)
+      expect(canContentOperation(actor, operation)).toBe(role === "admin");
+  }
+  const delegated = grant(
+    "admin",
+    ["content:write", "content:publish", "content:purge"],
+    [...reversible, ...permanent],
+  );
+  for (const operation of [...reversible, ...permanent])
+    expect(() => authorizeContentOperation(delegated, operation)).toThrow(
+      expect.objectContaining({ code: "AUTHORIZATION_DENIED" }),
+    );
+});
+
 async function protectedPorts() {
   const calls: PropertyKey[] = [];
   const trap = <T extends object>(target: T): T =>

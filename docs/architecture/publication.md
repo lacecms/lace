@@ -56,7 +56,7 @@ guarded batches.
 
 The use case supplies the actor, operation time and new or removed snapshot;
 persistence owns admission and the guarded atomic write. Publication,
-unpublication and deletion share their ordered statements,
+unpublication and moves to Trash share their ordered statements,
 including public-state and build work, with runtime-specific executors. A
 receipt reports outbox work only after the atomic unit commits; replays,
 guard misses, draft-only mutations and rollbacks report none.
@@ -83,11 +83,22 @@ or transport (REST or MCP); scheduled dispatch remains the recovery path
 Publication success and deployment success are distinct states; the admin can
 show "published, build pending" or "published, build failed".
 
-### Deletion, globals and lifecycle commands
+### Trash, globals and lifecycle commands
 
-- Deleting a draft-only entry requires `content:write`; deleting a published
-  one also requires `content:publish`, and the same atomic mutation removes
-  its route, increments `published_state.version` and enqueues a build.
+- Moving a collection entry to Trash requires `content:write` and, for a
+  current publication, `content:publish`. The guarded atomic move retains
+  the saved draft, invalidates ready and pending previews and discards any
+  publication and route. Each removed publication advances
+  `published_state.version` once, including for a route-less entry. A
+  standalone move queues or coalesces a build with the removed snapshot ID.
+- A group move commits each public removal with its row result and a durable
+  build obligation. Fenced closure requests one covering build at the then-current
+  public version, using the submitting actor, closure time and a null snapshot.
+  Closure honors committed obligations after retries or loss of actor authority.
+- Restore returns the original entry as a draft. It clears Trash membership
+  without reclaiming a route or reviving a publication or preview. Draft-only
+  moves, restore and permanent purge leave the public version and build queue
+  unchanged.
 - Pages and globals are configuration-defined singletons: delete and
   duplicate fail with `CONTENT_PAGE_SINGLETON` (HTTP `409`); they are removed
   by removing the model from `lace.config.ts`.
@@ -107,12 +118,15 @@ show "published, build pending" or "published, build failed".
 
 [ADR 0034](../adr/0034-acyclic-entry-reference-fields.md) sets the pre-1.0
 integrity rules for typed entry references. Draft writes preserve an acyclic
-graph across saved drafts. Publication independently preserves an acyclic
+graph across active and retained saved drafts. Publication independently preserves an acyclic
 graph across delivered published references, whose targets must be published.
 Each mutation checks the affected graph atomically. A direct delivered
-reference blocks target unpublication or deletion until the referring
-publication stops using it. Direct draft usage requires a reviewed warning
-before deletion.
+reference blocks target unpublication or a move to Trash until the referring
+publication stops using it. Active direct draft usage requires a reviewed
+warning before a move. A group attempts selected referring publications first,
+preserves separate typed-reference and URL acknowledgments, and rechecks live
+impact before each move. Restore revalidates the draft graph and warns about
+unavailable selections while preserving their IDs.
 
 ### Draft preview boundary (selected PV1 scope)
 
@@ -121,7 +135,7 @@ freezes one saved routed draft and published context into an expiring build
 input; it creates neither a published snapshot nor publication build work.
 Successful publication of that entity atomically invalidates its ready and
 in-flight preview. Saving, reverting and unpublishing retain the preview; it
-continues to identify the captured revision. Entity/model removal and deletion
+continues to identify the captured revision. A move to Trash, model removal and deletion
 of media included in a preview invalidate the corresponding preview packages.
 Logical invalidation precedes asynchronous object cleanup. These temporary
 build inputs do not introduce content revision history or a third content state.

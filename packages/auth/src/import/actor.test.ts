@@ -69,6 +69,17 @@ test("import tokens resolve the creator's current role under a write-only ceilin
   expect(hasPermission(publisher.actor, "content:publish")).toBe(true);
   expect(canContentOperation(publisher.actor, "publish")).toBe(true);
   expect(canContentOperation(publisher.actor, "unpublish")).toBe(false);
+  expect(hasPermission(publisher.actor, "content:purge")).toBe(false);
+  for (const operation of [
+    "listTrash",
+    "moveToTrash",
+    "restoreTrashEntry",
+    "purgeTrashEntry",
+    "emptyTrash",
+  ]) {
+    expect(canContentOperation(plain.actor, operation)).toBe(false);
+    expect(canContentOperation(publisher.actor, operation)).toBe(false);
+  }
 
   // A demoted creator keeps writing but loses publication through the role.
   const demoted = present(await resolver.resolve(request("Bearer demoted-token")));
