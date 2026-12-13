@@ -5,6 +5,7 @@ import type {
   ReferenceImpactQuery,
   ReferenceTargetQuery,
 } from "../ports/references.js";
+import { canReadTrash } from "../shared/permissions.js";
 import { authorizeContentOperation } from "./authority.js";
 import { assertLinkImpactQuery, assertLinkPageLimit } from "./internal-links.js";
 
@@ -36,6 +37,6 @@ export class ContentReferenceUseCases {
         "CONTENT_INVALID_STATE",
         `Reference target IDs must be valid, distinct and at most ${MAX_LINK_RESOLVE_IDS}.`,
       );
-    return this.references.resolveReferenceTargets(ids);
+    return this.references.resolveReferenceTargets(ids, canReadTrash(actor));
   }
 }

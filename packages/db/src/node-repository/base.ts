@@ -18,6 +18,7 @@ import { failure } from "../shared/failures.js";
 import { sqliteWriteError } from "../shared/write-errors.js";
 import type { BlockRow } from "../content/blocks.js";
 import type { ContentModelResolver, EntryRow } from "../content/entries.js";
+import type { TrashModelResolver } from "../content/trash-repository.js";
 import type { SnapshotRow, StoredSnapshot } from "../content/snapshots.js";
 import type { ContentEntry, MediaMetadata } from "@lacecms/domain";
 import type Database from "better-sqlite3";
@@ -27,6 +28,8 @@ import { SQLITE_BIND_CHUNK } from "./sql.js";
 export interface NodeRepositoryOptions {
   readonly beforeMutation?: (checkpoint: string) => void;
   readonly nextId?: () => string;
+  /** Required for restoring retained drafts against the synchronized configuration. */
+  readonly resolveTrashModel?: TrashModelResolver;
 }
 
 /**

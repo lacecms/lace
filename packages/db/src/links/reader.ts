@@ -61,6 +61,7 @@ interface TargetRow {
   readonly path: string | null;
   readonly snapshot_id?: string;
   readonly published_snapshot_id: string | null;
+  readonly in_trash?: number;
 }
 function invalid(): never {
   throw new DomainError("CONTENT_INVALID_STATE", "Invalid link query or cursor.");
@@ -87,8 +88,13 @@ function target(row: TargetRow): LinkTargetStatus {
     ? { ...value, state: "unpublished" }
     : { ...value, state: "published", path: row.path };
 }
-function referenceTarget(row: TargetRow): ReferenceTargetStatus {
-  if (row.id === null) return { id: row.requested_id, state: "missing" };
+function referenceTarget(row: TargetRow, includeTrash = false): ReferenceTargetStatus {
+  if (row.id === null)
+    return {
+      id: row.requested_id,
+      state: "missing",
+      ...(includeTrash && row.in_trash === 1 ? { inTrash: true as const } : {}),
+    };
   if (!isContentModelKind(row.kind)) return invalid();
   if (!isReferenceModelKind(row.kind)) return { id: row.id, state: "ineligible" };
   if (row.title === null) return invalid();
@@ -190,9 +196,12 @@ export class SqlContentLinkReader implements ContentLinkReadPort, ContentReferen
 
   public async resolveReferenceTargets(
     ids: readonly string[],
+    includeTrash = false,
   ): Promise<Readonly<Record<string, ReferenceTargetStatus>>> {
     const rows = await this.resolveTargets(ids);
-    return Object.fromEntries(rows.map((row) => [row.requested_id, referenceTarget(row)]));
+    return Object.fromEntries(
+      rows.map((row) => [row.requested_id, referenceTarget(row, includeTrash)]),
+    );
   }
 
   private async resolveTargets(ids: readonly string[]): Promise<readonly TargetRow[]> {

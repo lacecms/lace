@@ -36,6 +36,9 @@ export function copyStoredModel(model: StoredContentModelState): StoredContentMo
       ? {}
       : { publicProjectionSourceHash: model.publicProjectionSourceHash }),
     publishedSnapshotCount: model.publishedSnapshotCount,
+    ...(model.retainedEntryCount === undefined
+      ? {}
+      : { retainedEntryCount: model.retainedEntryCount }),
     ...(model.snapshotFingerprint === undefined
       ? {}
       : { snapshotFingerprint: model.snapshotFingerprint }),

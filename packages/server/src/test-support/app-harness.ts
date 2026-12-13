@@ -144,7 +144,7 @@ export async function fixture({
   const seedProfile = (id: string, displayName: string, role: Role) =>
     seedSqliteActorProfile(sqlite.connection, id, displayName, role);
   for (const role of ["admin", "editor", "viewer"] as const) seedProfile(role, "", role);
-  if (bulkPublication && actor)
+  if (actor)
     sqlite.connection
       .prepare(
         "insert into user (id,name,email,email_verified,role,disabled,created_at,updated_at) values (?, '', ?, 1, ?, 0, 1, 1)",

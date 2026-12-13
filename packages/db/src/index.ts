@@ -93,6 +93,7 @@ export * from "./media/usage.js";
 export * from "./content/entries.js";
 export * from "./content/draft-write-plan.js";
 export * from "./content/revert-write-plan.js";
+export { SqlEntryTrash, type TrashModelResolver } from "./content/trash-repository.js";
 export * from "./content/blocks.js";
 export * from "./content/snapshots.js";
 export * from "./links/statements.js";

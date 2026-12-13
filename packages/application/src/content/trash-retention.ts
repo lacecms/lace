@@ -6,7 +6,7 @@ import type { Clock } from "../ports/infrastructure.js";
 
 /** Revalidates representability at move time and computes the one persisted deadline. */
 export function trashPurgeDeadline(
-  policy: TrashRetentionPolicy,
+  policy: TrashRetentionPolicy | undefined,
   movedAt: UnixMilliseconds,
 ): UnixMilliseconds | null {
   const { retentionDays } = normalizeTrashRetentionPolicy(policy, movedAt);

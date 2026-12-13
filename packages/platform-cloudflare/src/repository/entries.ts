@@ -5,6 +5,7 @@ import type {
   ContentEntryCommandPort,
   CreateContentEntryInput,
   DeleteContentEntryInput,
+  MoveToTrashCommand,
   PublishContentEntryCommand,
   PublishContentEntryResult,
   RevertContentDraftCommand,
@@ -18,6 +19,7 @@ import {
   unpublishWritePlan,
   deleteEntryWritePlan,
   removalGuardResult,
+  trashMoveOutcome,
   publicationResultEntry,
   publicationGuardResult,
   publishWritePlan,
@@ -206,30 +208,30 @@ export class D1EntryCommands extends D1RepositoryBase implements ContentEntryCom
   }
 
   public async delete(input: DeleteContentEntryInput): Promise<DeleteContentEntryResult> {
-    const entry = await this.entryRow(input.entryId);
-    let result: Awaited<
-      ReturnType<
-        typeof executeWritePlan<ReturnType<ReturnType<typeof deleteEntryWritePlan>["diagnose"]>>
-      >
-    >;
-    try {
-      result = await executeWritePlan(
-        this.database,
-        deleteEntryWritePlan(
-          input,
-          entry?.draft_snapshot_id ?? null,
-          input.events.map(() => this.nextId()),
-        ),
-        input.deletedAt,
-        this.options.beforeMutation,
-      );
-    } catch (error) {
-      if (error instanceof LaceError) throw error;
-      failure("D1 content write failed.");
-    }
+    const result = await this.executeMove(input);
     if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
-    if (result.kind === "committed" && result.committedOutboxWork) this.options.onOutboxWork?.();
     const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
     return { status: "deleted", ...(build?.eventId === undefined ? {} : build) };
+  }
+
+  public async moveToTrash(input: MoveToTrashCommand) {
+    return trashMoveOutcome(input, await this.executeMove(input));
+  }
+
+  private async executeMove(input: DeleteContentEntryInput) {
+    const result = await executeWritePlan(
+      this.database,
+      deleteEntryWritePlan(
+        input,
+        input.events.map(() => this.nextId()),
+      ),
+      input.deletedAt,
+      this.options.beforeMutation,
+    ).catch((error: unknown) => {
+      if (error instanceof LaceError) throw error;
+      failure("D1 content write failed.");
+    });
+    if (result.committedOutboxWork) this.options.onOutboxWork?.();
+    return result;
   }
 }

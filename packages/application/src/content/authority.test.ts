@@ -344,7 +344,7 @@ test("browser deletion keeps unpublished-versus-published permission checks", as
       expectedRevision: 1,
     });
     expect(deleted).toHaveLength(published ? 1 : 2);
-    expect(deleted.at(-1)?.expectedPublishedSnapshotId).toBe(published ? "snapshot" : undefined);
+    expect(deleted.at(-1)?.expectedPublishedSnapshotId).toBe(published ? "snapshot" : null);
   }
 });
 

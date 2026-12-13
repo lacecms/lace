@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { DatabaseSync, type SQLInputValue, type SQLOutputValue } from "node:sqlite";
 import { checkedInMigrations } from "@lacecms/platform-node";
-import { makeDatabase } from "./backup-fixture.js";
+import { makeDatabase, seedRetainedBackupDraft } from "./backup-fixture.js";
 
 export const accountId = "a".repeat(32);
 export const sourceId = "12345678-0000-0000-0000-123456789abc";
@@ -48,6 +48,7 @@ export function populatedDump(db: DatabaseSync): string {
 export async function controlledD1(sourcePath: string) {
   makeDatabase(sourcePath);
   const source = new DatabaseSync(sourcePath);
+  seedRetainedBackupDraft(source);
   source.exec(`
     drop table __drizzle_migrations;
     create table d1_migrations (id integer primary key autoincrement, name text not null unique, applied_at timestamp default current_timestamp);

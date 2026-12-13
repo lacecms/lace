@@ -532,6 +532,11 @@ export async function detachFixture() {
     media,
     mediaDependencies,
     store,
+    purgeRetainedOwner: (entryId: string) => {
+      connection
+        .prepare("delete from content_entries where id=? and deleted_at is not null")
+        .run(entryId);
+    },
     deletionRequests: () => requestedMediaDeletions(connection),
   };
 }

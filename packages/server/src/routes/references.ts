@@ -99,14 +99,22 @@ export function createReferenceRoutes({ actors, capabilities }: RouteContext) {
         },
       }),
       validate("json", resolveReferenceTargetsRequestSchema),
-      async (context) =>
-        response(
+      async (context) => {
+        const targets = await capabilities.references.resolve(
+          await actors.actor(context),
+          context.req.valid("json").ids,
+        );
+        // TR13 exposes the retained selection marker in the REST contract.
+        return response(
           referenceTargetStatusesSchema,
-          await capabilities.references.resolve(
-            await actors.actor(context),
-            context.req.valid("json").ids,
+          Object.fromEntries(
+            Object.entries(targets).map(([id, target]) => [
+              id,
+              target.state === "missing" ? { id, state: "missing" } : target,
+            ]),
           ),
-        ),
+        );
+      },
     )
     .on(
       referenceImpact.method,

@@ -302,11 +302,14 @@ function planWithContext(
       operations.push(Object.freeze({ action: "remove", model }));
       continue;
     }
+    const retained = stored.retainedEntryCount
+      ? ` Trash contains ${stored.retainedEntryCount} of them. Permanently delete those entries from Trash before retrying.`
+      : "";
     diagnostics.push(
       diagnostic(
         "REMOVAL_HAS_ENTRIES",
         stored.key,
-        `Model ${stored.key} cannot be removed while it has ${stored.entryCount} entries.`,
+        `Model ${stored.key} cannot be removed while it has ${stored.entryCount} entries.${retained}`,
       ),
     );
     operations.push(Object.freeze({ action: "blocked-removal", model, stored }));

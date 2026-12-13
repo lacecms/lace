@@ -8,9 +8,16 @@ import {
 import { defineCollection, defineConfig } from "@lacecms/config";
 import { defineBlock, field } from "@lacecms/content";
 import type { JsonObject } from "@lacecms/content";
-import { blockKey, unixMilliseconds } from "@lacecms/domain";
+import { actorId, blockKey, unixMilliseconds } from "@lacecms/domain";
 import type { ContentBlock, ContentEntry } from "@lacecms/domain";
-import { admin, editor, registerContract, seedModels, sequence } from "../shared.js";
+import {
+  admin,
+  editor,
+  registerContract,
+  seedModels,
+  seedSessionActor,
+  sequence,
+} from "../shared.js";
 import type {
   ContractRepository,
   RepositoryContractCase,
@@ -45,6 +52,7 @@ async function setup(runtime: RepositoryContractRuntime) {
   const models = new Map(config.runtime.content.map((model) => [String(model.key), model]));
   const harness = await runtime.open({
     resolveModel: (key) => (models.has(key) ? contentModelRoute(models.get(key)!) : undefined),
+    resolveTrashModel: (key) => models.get(key),
   });
   await seedModels(harness.sql, "posts", "testimonials");
   for (const model of models.values())
@@ -556,6 +564,7 @@ contract(
   "blocks delivered reference removal and enforces independent draft reviews atomically",
   async (runtime, expect) => {
     const { create, save, publish, service, repository, sql, block } = await setup(runtime);
+    await seedSessionActor(sql, admin);
     const target = await create("target");
     let targetPublication = (await publish(target)).entry.published!.id;
     const source = await create("referring", { other: target.id });
@@ -647,7 +656,8 @@ contract(
         referenceImpact: { ...referenceImpact, receipt: linkImpact.receipt },
       }),
     ).rejects.toMatchObject({ code: "CONTENT_REFERENCE_IMPACT_CHANGED" });
-    const otherAdmin = { ...admin, id: editor.id };
+    const otherAdmin = { ...admin, id: actorId("other-admin") };
+    await seedSessionActor(sql, otherAdmin);
     await expect(service.delete({ ...both, actor: otherAdmin })).rejects.toMatchObject({
       code: "CONTENT_REFERENCE_IMPACT_CHANGED",
     });
@@ -728,6 +738,7 @@ contract(
   async (runtime, expect) => {
     for (const removeFirst of [false, true]) {
       const { create, publish, reopen, repository, use, sql } = await setup(runtime);
+      await seedSessionActor(sql, admin);
       const target = await create("target");
       const source = await create("source", { other: target.id });
       await publish(target);

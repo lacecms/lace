@@ -10,24 +10,16 @@ import {
   resolveRoute,
   save,
   seedModels,
+  seedSessionActor,
   seedUser,
 } from "../shared.js";
-import type { ContractSql, RepositoryContractCase } from "../shared.js";
+import type { RepositoryContractCase } from "../shared.js";
 import { lifecycleState, revertCommand, unpublishCommand } from "./fixtures.js";
+import { retain } from "./trash-fixture.js";
 
 export const cases: RepositoryContractCase[] = [];
 const contract = registerContract(cases);
 const modelKey = contentModelKey("posts");
-
-/** Seed membership directly until the move command is implemented. */
-async function retain(sql: ContractSql, entryId: string, sequence = 1) {
-  await sql.run("update entry_trash_state set version=? where singleton_key=1", sequence);
-  await sql.run(
-    `update content_entries set deleted_at=100, deleted_by='admin', trash_sequence=?, published_snapshot_id=null where id=?`,
-    sequence,
-    entryId,
-  );
-}
 
 contract(
   "excludes Trash from active entry pages, anchors, lookups, and exports",
@@ -150,6 +142,7 @@ contract(
   async (runtime, expect) => {
     const { repository, sql } = await runtime.open({ resolveModel: resolveRoute });
     await seedModels(sql, "posts");
+    await seedSessionActor(sql, admin);
     const draft = entry("retained", "posts", { slug: "retained", updatedAt: 1 });
     await repository.create({ entry: draft, mediaReferences: [] });
     await repository.publish(publish(draft.id, 1, 2, "old-publication"));

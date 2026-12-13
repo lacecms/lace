@@ -29,6 +29,9 @@ import type {
   SiteBuildCommandPort,
   SiteBuildDispatchPort,
   SiteBuildReadPort,
+  TrashReadPort,
+  TrashCommandPort,
+  TrashExpiryPort,
 } from "@lacecms/application";
 
 import type { NormalizedContentModel } from "@lacecms/config";
@@ -53,6 +56,9 @@ export type ContractRepository = ContentLinkReadPort &
   ConfigurationSyncStateReadPort &
   ContentEntryCommandPort &
   ContentEntryReadPort &
+  TrashReadPort &
+  TrashCommandPort &
+  TrashExpiryPort &
   DispatcherLeasePort &
   MediaCatalogPort &
   MediaCommandPort &
@@ -85,6 +91,11 @@ export interface ContractRepositoryOptions {
   readonly afterWrite?: () => void;
   readonly nextId?: () => string;
   readonly resolveModel: (key: string) => ContentModelRoute | undefined;
+  readonly resolveTrashModel?: (
+    key: string,
+  ) =>
+    | Pick<NormalizedContentModel, "kind" | "version" | "structureHash" | "projectionHash">
+    | undefined;
 }
 
 export interface RepositoryContractHarness {
@@ -219,13 +230,19 @@ export async function seedUser(
   id: string,
   name: string,
   email: string,
+  role: Actor["role"] = "editor",
 ): Promise<void> {
   await sql.run(
-    "insert into user (id, name, email, email_verified, role, disabled, created_at, updated_at) values (?, ?, ?, 0, 'editor', 0, 1, 1)",
+    "insert into user (id, name, email, email_verified, role, disabled, created_at, updated_at) values (?, ?, ?, 0, ?, 0, 1, 1)",
     id,
     name,
     email,
+    role,
   );
+}
+
+export async function seedSessionActor(sql: ContractSql, actor: Actor): Promise<void> {
+  await seedUser(sql, actor.id, actor.id, actor.id + "@lace.test", actor.role);
 }
 
 export function entry(

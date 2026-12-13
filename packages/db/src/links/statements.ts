@@ -1,5 +1,5 @@
 import { URL_LINK_MODEL_KINDS_SQL } from "../shared/model-kind-sql.js";
-import { activeEntrySql } from "../shared/entry-membership.js";
+import { activeEntrySql, retainedEntrySql } from "../shared/entry-membership.js";
 import type { InternalLinkReference, JsonValue, SnapshotEntryReference } from "@lacecms/content";
 import {
   canonicalJsonByteLength,
@@ -118,11 +118,13 @@ function replaceFrom(
   ];
 }
 
-export const LINK_TARGETS_SQL = `select requested.value as requested_id, e.id, e.model_key, m.kind,
-  d.title, p.path, e.published_snapshot_id from json_each(?) requested
-  left join content_entries e on e.id = requested.value and ${activeEntrySql("e")}
-  left join content_models m on m.key=e.model_key
-  left join content_snapshots d on d.id=e.draft_snapshot_id
+export const LINK_TARGETS_SQL = `select requested.value as requested_id,
+  case when ${activeEntrySql("e")} then e.id end as id, m.key as model_key, m.kind,
+  d.title, p.path, e.published_snapshot_id, ${retainedEntrySql("e")} as in_trash
+  from json_each(?) requested
+  left join content_entries e on e.id=requested.value
+  left join content_models m on m.key=e.model_key and ${activeEntrySql("e")}
+  left join content_snapshots d on d.id=e.draft_snapshot_id and ${activeEntrySql("e")}
   left join published_routes p on p.entry_id=e.id and p.snapshot_id=e.published_snapshot_id
   order by cast(requested.key as integer)`;
 

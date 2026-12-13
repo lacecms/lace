@@ -55,6 +55,7 @@ import type {
   MediaUploadOwnershipPort,
   OperationsMaintenancePort,
   MediaUsageEntry,
+  MoveToTrashCommand,
   PublishContentEntryCommand,
   PublishContentEntryResult,
   PublicContentEntry,
@@ -77,6 +78,9 @@ import type {
   SiteBuildDispatchPort,
   SiteBuildWorkLease,
   StoredContentModelState,
+  TrashListQuery,
+  TrashCommandPort,
+  TrashReadPort,
 } from "@lacecms/application";
 import { SqlContentReader } from "../reads/content-reader.js";
 import type { ContentModelResolver, TotalsRow } from "../content/entries.js";
@@ -88,6 +92,7 @@ import type {
   MediaId,
   MediaMetadata,
   PublishedSnapshot,
+  UnixMilliseconds,
 } from "@lacecms/domain";
 import type Database from "better-sqlite3";
 import { nodeContentReadSql } from "./sql.js";
@@ -97,6 +102,14 @@ import { NodeDispatcherLeases } from "./dispatch.js";
 import { NodeEntryCommands } from "./entries.js";
 import { NodeMediaCommands } from "./media.js";
 import { NodeSiteBuilds } from "./site-builds.js";
+import { SqlEntryTrash } from "../content/trash-repository.js";
+import { sqliteWriteError } from "../shared/write-errors.js";
+import type {
+  PurgeDueTrashEntryCommand,
+  PurgeTrashEntryCommand,
+  RestoreTrashEntryCommand,
+  TrashExpiryPort,
+} from "@lacecms/application";
 
 /** Node SQLite content persistence with shared reads and native transactions. */
 export class NodeContentRepository
@@ -105,6 +118,9 @@ export class NodeContentRepository
     ContentReferenceReadPort,
     ContentEntryCommandPort,
     ContentEntryReadPort,
+    TrashReadPort,
+    TrashCommandPort,
+    TrashExpiryPort,
     ConfigurationSyncApplyPort,
     ConfigurationSyncStateReadPort,
     DispatcherLeasePort,
@@ -127,6 +143,7 @@ export class NodeContentRepository
   private readonly siteBuilds: NodeSiteBuilds;
 
   private readonly reader: SqlContentReader;
+  private readonly trash: SqlEntryTrash;
   public readonly publicationGroups: SqlPublicationGroups;
   public readonly preview: SqlPreviewRepository;
 
@@ -137,6 +154,18 @@ export class NodeContentRepository
   ) {
     const sql = nodeContentReadSql(connection);
     this.reader = new SqlContentReader(sql, resolveModel);
+    this.trash = new SqlEntryTrash(
+      sql,
+      async (plan) => {
+        try {
+          return executeWritePlan(connection, plan, options.beforeMutation);
+        } catch (error) {
+          return sqliteWriteError(error, false, "SQLite");
+        }
+      },
+      resolveModel,
+      options.resolveTrashModel,
+    );
     this.publicationGroups = new SqlPublicationGroups(
       sql,
       async (plan) => executeWritePlan(connection, plan, options.beforeMutation),
@@ -158,8 +187,8 @@ export class NodeContentRepository
   public readReferenceImpact(query: ReferenceImpactQuery & { readonly actorId: string }) {
     return this.reader.readReferenceImpact(query);
   }
-  public resolveReferenceTargets(ids: readonly string[]) {
-    return this.reader.resolveReferenceTargets(ids);
+  public resolveReferenceTargets(ids: readonly string[], includeTrash?: boolean) {
+    return this.reader.resolveReferenceTargets(ids, includeTrash);
   }
   public listReferenceTargets(query: ReferenceTargetQuery) {
     return this.reader.listReferenceTargets(query);
@@ -244,6 +273,26 @@ export class NodeContentRepository
     input: import("@lacecms/application").DeleteContentEntryInput,
   ): Promise<DeleteContentEntryResult> {
     return this.entries.delete(input);
+  }
+
+  public moveToTrash(input: MoveToTrashCommand) {
+    return this.entries.moveToTrash(input);
+  }
+
+  public restoreTrashEntry(input: RestoreTrashEntryCommand) {
+    return this.trash.restoreTrashEntry(input);
+  }
+
+  public purgeTrashEntry(input: PurgeTrashEntryCommand) {
+    return this.trash.purgeTrashEntry(input);
+  }
+
+  public listDueTrash(now: UnixMilliseconds, limit: number) {
+    return this.trash.listDueTrash(now, limit);
+  }
+
+  public purgeDueTrashEntry(input: PurgeDueTrashEntryCommand) {
+    return this.trash.purgeDueTrashEntry(input);
   }
 
   public async markForDeletion(
@@ -336,6 +385,10 @@ export class NodeContentRepository
         Object.fromEntries(plan.totals.params.map((value, index) => [String(index + 1), value])),
       ) as TotalsRow;
     return plan.page(rows, totals);
+  }
+
+  public listTrash(query: TrashListQuery) {
+    return this.reader.listTrash(query, NODE_LIST_QUERY_LIMITS);
   }
 
   public async listPublic(input: ListPublicContentInput): Promise<CursorPage<PublicContentEntry>> {

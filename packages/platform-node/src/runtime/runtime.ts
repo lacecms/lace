@@ -514,7 +514,10 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
   const repository = new NodeContentRepository(
     database.connection,
     contentModelResolver(input.config),
-    { nextId: () => ids.next() },
+    {
+      nextId: () => ids.next(),
+      resolveTrashModel: (key) => input.config.runtime.content.find((model) => model.key === key),
+    },
   );
   const security = new NodeSecurityService(database.connection, () => clock.now());
   const sensitiveLimiter = new NodeFixedWindowRateLimiter(

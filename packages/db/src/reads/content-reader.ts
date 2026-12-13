@@ -30,7 +30,9 @@ import type {
   PublicGlobalContent,
   PublicRecordContent,
   SiteBuildRecord,
+  TrashListQuery,
 } from "@lacecms/application";
+import type { ListQueryLimits } from "@lacecms/content";
 import { PreviewContextLimitError } from "@lacecms/domain";
 import type {
   ActorId,
@@ -72,6 +74,7 @@ import {
 } from "../content/snapshots.js";
 import { SNAPSHOT_FIELDS_SQL, SNAPSHOT_FROM_SQL } from "../content/snapshot-columns.js";
 import type { SnapshotRow } from "../content/snapshots.js";
+import { trashListPlan, type TrashListRow } from "../content/trash-list.js";
 import { activeEntrySql } from "../shared/entry-membership.js";
 import { PUBLIC_MEDIA_SQL, publicGlobalContent, publicRecordContent } from "../delivery/public.js";
 import type { PublicGlobalRow, PublicRow } from "../delivery/public.js";
@@ -153,8 +156,8 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
   public readReferenceImpact(query: ReferenceImpactQuery & { readonly actorId: string }) {
     return this.links.readReferenceImpact(query);
   }
-  public resolveReferenceTargets(ids: readonly string[]) {
-    return this.links.resolveReferenceTargets(ids);
+  public resolveReferenceTargets(ids: readonly string[], includeTrash?: boolean) {
+    return this.links.resolveReferenceTargets(ids, includeTrash);
   }
   public listReferenceTargets(query: ReferenceTargetQuery) {
     return this.links.listReferenceTargets(query);
@@ -216,6 +219,13 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
     return Object.freeze(
       ids.map((id) => Object.freeze({ displayName: actorDisplayName(id, names.get(id)), id })),
     );
+  }
+
+  public async listTrash(query: TrashListQuery, limits: ListQueryLimits) {
+    const plan = await trashListPlan(query, limits);
+    const [[items, totals]] = await this.sql.readGroups([plan.items, plan.total], () => []);
+    const [{ total }] = totals as readonly [{ readonly total: number }];
+    return plan.page(items as readonly TrashListRow[], total);
   }
 
   public async listPublic(input: ListPublicContentInput): Promise<CursorPage<PublicContentEntry>> {
@@ -375,7 +385,13 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
       failure(`Media usage limit must be between 1 and ${MAX_MEDIA_USAGE_ENTRIES}.`);
     }
     return mediaUsageEntries(
-      await this.sql.all<MediaUsageRow>(MEDIA_USAGE_SQL, input.mediaId, input.limit, input.mediaId),
+      await this.sql.all<MediaUsageRow>(
+        MEDIA_USAGE_SQL,
+        input.mediaId,
+        input.includeTrash === true ? 1 : 0,
+        input.limit,
+        input.mediaId,
+      ),
     );
   }
 

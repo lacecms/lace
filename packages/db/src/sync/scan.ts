@@ -31,7 +31,7 @@ export interface SyncBlockRow {
   readonly snapshot_id: string;
 }
 
-/** Binds model key, exclusive snapshot-ID cursor, and page limit. */
+/** Scans current snapshots, including retained drafts. Binds model key, exclusive snapshot-ID cursor, and limit. */
 export const SYNC_SNAPSHOTS_SQL = `select ${SNAPSHOT_INTERNAL_LINKS_JSON_SQL} as internal_links_json, s.id, s.entry_id, s.revision, s.title, s.fields_json,
         s.seo_json is not null as has_seo, s.slug,
         (select count(*) from content_entry_link_references lr

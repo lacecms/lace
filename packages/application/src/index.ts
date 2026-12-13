@@ -48,7 +48,7 @@ export * from "./ports/preview-storage.js";
 // Content
 export * from "./content/authority.js";
 export * from "./content/collection-queries.js";
-export * from "./content/entry-trash.js";
+export { EntryTrashUseCases, type MoveToTrashInput } from "./content/entry-trash.js";
 export * from "./content/entry-trash-group-access.js";
 export * from "./content/trash-retention.js";
 export {

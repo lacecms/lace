@@ -1,5 +1,5 @@
 import type { CreateContentEntryInput, SaveCompleteDraftInput } from "@lacecms/application";
-import { detachOwnersSql } from "./media-detachment.js";
+import { detachOwnersSql, rejectBlockedDetach } from "./media-detachment.js";
 import { MAX_MEDIA_USAGE_ENTRIES } from "@lacecms/content";
 import { DomainError, isSingletonKind } from "@lacecms/domain";
 import type { DraftMediaReference } from "@lacecms/domain";
@@ -142,7 +142,7 @@ export function saveDraftWritePlan(
       : `(with owners as (${detachOwnersSql})
     select case
       when not exists(select 1 from media where id=? and status='active') then -1
-      when count(*) > ${MAX_MEDIA_USAGE_ENTRIES} or max(published)=1 then -2
+      when count(*) > ${MAX_MEDIA_USAGE_ENTRIES} or max(published)=1 or max(in_trash)=1 then -2
       when count(case when entry_id=? then 1 end)=0 then 0
       else 1 end from owners)`;
   const stateSql = `select exists(select 1 from content_entries where id=? and draft_snapshot_id is not null and ${activeEntrySql()}) as model_ok,
@@ -225,10 +225,7 @@ export function rejectDraftWrite(reason: DraftGuardMiss | ReferenceMiss, modelKe
     case "detach_inactive":
       throw new DomainError("CONTENT_INVALID_STATE", "Media must exist and be active.");
     case "detach_blocked":
-      throw new DomainError(
-        "MEDIA_IN_USE",
-        "Published usage or the entry limit prevents detachment.",
-      );
+      return rejectBlockedDetach();
     case "detach_absent":
       throw new Error("Absent draft usage must be acknowledged by the detach command.");
     case "missing_model":

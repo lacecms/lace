@@ -19,6 +19,7 @@ import {
   base64Url,
   count,
   seedModels,
+  seedSessionActor,
   entry,
   save,
   publish,
@@ -429,6 +430,7 @@ contract(
     const lastCursor = final.nextCursor!;
     const lastId = final.items.at(-1)!.id;
     const last = await repository.load({ entryId: lastId });
+    await seedSessionActor(sql, editor);
     await repository.delete({
       entryId: lastId,
       expectedRevision: last!.draft.revision,

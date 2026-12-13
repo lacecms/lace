@@ -243,7 +243,11 @@ export function createCloudflareRuntime(
   const repository = new D1ContentRepository(
     settings.database,
     contentModelResolver(input.config),
-    { nextId: () => ids.next(), onOutboxWork: postCommitScope.markOutboxWork },
+    {
+      nextId: () => ids.next(),
+      onOutboxWork: postCommitScope.markOutboxWork,
+      resolveTrashModel: (key) => input.config.runtime.content.find((model) => model.key === key),
+    },
   );
   const clients = new TrustedClientAddresses();
   const security = new D1SecurityService(settings.database, () => clock.now());

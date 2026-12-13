@@ -109,6 +109,37 @@ test("writers can browse and restore another actor's entry while cleanup is paus
   expect(load).not.toHaveBeenCalled();
 });
 
+test.each([
+  [null, "paused"],
+  [7, "enabled"],
+] as const)(
+  "Trash reports stored deadlines and server time with retention %s",
+  async (days, cleanup) => {
+    const { cases, trash } = fixture(days);
+    const deletedAt = unixMilliseconds(now - 200);
+    const retained = {
+      entryId,
+      modelKey: contentModelKey("posts"),
+      modelLabel: "Posts",
+      title: "Keep",
+      revision: 9,
+      deletedBy: { id: admin.id, displayName: "Admin" },
+      deletedAt,
+    };
+    const items = [
+      { ...retained, purgeAt: unixMilliseconds(now - 100) },
+      { ...retained, entryId: contentEntryId("undated"), purgeAt: null },
+    ];
+    trash.listTrash.mockResolvedValue({ items, total: 3 });
+    await expect(cases.list(editor, { limit: 2 })).resolves.toEqual({
+      items,
+      total: 3,
+      now,
+      cleanup,
+    });
+  },
+);
+
 test("manual purge supplies exact confirmation and remains available while cleanup is paused", async () => {
   const { cases, trash } = fixture(null);
   const input = { ...revision, confirmation: " Keep " };

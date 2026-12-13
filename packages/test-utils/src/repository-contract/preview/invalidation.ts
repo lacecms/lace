@@ -15,6 +15,7 @@ import {
   save,
   seedMedia,
   seedModels,
+  seedSessionActor,
 } from "../shared.js";
 import type { RepositoryContractCase } from "../shared.js";
 import { beginPreview, openPreview, previewOutput } from "./fixtures.js";
@@ -88,6 +89,7 @@ contract(
     expect(await repository.preview.runningPreview(claim)).toBeNull();
     // Use another isolated store for the entry-deletion order.
     const isolated = await openPreview(runtime);
+    await seedSessionActor(isolated.sql, admin);
     const deleting = await beginPreview(isolated.repository, other, "delete");
     await isolated.repository.preview.claimPreview(deleting.claim);
     await isolated.repository.delete({
@@ -105,9 +107,10 @@ contract(
         media: [],
       }),
     ).toBe(false);
-    expect(await isolated.repository.preview.currentPreview(other.id, time(161))).toMatchObject({
-      state: "invalidated",
-    });
+    expect(await isolated.repository.preview.currentPreview(other.id, time(161))).toBeNull();
+    expect(
+      await isolated.sql.get("select state from preview_generations where id=?", deleting.claim.id),
+    ).toEqual({ state: "invalidated" });
   },
 );
 

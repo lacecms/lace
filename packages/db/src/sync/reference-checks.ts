@@ -1,4 +1,5 @@
 import { REFERENCE_MODEL_KINDS_SQL } from "../shared/model-kind-sql.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import { CONFIGURATION_SYNC_NAMED_SNAPSHOT_LIMIT } from "@lacecms/application";
 import type {
   ConfigurationSyncReferenceInspection,
@@ -62,7 +63,7 @@ function targetIssues(input: ConfigurationSyncReferenceInspection): WritePlanSql
               not in (select value from json_each(v.value -> 2))) then 'reference_target_model'
             when v.value ->> 5 = 1 and e.published_snapshot_id is null then 'reference_target_unpublished'
           end as code
-        from requested v left join content_entries e on e.id=v.value ->> 1
+        from requested v left join content_entries e on e.id=v.value ->> 1 and ${activeEntrySql("e")}
         left join content_models m on m.key=e.model_key left join renames r on r.old_key=e.model_key
       )
       select "index",targetId,sourceKey,pointer,code from results where code is not null

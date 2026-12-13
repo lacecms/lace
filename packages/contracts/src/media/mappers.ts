@@ -72,6 +72,7 @@ export type MediaUsageLocationDtoSource =
 export interface MediaDetailDtoSource extends MediaMetadataDtoSource {
   readonly usage: readonly {
     readonly entryId: string;
+    readonly inTrash?: true;
     readonly locations: readonly MediaUsageLocationDtoSource[];
     readonly modelKey: string;
     readonly slug?: string;
@@ -82,9 +83,11 @@ export interface MediaDetailDtoSource extends MediaMetadataDtoSource {
 
 /** Maps a media item and its usage without exposing storage or snapshot identities. */
 export function toMediaDetailDto(media: MediaDetailDtoSource, url: string): MediaDetailDto {
+  // TR13 exposes retained owners in the REST contract.
+  const usage = media.usage.filter((entry) => entry.inTrash !== true);
   return {
     ...toMediaMetadataDto(media, url),
-    usage: media.usage.map((entry) => ({
+    usage: usage.map((entry) => ({
       entryId: entry.entryId,
       locations: entry.locations.map((location) =>
         location.source === "field"

@@ -301,7 +301,14 @@ test("pinned Wrangler exports and imports the populated Lace schema through cont
     exit: 0,
     result: { code: "RESTORE_VERIFIED", phase: "restored" },
   });
-  for (const table of ["d1_migrations", "media"]) {
+  for (const table of [
+    "d1_migrations",
+    "entry_trash_state",
+    "content_entries",
+    "content_snapshots",
+    "content_media_references",
+    "media",
+  ]) {
     expect(d1.target.prepare("select * from " + table).all()).toEqual(
       d1.source.prepare("select * from " + table).all(),
     );

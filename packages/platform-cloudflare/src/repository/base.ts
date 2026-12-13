@@ -8,7 +8,7 @@ import {
   failure,
   sqliteWriteError,
 } from "@lacecms/db";
-import type { ContentModelResolver, EntryRow } from "@lacecms/db";
+import type { ContentModelResolver, EntryRow, TrashModelResolver } from "@lacecms/db";
 import type { MediaMetadata } from "@lacecms/domain";
 import { D1_MAX_BATCH_STATEMENTS, type D1Database, type D1Result } from "../d1/database.js";
 import { bind } from "./sql.js";
@@ -23,6 +23,8 @@ export interface D1RepositoryOptions {
   /** Test hook: a throw at a named checkpoint injects a failing statement at that batch position. */
   readonly beforeMutation?: (checkpoint: string) => void;
   readonly nextId?: () => string;
+  /** Required for restoring retained drafts against the synchronized configuration. */
+  readonly resolveTrashModel?: TrashModelResolver;
   /** Called once after a committed batch in which an outbox statement changed a row. */
   readonly onOutboxWork?: () => void;
 }

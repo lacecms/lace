@@ -286,6 +286,34 @@ test("entry lifecycle routes unpublish, revert, and duplicate with stable contra
   });
 });
 
+test("entry DELETE moves the saved draft to Trash with the configured default deadline", async () => {
+  const { app, store } = await fixture({ actor: editor });
+  const created = await json(app, "/api/v1/admin/models/posts/entries", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title: "Keep this draft", slug: "keep", fields: {}, blocks: [] }),
+  });
+  expect(created.response.status).toBe(201);
+  const path = `/api/v1/admin/entries/${created.body.id}`;
+  const removed = await json(app, path, { method: "DELETE", headers: { "if-match": '"1"' } });
+  expect(removed.response.status).toBe(204);
+  expect((await json(app, path)).response.status).toBe(404);
+  expect(await store.listTrash({ limit: 1 })).toMatchObject({
+    total: 1,
+    items: [
+      {
+        entryId: created.body.id,
+        title: "Keep this draft",
+        revision: 2,
+        deletedBy: { id: editor.id },
+        deletedAt: 1,
+        purgeAt: 1 + 30 * 86_400_000,
+      },
+    ],
+  });
+  expect(await store.publishedContentVersion()).toBe(0);
+});
+
 test("SEO values travel through admin, public and export contracts", async () => {
   const models = [
     definePage({ key: "home", path: "/", seo: true, version: 1 }),
