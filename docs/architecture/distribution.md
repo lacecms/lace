@@ -52,11 +52,14 @@ with a coordinated backup; applying a template does not migrate media data.
 
 Managed files that reference the site are rendered from the recorded mode and
 path through the build-site selection configuration, never a second selection
-mechanism. A manifest without a `site` record is read as starter mode with path
-`site`. `lace upgrade` requires a target template of the same mode and path and
+mechanism. Both project and target manifests require an explicit `site` record.
+A missing record is malformed ([planner decision D6](../../openspec/changes/archive/2026-11-08-rf08x-rc1-baseline/design.md#d6-planner-requires-the-site-record),
+[RC2 removal of pre-RC1 support](../../CHANGELOG.md#010-rc2)).
+`lace upgrade` requires a target template of the same mode and path and
 never creates `site/` for another mode; changing mode means generating a fresh
-project and moving configuration manually. `lace doctor` checks the recorded
-site. Flag precedence and path rules are in the project-generator spec.
+project and moving configuration manually. `lace doctor` skips the site check
+if the manifest is absent and reports a configuration error for a malformed
+manifest. Flag precedence and path rules are in the project-generator spec.
 
 ### Starter and reference site
 

@@ -1,3 +1,8 @@
+import assert from "node:assert/strict";
+import { parseEnv } from "node:util";
+import release from "../release/alpha.json" with { type: "json" };
+import { yamlDocuments } from "./docs-inputs.mjs";
+import { parseJsonc } from "./cloudflare-lib.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
@@ -111,11 +116,17 @@ export async function templateUpgradeJourney(temporary, operations) {
       ...(variant.name === "cloudflare" ? ["worker/wrangler.jsonc"] : []),
     ]) {
       await mkdir(dirname(join(project, path)), { recursive: true });
-      await writeFile(
-        join(project, path),
-        `${fixture.files[path] ?? ""}\n# operator-owned setting\n`,
-        { mode: 0o600 },
-      );
+      if (path === "worker/wrangler.jsonc") {
+        const config = parseJsonc(fixture.files[path]);
+        config.queues.producers[0].queue = config.queues.consumers[0].queue =
+          "operator-publication";
+        config.r2_buckets[0].bucket_name = "operator-media";
+        config.d1_databases[0].database_id = "12345678-1234-4234-8234-123456789abc";
+        config.images = { binding: "IMAGES" };
+        await writeFile(join(project, path), JSON.stringify(config, null, 2));
+      } else {
+        await writeFile(join(project, path), "# operator-owned setting\n", { mode: 0o600 });
+      }
     }
     if (Object.entries(origin).some(([key, value]) => fixture.provenance?.[key] !== value))
       throw new Error("Missing immutable fixture provenance");
@@ -174,7 +185,7 @@ export async function templateUpgradeJourney(temporary, operations) {
 
     // Infrastructure and documentation candidates that the current template changes;
     // an unchanged managed file cannot conflict, and at least one must change.
-    for (const conflictPath of [".env.example", "docs/lace-operations.md"]) {
+    for (const conflictPath of ["docker-compose.yml", ".env.example", "docs/lace-operations.md"]) {
       // Modified managed infrastructure is detected and blocks apply.
       await writeFile(
         join(project, conflictPath),
@@ -240,6 +251,37 @@ export async function templateUpgradeJourney(temporary, operations) {
       throw new Error(
         `upgrade-${version}-${variant.name}-apply: manifest version was not advanced`,
       );
+    assert.equal(manifest.templateVersion, release.templateVersion);
+    for (const [path, entry] of Object.entries(targetManifest.files)) {
+      if (entry.owner !== "managed") continue;
+      assert.deepEqual(manifest.files[path], entry, path);
+      assert.equal(after[path], entry.sha256, path);
+    }
+    const read = (file) => readFile(join(project, file), "utf8");
+    const { dependencies } = JSON.parse(await read("package.json"));
+    assert.equal(dependencies["@lacecms/cli"], release.version);
+    for (const [name, value] of Object.entries(dependencies))
+      if (name.startsWith("@lacecms/")) assert.equal(value, release.version, name);
+    const defaults = parseEnv(await read(".env.example"));
+    for (const kind of ["api", "builder"])
+      assert.equal(
+        defaults["LACE_" + kind.toUpperCase() + "_IMAGE"],
+        release.images[kind] + ":" + release.version,
+      );
+    const [{ services }] = yamlDocuments(await read("docker-compose.yml"));
+    assert.equal(services.dispatcher.depends_on.builder.condition, "service_healthy");
+    for (const role of ["publication-executor", "preview-executor"]) {
+      const service = services[role];
+      assert.equal(service.image, services.builder.image);
+      assert.equal(service.read_only, true);
+      assert.ok(service.command.includes("dist/executor.js"));
+      assert.ok(
+        service.volumes.every(
+          (mount) => typeof mount === "string" && !mount.includes("static-output"),
+        ),
+      );
+      assert.equal(services.builder.depends_on[role].condition, "service_started");
+    }
     const changed = plan.report.data.decisions.filter((decision) =>
       ["add", "replace", "remove"].includes(decision.action),
     );

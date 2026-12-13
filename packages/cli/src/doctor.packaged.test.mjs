@@ -581,6 +581,13 @@ test("site check is not applicable without a manifest and fails on an invalid on
   expect(invalid.exitCode).toBe(4);
 });
 
+test("a present manifest without a site selection fails as configuration", async () => {
+  const { root } = await siteProject(undefined);
+  const result = await execute(root);
+  expect(getCheck(result, "site")).toMatchObject({ status: "fail", code: "MANIFEST_INVALID" });
+  expect(result.exitCode).toBe(4);
+});
+
 test("site check passes for a headless project without probing site/", async () => {
   const { root } = await siteProject({ mode: "none", path: null });
   const paths = [];

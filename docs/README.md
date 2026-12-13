@@ -9,6 +9,11 @@ is not published. Every user-facing topic has one owner: a remaining note keeps
 engineering content and names its public owner page. See [documentation maintenance](documentation-maintenance.md)
 for the public/internal topic map and [ADR index](adr/README.md) for decision status.
 
+No roadmap is active. Select future work from the [backlog](../backlog.md)
+with a just-in-time OpenSpec proposal. The [verification list](verification.md#outstanding-verification)
+retains outstanding work. Archived OpenSpec handoffs that cite the former
+roadmap path refer to the [historical roadmap](archive/extensibility-roadmap.md).
+
 ## Consolidated verification and history
 
 [Verification](verification.md) replaces the former scope traceability,
@@ -40,7 +45,6 @@ the two indexes describe themselves and are excluded from the row count.
 | [documentation-maintenance.md](documentation-maintenance.md) | internal note | §6/§19/§20; public-documentation ownership, page rules and publication | — |
 | [internal-url-links.md](internal-url-links.md) | internal note | §8/§9.6/§13; link identities, guards, persistence and rollback | [Internal links](../apps/docs/src/content/docs/en/latest/content-modeling/links.md) |
 | [node-api.md](node-api.md) | internal note | §5/§12/§18; Node runtime boundaries and the engine-checkout stack | [Node deployment](../apps/docs/src/content/docs/en/latest/deployment/node.md), [CLI and environment](../apps/docs/src/content/docs/en/latest/reference/cli-environment.md) |
-| [extensibility-roadmap.md](extensibility-roadmap.md) | authoritative | Extensibility and pre-1.0 priorities, session boundaries and owner decisions | — |
 | [verification.md](verification.md) | internal note | §3/§14/§20/§21; commands, limits, coverage, D1 budgets and owner checks | — |
 
 ## docs/architecture/
@@ -70,6 +74,7 @@ successor.
 
 | File | Status | Details |
 | --- | --- | --- |
+| [extensibility-roadmap.md](archive/extensibility-roadmap.md) | historical | EX1–EX8, pre-1.0 priorities, release history and owner decisions |
 | [content-editor-roadmap.md](archive/content-editor-roadmap.md) | historical | §8/§17; completed CE content/editor delivery order |
 | [mvp-implementation-roadmap-summary.md](archive/mvp-implementation-roadmap-summary.md) | historical | §23; completed MVP roadmap summary |
 | [mvp-implementation-roadmap.md](archive/mvp-implementation-roadmap.md) | historical | §23; completed MVP delivery order and sessions |

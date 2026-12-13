@@ -9,7 +9,7 @@
 - [x] 2.1 Prepare a fresh full release from the reviewed clean RC5 revision using the pinned toolchain and an initially empty pnpm metadata cache. Run `release:verify` and confirm all sixteen tarballs and four image archives, successful AMD64 and ARM64 smoke checks and both builder pnpm versions.
 - [x] 2.2 Align the packed restore/rotation and shared Node/Worker acceptance checks with the accepted REST authentication contract. Assert `401 AUTHENTICATION_REQUIRED` for missing or rejected credentials and preserve `403 AUTHORIZATION_DENIED` for authorization refusals. Verify the affected journeys before retrying the saved inventory.
 - [x] 2.3 Resolve the exact workspace pnpm pin in the acceptance harness with Corepack and standalone pnpm. Verify the standalone resolver and run the packed starter and existing-site journeys with the Corepack launcher used in CI.
-- [ ] 2.4 Run `acceptance:release` on that inventory with an initially empty pnpm metadata cache. Verify the acceptance receipt covers the saved package and image identities and report the exact inventory and receipt for the owner's publication steps.
+- [x] 2.4 Verify the published RC5 `acceptance:release` receipt against the saved package and image identities and record the exact inventory and receipt.
 
   On 2026-11-29, the repository's acceptance validator matched the published
   [receipt](https://github.com/lacecms/lace/releases/download/v0.1.0-rc5/acceptance.json)
@@ -24,5 +24,7 @@
   - Inventory SHA-256 `2ee4978fe5bb562e0f3021c9001c8f2549a65ac97ad61f1dbd2064bd8bbf4c2d`.
   - Receipt SHA-256 `bf80d4057dc52087064a2e2806b8556ad64c5de6410e3694c2c8a6f587fe0f77`.
 
-  The initial pnpm metadata cache state remains unverified, so the original
-  task retains its unchecked status.
+  On 2026-12-12 the owner accepted this evidence and closed task 2.4.
+  The original run's initial pnpm metadata cache state is unknown. The owner
+  waived a rerun for RC5 only. The cold-cache requirement for release tooling
+  still applies.

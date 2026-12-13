@@ -15,10 +15,9 @@ import { digest, inspectCutover, seedPendingWork } from "./upgrade-state.mjs";
 import { siteProbe } from "./upgrade-site.mjs";
 import { verifySdkDeclarations } from "./sdk-upgrade-compatibility.mjs";
 
-import release from "../../release/alpha.json" with { type: "json" };
+import { resolveUpgradePolicy } from "../release-upgrade-policy.mjs";
 import { parseJsonc } from "../cloudflare-lib.mjs";
 
-const targetVersion = release.version;
 const env = { CI: "true", WRANGLER_SEND_METRICS: "false" };
 const copyProject = (from, to) =>
   cp(from, to, { recursive: true, filter: (file) => basename(file) !== "node_modules" });
@@ -29,7 +28,53 @@ async function dbPackage(project) {
   return realpath(join(platform, "../db"));
 }
 
-export async function stableUpgrade(parent, kind, ops) {
+export async function runStableUpgrades(phase, release, parent, ops, journey = stableUpgrade) {
+  if (phase !== "release") return {};
+  const policy = resolveUpgradePolicy(release, ops.workspace);
+  if (!policy) return {};
+  if (!policy.fixtures) throw new Error(`No selected upgrade fixtures for ${release.version}`);
+  const proofs = {};
+  for (const [kind, key] of [
+    ["node", "node"],
+    ["cloudflare", "cloudflareLocal"],
+  ]) {
+    try {
+      const proof = await journey(parent, kind, ops, policy);
+      if (!proof?.restoredFingerprint) throw new Error("Missing upgrade or restore result");
+      proofs[key] = proof;
+    } catch (error) {
+      throw new Error(`Stable upgrade and restore failed for ${kind}: ${error.message}`, {
+        cause: error,
+      });
+    }
+  }
+  return proofs;
+}
+
+export function verifyUnchangedMigrationState(before, after, repeated, migrations, edge) {
+  assert.deepEqual(after, before, "First migration changed populated state, schema or ledger");
+  assert.deepEqual(repeated, after, "Repeated migration changed populated state, schema or ledger");
+  assert.equal(after.ledger.length, migrations.length);
+  for (const [index, migration] of migrations.entries()) {
+    const applied = after.ledger[index];
+    if (edge) assert.equal(applied.name, migration.tag + ".sql");
+    else {
+      assert.equal(applied.created_at, migration.when);
+      assert.equal(applied.hash, migration.hash);
+    }
+  }
+}
+
+export async function stableUpgrade(parent, kind, ops, policy) {
+  const {
+    version: targetVersion,
+    origin: originVersion,
+    recorded,
+    provenance,
+    fixtures,
+    migrations: expected,
+  } = policy;
+  assert.deepEqual(expected, [], "Unsupported migration policy");
   const { run, workspace, secretValues, installPackedConsumer } = ops;
   const edge = kind === "cloudflare";
   const root = join(await realpath(parent), "stable-upgrade-" + kind);
@@ -38,31 +83,13 @@ export async function stableUpgrade(parent, kind, ops) {
     stable = project("stable"),
     target = project("target"),
     restored = project("restored");
-  const provenance = JSON.parse(await readFile(join(workspace, "release/upgrade-origin.json")));
-  const originVersion = provenance.generator.split("@")[1];
-  const recorded = JSON.parse(
-    await readFile(join(workspace, `release/published-${originVersion}.json`)),
-  );
-  assert.equal(recorded.sourceRevision, provenance.sourceRevision);
-  assert.equal(recorded.generatorSha256, provenance.archiveSha256);
-  assert.equal(recorded.npm["create-lace"], provenance.registryIntegrity);
-  assert.equal(recorded.templateVersion, provenance.templateVersion);
   const images = Object.fromEntries(
     Object.entries(recorded.images).map(([name, { index }]) => [
       name,
       `ghcr.io/lacecms/${name}@${index}`,
     ]),
   );
-  const fixture = JSON.parse(
-    await readFile(
-      join(
-        workspace,
-        `tests/fixtures/template-${provenance.templateVersion}`,
-        edge ? "cloudflare.json" : "default.json",
-      ),
-    ),
-  );
-  assert.deepEqual(fixture.provenance, provenance);
+  const fixture = fixtures[kind];
   for (const [file, bytes] of Object.entries(fixture.files)) {
     await mkdir(dirname(join(original, file)), { recursive: true });
     await writeFile(join(original, file), bytes);
@@ -261,11 +288,6 @@ export async function stableUpgrade(parent, kind, ops) {
         LACE_BUILDER_IMAGE: ops.images.builder.imageId,
       });
     await verifySdkDeclarations(original, stable, ops);
-    await migrate(stable);
-    const after = await inspectCutover(stable, kind);
-    assert.equal(after.state, before.state);
-    assert.equal(after.schema, before.schema);
-    assert.deepEqual(after.ledger, before.ledger);
     const installedDb = await dbPackage(stable);
     const chain = async (root) => {
       const { entries } = JSON.parse(await readFile(join(root, "drizzle/meta/_journal.json")));
@@ -279,17 +301,11 @@ export async function stableUpgrade(parent, kind, ops) {
     const migrations = await chain(installedDb);
     assert.deepEqual(migrations, await chain(join(workspace, "packages/db")));
     assert.deepEqual(migrations, await chain(originalDatabasePackage));
-    const migration = migrations.at(-1);
-    assert.equal(migration.tag, "0007_publication_groups");
-    const applied = after.ledger.at(-1);
-    if (edge) assert.equal(applied.name, migration.tag + ".sql");
-    else {
-      assert.equal(applied.created_at, migration.when);
-      assert.equal(applied.hash, migration.hash);
-    }
+    await migrate(stable);
+    const after = await inspectCutover(stable, kind);
     await migrate(stable);
     const repeated = await inspectCutover(stable, kind);
-    assert.deepEqual(repeated, after);
+    verifyUnchangedMigrationState(before, after, repeated, migrations, edge);
     await sync(stable);
     await start(stable);
     await probe.verify(targetVersion);
@@ -361,6 +377,18 @@ export default {
     };
   } finally {
     if (edge) await stopWorker(worker);
-    else for (const dir of started) await compose(dir, "down", "--volumes", "--remove-orphans");
+    else await cleanupUpgradeProjects(started, compose);
   }
+}
+
+export async function cleanupUpgradeProjects(started, compose) {
+  const results = await Promise.allSettled(
+    [...started].map(async (dir) => compose(dir, "down", "--volumes", "--remove-orphans")),
+  );
+  const failures = results.filter((item) => item.status === "rejected").map((item) => item.reason);
+  if (failures.length)
+    throw new AggregateError(
+      failures,
+      "Stable upgrade cleanup failed: " + failures.map((error) => error.message).join(", "),
+    );
 }

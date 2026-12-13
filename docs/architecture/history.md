@@ -64,8 +64,9 @@ Experimental versions on npm channel `next` are immutable, each with its own
 ownership template version: alpha.1 (`0.4.0`), alpha.2 (`0.14.0`), alpha.3
 (`0.17.0`), alpha.4 (`0.20.0`, real VPS/Cloudflare application testing
 owner-confirmed 2026-10-10), alpha.5 (`0.29.0`), alpha.6 (`0.30.0`), alpha.7
-(`0.35.0`) and alpha.8 (`0.39.0`). The selected candidate is `0.1.0-rc1`
+(`0.35.0`) and alpha.8 (`0.39.0`). The next prerelease was `0.1.0-rc1`
 (template `0.46.0`, migrations through 0015, gallery schema 5); its fresh
 acceptance and owner deployment checks are separate from the alpha.4 evidence.
-[`release/alpha.json`](../../release/alpha.json) is the authoritative record and
+[`release/alpha.json`](../../release/alpha.json) records the selection.
+[1.2.2](../../release/published-1.2.2.json) shipped on 2026-12-04 and
 [compatibility](../compatibility.md) holds per-release upgrade notes.

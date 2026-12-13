@@ -1,19 +1,36 @@
 name: Generated project acceptance
 
-# Label the PR with run-generated-acceptance to run this expensive Docker journey.
-# After this workflow reaches main, it can also be started from the Actions tab.
 on:
   pull_request:
-    types: [labeled]
+    types: [labeled, synchronize]
   workflow_dispatch:
 
-concurrency:
-  group: generated-project-acceptance-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      group: ${{ steps.event.outputs.group }}
+    steps:
+      # Compare label names exactly and keep skipped events out of concurrency.
+      - id: event
+        run: |
+          jq -r '
+            if env.GITHUB_EVENT_NAME == "workflow_dispatch" then "group=manual-\(env.GITHUB_RUN_ID)"
+            elif (.action == "labeled" and .label.name == "run-generated-acceptance")
+              or (.action == "synchronize" and any(.pull_request.labels[]?; .name == "run-generated-acceptance"))
+            then "group=pr-\(.pull_request.number)"
+            else empty end
+          ' "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+
   generated-project-acceptance:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-generated-acceptance'
+    needs: select
+    if: needs.select.outputs.group != ''
+    concurrency:
+      group: generated-project-acceptance-${{ needs.select.outputs.group }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

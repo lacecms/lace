@@ -3,9 +3,9 @@ schema: spec-driven
 context: |
   Lace is a single-site, self-hosted headless CMS with a static Astro site.
   Read docs/architecture/README.md first for product scope and architecture invariants.
-  Read backlog.md for future work. Completed delivery order and session boundaries
-  are preserved in docs/archive/content-editor-roadmap.md and
-  docs/archive/mvp-implementation-roadmap.md.
+  No roadmap is active. Read backlog.md for future work and propose one change just in time.
+  Completed roadmaps, including docs/archive/extensibility-roadmap.md, are historical.
+  See docs/verification.md for outstanding checks.
   Accepted capability behavior lives in openspec/specs/**.
   Active change artifacts may refine but must not silently contradict architecture or accepted specs.
   The monorepo uses TypeScript, pnpm workspaces, Turborepo, Oxlint, and Oxfmt.
@@ -14,7 +14,7 @@ context: |
 
 rules:
   proposal:
-    - Name the roadmap step and session unit that the change implements.
+    - Name the selected work and its session boundary, including the roadmap step when applicable.
     - Cite the relevant architecture sections and affected capability specs.
     - State explicit scope, non-goals, dependencies, and externally visible outcomes.
     - Do not combine roadmap units unless the proposal explains why they cannot be verified independently.

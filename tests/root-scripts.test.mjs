@@ -219,10 +219,7 @@ async function inspectTestPaths(root) {
     "DEVELOPMENT.md",
     ...(await walk(root, "docs")).filter(
       // Roadmaps record history, including files later sessions removed.
-      (path) =>
-        path.endsWith(".md") &&
-        !path.startsWith("docs/archive/") &&
-        path !== "docs/extensibility-roadmap.md",
+      (path) => path.endsWith(".md") && !path.startsWith("docs/archive/"),
     ),
   ];
   for (const document of documents) {

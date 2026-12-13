@@ -381,7 +381,15 @@ includes two Admin shards, two local D1 repository-contract jobs, the other
 Cloudflare tests, and the remaining workspace suites. The build job publishes
 an artifact for the checked-out revision. Typecheck, packaged and root tests,
 MCP compatibility, OpenAPI, documentation variants, and generated-project
-acceptance restore that artifact. `CI / quality` reports the combined result.
+acceptance restore that artifact. The required Chromium job also restores
+that build and exercises editor block ordering, saving, role restrictions
+and draft isolation with mocked API responses. Reproduce it locally with
+
+```sh
+pnpm --filter @lacecms/app-admin exec playwright test editor.e2e.ts --browser=chromium --workers=1 --grep @editor-smoke --reporter=line,../../scripts/admin-editor-smoke.mjs
+```
+
+`CI / quality` requires both browser cases and every other required job to pass.
 
 Use **Re-run failed jobs** on the existing Actions run to retry failures.
 Successful independent jobs keep their results. A retried job still installs
@@ -393,6 +401,13 @@ with the same worker limit:
 pnpm --filter @lacecms/app-admin test --shard=1/2 --maxWorkers=2
 pnpm --filter @lacecms/platform-cloudflare test src/repository/repository-contract-1.test.ts --maxWorkers=2
 ```
+
+For the full Docker suite add the exact `run-generated-acceptance` label
+to the PR. [Generated project acceptance](.github/workflows/generated-project-acceptance.yml)
+runs on that addition and each new push while the label remains. New runs
+supersede older work for the same PR. Remove the label to skip future pushes.
+Unrelated labels leave current runs alone. Manual dispatch runs the selected
+revision independently. The workflow has read-only repository access.
 
 Generated-consumer acceptance runs outside this checkout. `pnpm
 acceptance:generated` runs generated-consumer regression journeys, including

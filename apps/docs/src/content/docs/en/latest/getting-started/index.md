@@ -10,7 +10,7 @@ Lace manages one website per installation. Developers define models and renderin
 ## Before you start
 
 - Node **>=24.12.0**, pnpm **>=12** and Docker Compose. The release compatibility record lists [tested versions](https://github.com/lacecms/lace/blob/main/docs/compatibility.md#minimum-requirements-and-tested-versions).
-- Lace packages, the `create-lace` generator and the API/builder images from one release. This documentation targets **1.2.2**; 1.2.0 is the supported direct upgrade origin. Check that the release is available in [GitHub Releases](https://github.com/lacecms/lace/releases): the latest documentation follows the main branch and can describe a release before it is published. Do not substitute an older prerelease.
+- Lace packages, the `create-lace` generator and the API/builder images from one release. For [1.2.2](https://github.com/lacecms/lace/releases/tag/v1.2.2) the direct upgrade origin is fully migrated and synchronized 1.2.1 (template 0.55.0). From 1.2.0, install 1.2.1 first. Follow [Upgrade and roll back](../operations/#upgrade-and-roll-back) to reach template 0.56.0.
 - An empty target directory. Only files such as `.git`, `README.md` and `LICENSE` may already exist; the generator does not install into a populated project.
 
 ## Create a project

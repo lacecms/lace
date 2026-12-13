@@ -39,7 +39,7 @@ mixing artifacts from different versions is unsupported.
 
 | Release | Template | Status |
 | --- | --- | --- |
-| `1.2.2` | `0.56.0` | Source candidate. Artifact build, acceptance, deployment qualification and publication pending. |
+| `1.2.2` | `0.56.0` | [Published 2026-12-04](../release/published-1.2.2.json) · [Qualification](#122-publication-and-qualification) |
 | `1.2.1` | `0.55.0` | [Published 2026-11-30](../release/published-1.2.1.json) |
 | `1.2.0` | `0.54.0` | [Published 2026-11-29](#120-publication-and-qualification) |
 | `1.1.0` | `0.53.0` | Published direct upgrade origin for 1.2.0 |
@@ -54,6 +54,19 @@ The release definition keeps the published version selected until the next
 candidate is chosen. In that selection change, append the previous version to
 `publishedVersions` and advance the selected version together. The release
 validator rejects a selected version already in `publishedVersions`.
+
+### 1.2.2 publication and qualification
+
+The [v1.2.2 receipt](https://github.com/lacecms/lace/releases/download/v1.2.2/acceptance.json)
+covers 32 local journeys, both populated upgrades and restores, and two-platform
+image smoke checks. The [release guide](alpha-release.md) identifies the artifacts.
+The [maintenance review](../openspec/changes/archive/2026-12-13-harden-release-checks-and-reconcile-1-2-2/design.md#d3-separate-publication-facts-from-qualification)
+mentions a Worker deployment. Its exact revision and scope are unverified here.
+On [2026-12-12](verification.md#owner-confirmed-status--2026-12-12) the owner
+confirmed bulk publication and imported galleries. Backup and isolated restore
+on both platforms, real-project preview, email and entry references remain pending.
+The owner excluded the VPS patch rehearsal from the manual plan. This leaves
+automated coverage intact and establishes no VPS upgrade pass or release approval.
 
 ### 1.2.0 publication and qualification
 
@@ -194,7 +207,9 @@ release volume. Keep that builder stopped during recovery.
 
 ## Upgrading from 1.2.1
 
-Back up and rehearse a coordinated restore with the installed 1.2.1 tools.
+The Cloudflare guide shipped in 1.2.2 incorrectly starts at 1.2.0.
+[Install 1.2.1 first](#upgrading-from-120). Back up and rehearse a
+coordinated restore with the installed 1.2.1 tools.
 Adopt template 0.56.0 and matching 1.2.2 packages and images. Keep the existing
 Worker queue, D1, R2 and optional Images bindings. A fully migrated ledger
 already contains 0007. Run explicit migration twice and expect zero additions

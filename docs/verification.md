@@ -5,6 +5,15 @@ writes its own results; release readiness belongs to the archived release change
 See the [internal index](README.md) for document status and the
 [architecture](architecture/README.md) for controlling invariants.
 
+## Outstanding verification
+
+The [archived roadmap](archive/extensibility-roadmap.md#5-owner-decisions-2026-11-14)
+carries forward one complete run of `pnpm verify:security`,
+`pnpm verify:cross-runtime --artifacts <prepared-directory> --baseline <reviewed-inventory.json>`
+and `pnpm verify:operations`. See [commands](#commands) for prerequisites.
+Track the [owner's outstanding checks](#owner-confirmed-status--2026-12-12)
+separately. The two local upgrade diagnostics do not close these items.
+
 ## Commands
 
 Use the pinned verification toolchain, Node 24.12.0 and pnpm 12.21.0, with dependencies installed using
@@ -425,6 +434,24 @@ Suggested private result row:
 | Scenario | Environment | Artifact/site revision | Date | Status | Evidence / next action |
 | --- | --- | --- | --- | --- | --- |
 | Published snapshot isolation | VPS | To record | To record | pending | Private evidence reference |
+
+### Owner-confirmed status — 2026-12-12
+
+The owner reported the following real-project checks during the 1.2.2 review.
+The date records the report. Provider tests, local acceptance and manual
+copies of database and media files have separate coverage.
+
+| Scenario | Status | Scope or next check |
+| --- | --- | --- |
+| Collection bulk publication | Passed | Owner tested bulk publication on a real project. |
+| Imported galleries | Passed | Owner tested imported galleries after the block-key fix. |
+| Backup and isolated restore | Pending | The owner has not tested the backup feature on either platform. Exercise CLI and Admin capture and restore each archive with the CLI. See the [Cloudflare drills](cloudflare-deployment-handoff.md#rehearse-the-backup-cli-on-disposable-d1-and-r2). |
+| Protected draft preview | Pending | Create and open a saved draft on a real project and check private access and invalidation. |
+| Email delivery | Pending | Verify invitation and password recovery through a configured provider and a real inbox. |
+| Entry references | Pending | Exercise selection, publication order and withdrawal of a referenced entry on a real project. |
+
+The owner excluded the VPS 1.2.1 to 1.2.2 upgrade rehearsal from this
+manual test plan. VPS backup and restore remain in scope.
 
 ### Owner-confirmed status — 2026-10-10
 

@@ -89,6 +89,25 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: pnpm --filter @lacecms/app-admin test --shard="$SHARD/2" --maxWorkers=2
 
+  admin-editor-smoke:
+    name: Admin editor (Chromium)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/restore-workspace-build
+        with:
+          artifact-id: ${{ needs.build.outputs.artifact-id }}
+      - name: Install Chromium
+        run: pnpm --filter @lacecms/app-admin exec playwright install --with-deps chromium
+      - name: Check both editor journeys
+        run: >-
+          pnpm --filter @lacecms/app-admin exec playwright test editor.e2e.ts
+          --browser=chromium --workers=1 --grep @editor-smoke
+          --reporter=line,../../scripts/admin-editor-smoke.mjs
+
   d1-tests:
     name: D1 repository contract (${{ matrix.partition }}/2)
     runs-on: ubuntu-latest
@@ -233,6 +252,7 @@ jobs:
       - build
       - typecheck
       - admin-tests
+      - admin-editor-smoke
       - d1-tests
       - cloudflare-tests
       - source-tests
@@ -254,6 +274,7 @@ jobs:
             $results,
             (
               all($results[]; . == "success")
+              and (."admin-editor-smoke".result == "success")
               and (.checks | legs_passed(["format", "lint", "openspec"]))
               and (."admin-tests" | legs_passed(["one", "two"]))
               and (."d1-tests" | legs_passed(["one", "two"]))
