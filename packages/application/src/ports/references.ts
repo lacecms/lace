@@ -17,7 +17,8 @@ export type ReferenceTarget = {
 
 export type ReferenceTargetStatus =
   | ReferenceTarget
-  | { readonly id: string; readonly state: "missing" | "ineligible" };
+  | { readonly id: string; readonly state: "missing"; readonly inTrash?: true }
+  | { readonly id: string; readonly state: "ineligible" };
 
 export interface ReferenceTargetPage {
   readonly items: readonly ReferenceTarget[];
@@ -43,6 +44,7 @@ export interface ContentReferenceReadPort {
   ): Promise<ReferenceImpactPage>;
   resolveReferenceTargets(
     ids: readonly string[],
+    includeTrash?: boolean,
   ): Promise<Readonly<Record<string, ReferenceTargetStatus>>>;
   listReferenceTargets(input: ReferenceTargetQuery): Promise<ReferenceTargetPage>;
 }

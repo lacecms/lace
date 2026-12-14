@@ -1,10 +1,11 @@
 import { field } from "@lacecms/content";
 import type { ContentModelDto } from "@lacecms/contracts";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useForm } from "react-hook-form";
 import { expect, test, vi } from "vitest";
 import { renderInRouter, stubClient } from "../../../app/testing/index.js";
+import { adminQueryKeys } from "../../../shared/api/index.js";
 import { fieldEditorServices, type DraftEditorValues } from "../../../entities/content/index.js";
 import { FieldRenderer, FieldRendererProvider } from "../../../entities/field-editor/index.js";
 import { ReferenceAuthoringProvider, ReferenceField } from "./index.js";
@@ -173,3 +174,46 @@ test("a viewer can retry a failed batch and inspect the result without write con
   expect(screen.getByText("Published")).toBeVisible();
   expect(screen.queryByRole("button", { name: /Clear|Add|Review/ })).toBeNull();
 });
+
+test("the saved ID reconnects after restore and shows permanent deletion after purge without editing", async () => {
+  const resolveReferenceTargets = vi
+    .fn()
+    .mockResolvedValueOnce({ a: { id: "a", state: "missing", inTrash: true } })
+    .mockResolvedValueOnce({ a: { ...alpha, state: "unpublished" } })
+    .mockResolvedValue({ a: { id: "a", state: "missing" } });
+  const { queryClient } = renderInRouter(<Harness />, {
+    client: stubClient({ resolveReferenceTargets }),
+  });
+  const field = await screen.findByRole("button", { name: "Review" });
+  await waitFor(() => expect(field).toHaveTextContent("In trash"));
+  await act(async () =>
+    queryClient.invalidateQueries({ queryKey: adminQueryKeys.referenceStatuses }),
+  );
+  await screen.findByText("Draft only");
+  expect(field).toHaveTextContent("Alpha");
+  await act(async () =>
+    queryClient.invalidateQueries({ queryKey: adminQueryKeys.referenceStatuses }),
+  );
+  await waitFor(() => expect(field).toHaveTextContent("Deleted entry"));
+  expect(screen.getByTestId("dirty")).toHaveTextContent("false");
+  expect(resolveReferenceTargets.mock.calls.map(([ids]) => ids)).toEqual([["a"], ["a"], ["a"]]);
+  await userEvent.click(screen.getByRole("button", { name: "Clear Review" }));
+  expect(field).toHaveTextContent("No entry selected");
+  expect(screen.getByTestId("dirty")).toHaveTextContent("true");
+});
+
+test.each([true, undefined] as const)(
+  "a viewer sees only unavailable for a missing selection (retained marker %s)",
+  async (inTrash) => {
+    renderInRouter(<Harness readOnly />, {
+      session: { id: "reader", role: "viewer" },
+      client: stubClient({
+        resolveReferenceTargets: async () => ({ a: { id: "a", state: "missing", inTrash } }),
+      }),
+    });
+    await screen.findByText("Unavailable entry");
+    expect(screen.getByRole("group", { name: "Review" }).textContent).toBe("Unavailable entry");
+    expect(document.body).not.toHaveTextContent(/In trash|Deleted entry/);
+    expect(screen.queryByRole("button", { name: /Clear|Add|Review/ })).toBeNull();
+  },
+);

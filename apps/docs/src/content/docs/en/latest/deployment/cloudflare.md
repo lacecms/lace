@@ -118,6 +118,22 @@ have finished and resolve any failed build before removing the binding or
 reverting the Worker. Use the coordinated backup and restore procedure for a
 database rollback. Remove the pause var to accept new groups after resuming.
 
+## Schedule Trash maintenance
+
+New projects include a dedicated three-minute trigger. For existing Workers
+add `*/3 * * * *` to `triggers.crons` in `worker/wrangler.jsonc`. Keep the
+minute trigger and any preview trigger. For example, without preview use
+`"triggers": { "crons": ["* * * * *", "*/3 * * * *"] }`.
+
+Follow the [coordinated migration](../../operations/#enable-entry-trash) and
+deploy the matching Worker and Admin. The existing `PUBLICATION_QUEUE`
+can accelerate Trash groups. The separate schedule advances groups even
+without queue delivery and sweeps due entries. Pausing publication admission
+alone leaves Trash active. Verify both triggers after deployment and inspect
+[cleanup diagnostics](../../operations/#monitor-trash-cleanup). In local
+development, run one pass against disposable data by opening
+`http://127.0.0.1:8787/__scheduled?cron=*/3+*+*+*+*`.
+
 ## Enable media thumbnails
 
 For a new or existing project, add this top-level entry to your
@@ -169,7 +185,7 @@ Worker.
    The Worker resolves that ref to a commit before dispatch.
 2. Create a dedicated private R2 bucket and bind it as `PREVIEW` alongside
    `MEDIA`. Leave public bucket access off. Add `*/2 * * * *` to
-   `triggers.crons` alongside the publication cron. Point the preview custom
+   `triggers.crons` alongside the publication and Trash triggers. Point the preview custom
    hostname to the same Worker and bypass edge caching for it. [Cloudflare
    Worker Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
 3. In Worker vars set `LACE_PUBLIC_BASE_URL=https://cms.example.com/`,

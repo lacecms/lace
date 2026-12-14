@@ -40,7 +40,9 @@ entry selections and dependency integrity → `entry-reference-fields`.
 ## Content domain and persistence
 
 Lifecycle and domain invariants → `content-domain-rules`; authorized entry
-use cases → `content-use-cases`; media use cases → `media-use-cases`; ports
+use cases → `content-use-cases`. Entry retention, restoration and permanent
+deletion belong to `entry-trash`. Group review and execution belong to
+`entry-trash-groups`. Media use cases → `media-use-cases`; ports
 and in-memory behavior → `application-ports-and-commands`; behavior every
 repository must pass → `content-repository-contracts`, with runtime-specific
 behavior in `node-content-repositories` and `d1-content-repositories`;
@@ -50,6 +52,8 @@ work → `outbox-dispatch`.
 
 - [content-domain-rules](content-domain-rules/spec.md)
 - [content-use-cases](content-use-cases/spec.md)
+- [entry-trash](entry-trash/spec.md)
+- [entry-trash-groups](entry-trash-groups/spec.md)
 - [media-use-cases](media-use-cases/spec.md)
 - [application-ports-and-commands](application-ports-and-commands/spec.md)
 - [content-repository-contracts](content-repository-contracts/spec.md)
@@ -145,7 +149,8 @@ and lists → `admin-remote-state-and-lists`; the entry editor core →
 `admin-draft-editor`, with fields → `admin-draft-editor-fields`, media and
 list items → `admin-draft-editor-media-lists`, blocks →
 `admin-draft-editor-blocks` and publication and lifecycle actions →
-`admin-draft-editor-publication`; media library → `admin-media-library`;
+`admin-draft-editor-publication`; Trash screens and confirmations →
+`admin-entry-trash`; media library → `admin-media-library`;
 users and settings → `admin-users-and-settings`; backup requests and status →
 `admin-backup`; account screens →
 `admin-account-screens`; introductory tour → `admin-introductory-tour`.
@@ -159,6 +164,7 @@ users and settings → `admin-users-and-settings`; backup requests and status �
 - [admin-draft-editor-media-lists](admin-draft-editor-media-lists/spec.md)
 - [admin-draft-editor-blocks](admin-draft-editor-blocks/spec.md)
 - [admin-draft-editor-publication](admin-draft-editor-publication/spec.md)
+- [admin-entry-trash](admin-entry-trash/spec.md)
 - [admin-media-library](admin-media-library/spec.md)
 - [admin-users-and-settings](admin-users-and-settings/spec.md)
 - [admin-backup](admin-backup/spec.md)

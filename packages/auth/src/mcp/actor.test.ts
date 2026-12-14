@@ -1,4 +1,5 @@
 import type { OAuthAuthority, OAuthGrant, OAuthIssuancePersistence } from "@lacecms/application";
+import { canContentOperation } from "@lacecms/application";
 import { hasPermission } from "@lacecms/domain";
 import type { Role } from "@lacecms/domain";
 import { expect, test } from "vitest";
@@ -41,7 +42,7 @@ test("publication tokens intersect the consent ceiling and current role", async 
         clientId: "client",
         expiresAt: new Date(expiresAt),
         resources: [grant.resource],
-        scopes: [...scopes, "content:publish"],
+        scopes: [...scopes, "content:publish", "content:purge"],
       };
       const resolver = createMcpActorResolver({
         origin: new URL("https://cms.test"),
@@ -62,6 +63,15 @@ test("publication tokens intersect the consent ceiling and current role", async 
         expect(hasPermission(actor, "content:publish")).toBe(role === "admin");
         expect(present(actor.authority).operations).toContain("publish");
         expect(present(actor.authority).operations).not.toContain("unpublish");
+        expect(hasPermission(actor, "content:purge")).toBe(false);
+        for (const operation of [
+          "listTrash",
+          "moveToTrash",
+          "restoreTrashEntry",
+          "purgeTrashEntry",
+          "emptyTrash",
+        ])
+          expect(canContentOperation(actor, operation)).toBe(false);
       }
     }
   }

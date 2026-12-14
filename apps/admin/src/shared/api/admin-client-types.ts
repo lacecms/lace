@@ -53,6 +53,14 @@ import {
   type UnpublishContentEntryResultDto,
   type UpdateMediaMetadataRequestDto,
   type UpdateMediaMetadataResultDto,
+  type RestoreTrashEntryResultDto,
+  type TrashListQueryDto,
+  type TrashListPageDto,
+  type TrashReviewRequestDto,
+  type TrashReviewDto,
+  type TrashGroupConfirmRequestDto,
+  type TrashGroupReceiptDto,
+  type TrashGroupPageDto,
 } from "@lacecms/contracts";
 import {
   type LinkTargetPageDto,
@@ -164,12 +172,23 @@ export interface AdminClient {
   }): Promise<ImportTokenCreatedDto>;
   revokeImportToken(tokenId: string): Promise<ImportTokenDto>;
   createEntry(modelKey: string, title: string, slug?: string): Promise<AdminContentEntryDto>;
+  /** Moves the entry to Trash and returns the committed revision for Undo. */
   deleteEntry(
     entryId: string,
     expectedRevision: number,
     linkImpact?: LinkImpactAcknowledgmentDto,
     referenceImpact?: ReferenceImpactAcknowledgmentDto,
-  ): Promise<void>;
+  ): Promise<number>;
+  listTrash(query?: Partial<TrashListQueryDto>): Promise<TrashListPageDto>;
+  restoreTrashEntry(entryId: string, expectedRevision: number): Promise<RestoreTrashEntryResultDto>;
+  purgeTrashEntry(entryId: string, expectedRevision: number, confirmation: string): Promise<void>;
+  reviewTrashGroup(input: TrashReviewRequestDto): Promise<TrashReviewDto>;
+  confirmTrashGroup(
+    input: TrashGroupConfirmRequestDto,
+    idempotencyKey: string,
+  ): Promise<TrashGroupReceiptDto>;
+  recoverTrashGroup(idempotencyKey: string): Promise<TrashGroupReceiptDto>;
+  loadTrashGroup(groupId: string, cursor?: string, limit?: number): Promise<TrashGroupPageDto>;
   listLinkTargets(
     query: {
       readonly search?: string;

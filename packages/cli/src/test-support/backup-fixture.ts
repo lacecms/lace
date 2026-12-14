@@ -41,6 +41,23 @@ export function makeDatabase(path: string, checksum: string | null = hash(origin
   }
 }
 
+/** Makes the fixture original reachable only through a retained draft. */
+export function seedRetainedBackupDraft(database: { exec(sql: string): unknown }): void {
+  database.exec(`
+    insert into content_models (key, kind, label, config_version, structure_hash, projection_hash, created_at, updated_at)
+      values ('posts', 'collection', 'Posts', 1, 'structure', 'projection', 1, 1);
+    insert into content_entries (id, model_key, created_by, created_at, updated_at)
+      values ('retained', 'posts', 'fixture-user', 1, 2);
+    insert into content_snapshots (id, entry_id, revision, title, fields_json, schema_version, created_at, updated_at, updated_by)
+      values ('retained-draft', 'retained', 2, 'Saved article', '{"image":"one"}', 1, 1, 2, 'fixture-user');
+    update content_entries set draft_snapshot_id='retained-draft', deleted_at=3,
+      deleted_by='former-editor', purge_at=30, trash_sequence=1 where id='retained';
+    update entry_trash_state set version=1 where singleton_key=1;
+    insert into content_media_references (snapshot_id, source_key, field_path, media_id, created_at)
+      values ('retained-draft', '$fields', 'image', 'one', 2);
+  `);
+}
+
 function xml(value: string) {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }

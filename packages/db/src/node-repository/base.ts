@@ -6,7 +6,7 @@ import {
   BUMP_INTERNAL_LINK_GRAPH_SQL,
 } from "../links/statements.js";
 import { BLOCK_COLUMNS_SQL } from "../content/blocks.js";
-import { ENTRY_COLUMNS_SQL } from "../content/entries.js";
+import { ACTIVE_ENTRY_BY_ID_SQL } from "../content/entries.js";
 import {
   SNAPSHOT_COLUMNS_SQL,
   hydrateEntries,
@@ -18,6 +18,7 @@ import { failure } from "../shared/failures.js";
 import { sqliteWriteError } from "../shared/write-errors.js";
 import type { BlockRow } from "../content/blocks.js";
 import type { ContentModelResolver, EntryRow } from "../content/entries.js";
+import type { TrashModelResolver } from "../content/trash-repository.js";
 import type { SnapshotRow, StoredSnapshot } from "../content/snapshots.js";
 import type { ContentEntry, MediaMetadata } from "@lacecms/domain";
 import type Database from "better-sqlite3";
@@ -27,6 +28,8 @@ import { SQLITE_BIND_CHUNK } from "./sql.js";
 export interface NodeRepositoryOptions {
   readonly beforeMutation?: (checkpoint: string) => void;
   readonly nextId?: () => string;
+  /** Required for restoring retained drafts against the synchronized configuration. */
+  readonly resolveTrashModel?: TrashModelResolver;
 }
 
 /**
@@ -47,15 +50,14 @@ export abstract class NodeRepositoryBase {
   }
 
   protected entryRow(id: string): EntryRow | undefined {
-    return this.connection.prepare(`${ENTRY_COLUMNS_SQL} where id = ?`).get(id) as
-      | EntryRow
-      | undefined;
+    return this.connection.prepare(ACTIVE_ENTRY_BY_ID_SQL).get(id) as EntryRow | undefined;
   }
 
   protected loadEntry(id: string): ContentEntry | null {
-    const row = this.entryRow(id);
-    if (row === undefined) return null;
-    return this.hydrate([row]).get(row.id) ?? null;
+    return this.connection.transaction(() => {
+      const row = this.entryRow(id);
+      return row === undefined ? null : (this.hydrate([row]).get(row.id) ?? null);
+    })();
   }
 
   protected hydrate(rows: readonly EntryRow[]): Map<string, ContentEntry> {

@@ -3,6 +3,7 @@ import { withPublishedProjection } from "@lacecms/application";
 import type { PublishContentEntryCommand } from "@lacecms/application";
 import { contentPublicPath, DomainError } from "@lacecms/domain";
 import type { ContentEntry } from "@lacecms/domain";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import {
   publicationBuildStatements,
   publicStateIncrementStatement,
@@ -109,7 +110,8 @@ export function publishWritePlan(
   const scope = idem === undefined ? undefined : publicationScope(entry.id, idem.actorId);
   const revision = observed
     ? {
-        sql: "exists(select 1 from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id where e.id=? and s.id=? and s.revision=?)",
+        sql: `exists(select 1 from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id
+          where e.id=? and s.id=? and s.revision=? and ${activeEntrySql("e")})`,
         params: [entry.id, entry.draft.id, input.expectedRevision],
       }
     : { sql: "0", params: [] };
@@ -132,8 +134,9 @@ export function publishWritePlan(
       ? {}
       : {
           replay: {
-            sql: LIVE_IDEMPOTENCY_RECORD_SQL,
-            params: [scope, idem.key, input.publishedAt],
+            sql: `${LIVE_IDEMPOTENCY_RECORD_SQL}
+              and exists(select 1 from content_entries where id=? and ${activeEntrySql()})`,
+            params: [scope, idem.key, input.publishedAt, entry.id],
           },
         }),
   };

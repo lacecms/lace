@@ -25,7 +25,7 @@ export const publishContentEntryRequestSchema = v.strictObject({
   expectedRevision: v.optional(expectedRevisionSchema),
 });
 export const deleteContentEntryRequestSchema = v.strictObject({
-  expectedRevision: v.optional(expectedRevisionSchema),
+  expectedRevision: v.optional(v.pipe(expectedRevisionSchema, v.maxValue(Number.MAX_SAFE_INTEGER))),
   linkImpact: v.optional(linkImpactAcknowledgmentSchema),
   referenceImpact: v.optional(referenceImpactAcknowledgmentSchema),
 });

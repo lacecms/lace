@@ -64,23 +64,24 @@ export function decodeCursor(value: string, kind: string): DecodedCursor {
   return { id: candidate.id, timestamp: assertTimestamp(candidate.timestamp, "Cursor timestamp") };
 }
 
-export function invalidOperationalCursor(): never {
+export function invalidOperationalCursor(field = "after"): never {
   throw new ContentValidationError([
-    { code: "invalid_value", message: "The submitted value is invalid.", path: ["after"] },
+    { code: "invalid_value", message: "The submitted value is invalid.", path: [field] },
   ]);
 }
 
 export function operationalCursor(
   value: string | undefined,
   kind: string,
+  field = "after",
 ): DecodedCursor | undefined {
   if (value === undefined) return undefined;
-  if (value.length > 4096) invalidOperationalCursor();
+  if (value.length > 4096) invalidOperationalCursor(field);
   try {
     return decodeCursor(value, kind);
   } catch (error) {
     if (error instanceof LaceError && error.code === "CONTENT_INVALID_STATE")
-      invalidOperationalCursor();
+      invalidOperationalCursor(field);
     throw error;
   }
 }

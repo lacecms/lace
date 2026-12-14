@@ -131,7 +131,9 @@ export function useLinkImpactReview(
 }
 export function LinkImpactReview({
   review,
+  inspect = false,
 }: {
+  readonly inspect?: boolean;
   readonly review: ReturnType<typeof useLinkImpactReview>;
 }) {
   const { query, entryId, action, locationEpoch, receipt } = review;
@@ -192,7 +194,7 @@ export function LinkImpactReview({
               More linked sources
             </Button>
           )}
-          {first?.hasPublishedUsages && (
+          {!inspect && first?.hasPublishedUsages && (
             <label className="flex items-start gap-2">
               <input
                 type="checkbox"

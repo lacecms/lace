@@ -34,8 +34,8 @@
     "not_found_handling": "none",
     "run_worker_first": true,
   },
-  // Scheduled outbox recovery; post-commit waitUntil dispatch only reduces latency.
-  "triggers": { "crons": ["* * * * *"] },
+  // Independent passes for outbox recovery and Trash maintenance.
+  "triggers": { "crons": ["* * * * *", "*/3 * * * *"] },
   // Optional public API reference: add "LACE_API_DOCS_ENABLED": "true" to vars.
   "vars": { "LACE_PUBLIC_BASE_URL": "http://localhost:8787/" },
   // Secrets: LACE_AUTH_SECRET and optional LACE_DEPLOY_HOOK_URL and LACE_PAGES_API_TOKEN

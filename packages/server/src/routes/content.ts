@@ -9,6 +9,7 @@ import {
   optionalJsonBody,
   optionalRevision,
   revision,
+  strictQuery,
 } from "../shared/request.js";
 import { contentModel } from "../shared/content-config.js";
 import {
@@ -16,6 +17,8 @@ import {
   conflictFailure,
   authorizationFailure,
   describePolicy,
+  notFoundFailure,
+  openApiParameterSchema,
   validate,
   validationFailure,
 } from "../shared/openapi.js";
@@ -49,6 +52,7 @@ import {
   toContentEntryListDto,
   toContentBlockInput as blockInput,
   toPublishContentEntryResultDto,
+  trashRevisionHeaderSchema,
 } from "@lacecms/contracts";
 import { Hono } from "hono";
 import { resolver } from "hono-openapi";
@@ -582,31 +586,43 @@ export function createContentRoutes(routeContext: RouteContext) {
       routes.deleteEntry.path,
       describePolicy(routes.deleteEntry, {
         parameters: [draftIfMatch],
-        summary: "Delete content entry",
+        summary: "Move a collection entry to Trash",
         tags: ["admin"],
         description:
-          "Requires content:write and the expected draft revision through If-Match or the body. Deletion of a published entry also requires content:publish. A draft-only reference review uses referenceImpact. Published URL uses require a separate linkImpact acknowledgment. Both objects can be supplied together.",
+          "Requires content:write and the expected draft revision through If-Match or the body. Moving a published entry also requires content:publish. A draft-only reference review uses referenceImpact. Published URL uses require a separate linkImpact acknowledgment. Both objects can be supplied together.",
         requestBody: {
           required: false,
           content: { "application/json": { schema: resolver(deleteContentEntryRequestSchema) } },
         },
         responses: {
-          204: { description: "Entry deleted" },
+          204: {
+            description: "Entry moved to Trash",
+            headers: {
+              "Trash-Revision": {
+                required: true,
+                description: "The committed draft revision to use for Undo.",
+                schema: openApiParameterSchema(trashRevisionHeaderSchema, { errorMode: "ignore" }),
+              },
+            },
+          },
           ...authenticationFailure(),
           ...authorizationFailure(),
+          ...notFoundFailure(),
           ...validationFailure(),
           ...conflictFailure(
             "CONTENT_REFERENCES_IN_USE requires removing the delivered use and republishing its source. For CONTENT_REFERENCE_REVIEW_REQUIRED or CONTENT_REFERENCE_IMPACT_CHANGED, review the current draft usages and supply referenceImpact. For CONTENT_LINKS_IN_USE or CONTENT_LINK_IMPACT_CHANGED, review URL usages and supply linkImpact. Target preconditions can also conflict.",
           ),
         },
       }),
+      routeContext.actors.authenticate,
+      strictQuery({}),
       validate("param", entryIdParams),
       async (context) => {
         const body = parse(
           deleteContentEntryRequestSchema,
           await optionalJsonBody(context.req.raw),
         );
-        await capabilities.content.delete(
+        const committedRevision = await capabilities.content.delete(
           {
             actor: await actor(context),
             entryId: entryId(context.req.valid("param").entryId),
@@ -618,7 +634,9 @@ export function createContentRoutes(routeContext: RouteContext) {
           },
           contentMutationObserver(context),
         );
-        return bodyResponse(null, 204);
+        const trashRevision = String(committedRevision);
+        parse(trashRevisionHeaderSchema, trashRevision);
+        return bodyResponse(null, 204, { "Trash-Revision": trashRevision });
       },
     );
 }

@@ -423,3 +423,56 @@ test("Escape in open tag suggestions keeps the panel open; unsaved tags ask befo
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Remove tag travel" })).toBeInTheDocument();
 });
+
+const retainedOwner = {
+  ...usageEntry("Private story", ["draft"], "inactive"),
+  modelKey: "posts",
+  status: "draft" as const,
+  inTrash: true as const,
+};
+
+test("a retained owner blocks both ordinary deletion and detachment, even for an administrator", async () => {
+  const deleteMedia = vi.fn();
+  const detachMedia = vi.fn();
+  mount({
+    session: { id: "admin", role: "admin" },
+    client: {
+      deleteMedia,
+      detachMedia,
+      getMedia: async () => ({ ...usedItem, usageCount: 2, usage: [...usage, retainedOwner] }),
+    },
+  });
+  const marker = await screen.findByText("In trash");
+  const owner = within(marker.closest("li")!);
+  expect(owner.getByText("Private story")).toBeVisible();
+  expect(owner.getByText("Hero block · Image field · Draft")).toBeVisible();
+  expect(owner.queryByRole("link")).toBeNull();
+  expect(screen.getByRole("link", { name: "Launch" })).toHaveAttribute(
+    "href",
+    "/content/home/entry-9",
+  );
+  expect(screen.getByText(/Restore those entries.*permanently delete/)).toBeVisible();
+  const button = screen.getByRole("button", { name: "Delete media" });
+  expect(button).toBeDisabled();
+  await userEvent.click(button);
+  expect(deleteMedia).not.toHaveBeenCalled();
+  expect(detachMedia).not.toHaveBeenCalled();
+});
+
+test.each([true, false])(
+  "viewers see protected counts without hidden titles, locations, links or an unused claim (redacted %s)",
+  async (redacted) => {
+    mount({
+      session: { id: "reader", role: "viewer" },
+      client: { getMedia: async () => ({ ...usedItem, usage: redacted ? [] : [retainedOwner] }) },
+    });
+    expect(
+      await screen.findByText("Used by 1 entry. Some usage details are unavailable."),
+    ).toBeVisible();
+    expect(document.body).not.toHaveTextContent(
+      /Not used|Private story|In trash|Hero block|inactive/,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete media" })).toBeNull();
+  },
+);

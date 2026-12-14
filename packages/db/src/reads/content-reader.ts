@@ -30,7 +30,9 @@ import type {
   PublicGlobalContent,
   PublicRecordContent,
   SiteBuildRecord,
+  TrashListQuery,
 } from "@lacecms/application";
+import type { ListQueryLimits } from "@lacecms/content";
 import { PreviewContextLimitError } from "@lacecms/domain";
 import type {
   ActorId,
@@ -62,17 +64,18 @@ import { siteBuildRecord } from "../builds/site-builds.js";
 import type { SiteBuildRow } from "../builds/site-builds.js";
 import { BLOCK_COLUMNS_SQL } from "../content/blocks.js";
 import type { BlockRow } from "../content/blocks.js";
-import { ENTRY_COLUMNS_SQL } from "../content/entries.js";
+import { ACTIVE_ENTRY_BY_ID_SQL } from "../content/entries.js";
 import type { ContentModelResolver, EntryRow } from "../content/entries.js";
 import {
   hydrateEntries,
   SNAPSHOT_COLUMNS_SQL,
-  snapshotIdsOf,
   snapshotValue,
   storedSnapshots,
 } from "../content/snapshots.js";
 import { SNAPSHOT_FIELDS_SQL, SNAPSHOT_FROM_SQL } from "../content/snapshot-columns.js";
-import type { SnapshotRow, StoredSnapshot } from "../content/snapshots.js";
+import type { SnapshotRow } from "../content/snapshots.js";
+import { trashListPlan, type TrashListRow } from "../content/trash-list.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import { PUBLIC_MEDIA_SQL, publicGlobalContent, publicRecordContent } from "../delivery/public.js";
 import type { PublicGlobalRow, PublicRow } from "../delivery/public.js";
 import { assemblePublicPage, routedPublicContent } from "../delivery/public-page.js";
@@ -153,8 +156,8 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
   public readReferenceImpact(query: ReferenceImpactQuery & { readonly actorId: string }) {
     return this.links.readReferenceImpact(query);
   }
-  public resolveReferenceTargets(ids: readonly string[]) {
-    return this.links.resolveReferenceTargets(ids);
+  public resolveReferenceTargets(ids: readonly string[], includeTrash?: boolean) {
+    return this.links.resolveReferenceTargets(ids, includeTrash);
   }
   public listReferenceTargets(query: ReferenceTargetQuery) {
     return this.links.listReferenceTargets(query);
@@ -178,11 +181,11 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
       [
         {
           sql: `select e.model_key, ${SNAPSHOT_FIELDS_SQL} ${SNAPSHOT_FROM_SQL}
-        join content_entries e on e.draft_snapshot_id=s.id where e.id=?`,
+        join content_entries e on e.draft_snapshot_id=s.id where e.id=? and ${activeEntrySql("e")}`,
           params: [entryId],
         },
         {
-          sql: `${BLOCK_COLUMNS_SQL} where snapshot_id=(select draft_snapshot_id from content_entries where id=?) order by position`,
+          sql: `${BLOCK_COLUMNS_SQL} where snapshot_id=(select draft_snapshot_id from content_entries where id=? and ${activeEntrySql()}) order by position`,
           params: [entryId],
         },
       ],
@@ -216,6 +219,13 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
     return Object.freeze(
       ids.map((id) => Object.freeze({ displayName: actorDisplayName(id, names.get(id)), id })),
     );
+  }
+
+  public async listTrash(query: TrashListQuery, limits: ListQueryLimits) {
+    const plan = await trashListPlan(query, limits);
+    const [[items, totals]] = await this.sql.readGroups([plan.items, plan.total], () => []);
+    const [{ total }] = totals as readonly [{ readonly total: number }];
+    return plan.page(items as readonly TrashListRow[], total);
   }
 
   public async listPublic(input: ListPublicContentInput): Promise<CursorPage<PublicContentEntry>> {
@@ -375,7 +385,13 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
       failure(`Media usage limit must be between 1 and ${MAX_MEDIA_USAGE_ENTRIES}.`);
     }
     return mediaUsageEntries(
-      await this.sql.all<MediaUsageRow>(MEDIA_USAGE_SQL, input.mediaId, input.limit, input.mediaId),
+      await this.sql.all<MediaUsageRow>(
+        MEDIA_USAGE_SQL,
+        input.mediaId,
+        input.includeTrash === true ? 1 : 0,
+        input.limit,
+        input.mediaId,
+      ),
     );
   }
 
@@ -483,9 +499,25 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
 
   /** Loads one entry with its draft and published snapshots, or `null`. */
   public async loadEntry(id: string): Promise<ContentEntry | null> {
-    const row = await this.first<EntryRow>(`${ENTRY_COLUMNS_SQL} where id = ?`, id);
-    if (row === undefined) return null;
-    return (await this.hydrate([row])).get(row.id) ?? null;
+    const active = `with entry as (${ACTIVE_ENTRY_BY_ID_SQL})`;
+    const snapshots =
+      "select draft_snapshot_id from entry union all select published_snapshot_id from entry";
+    // Membership and the selected snapshots must come from the same read transaction.
+    const [[entries, values, blocks]] = await this.sql.readGroups(
+      [
+        { sql: ACTIVE_ENTRY_BY_ID_SQL, params: [id] },
+        { sql: `${active} ${SNAPSHOT_COLUMNS_SQL} where s.id in (${snapshots})`, params: [id] },
+        {
+          sql: `${active} ${BLOCK_COLUMNS_SQL} where snapshot_id in (${snapshots}) order by snapshot_id, position`,
+          params: [id],
+        },
+      ],
+      () => [],
+    );
+    const stored = storedSnapshots(values as readonly SnapshotRow[], blocks as readonly BlockRow[]);
+    return (
+      hydrateEntries(entries as readonly EntryRow[], stored, this.resolveModel).get(id) ?? null
+    );
   }
 
   /** First row of a statement that selects at most one row. */
@@ -499,31 +531,5 @@ export class SqlContentReader implements ContentLinkReadPort, ContentReferenceRe
   ): Promise<CursorPage<T>> {
     const [rows] = await this.sql.readGroups(publicReadStatements(selection), () => []);
     return assemblePublicPage(selection, rows, this.resolveModel, project);
-  }
-
-  private async hydrate(rows: readonly EntryRow[]): Promise<Map<string, ContentEntry>> {
-    return hydrateEntries(rows, await this.loadSnapshots(snapshotIdsOf(rows)), this.resolveModel);
-  }
-
-  private async loadSnapshots(ids: readonly string[]): Promise<Map<string, StoredSnapshot>> {
-    if (ids.length === 0) return new Map();
-    const snapshotRows: SnapshotRow[] = [];
-    const blockRows: BlockRow[] = [];
-    for (const group of chunks(ids, this.sql.bindChunk)) {
-      const bindings = group.map(() => "?").join(", ");
-      snapshotRows.push(
-        ...(await this.sql.all<SnapshotRow>(
-          `${SNAPSHOT_COLUMNS_SQL} where s.id in (${bindings})`,
-          ...group,
-        )),
-      );
-      blockRows.push(
-        ...(await this.sql.all<BlockRow>(
-          `${BLOCK_COLUMNS_SQL} where snapshot_id in (${bindings}) order by snapshot_id asc, position asc`,
-          ...group,
-        )),
-      );
-    }
-    return storedSnapshots(snapshotRows, blockRows);
   }
 }

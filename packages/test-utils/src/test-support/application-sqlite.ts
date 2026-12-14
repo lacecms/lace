@@ -16,9 +16,9 @@ function useFixture(fixture: SqliteFixture): ApplicationFixture {
     fixture.close();
   });
   const statement = fixture.connection.prepare(
-    "insert into content_actor_profiles values (?, '', ?)",
+    "insert into user (id,name,email,email_verified,role,disabled,created_at,updated_at) values (?, '', ?, 1, ?, 0, 1, 1)",
   );
-  for (const role of ["admin", "editor", "viewer"]) statement.run(role, role);
+  for (const role of ["admin", "editor", "viewer"]) statement.run(role, role + "@lace.test", role);
   return { connection: fixture.connection, store: fixture.repository };
 }
 

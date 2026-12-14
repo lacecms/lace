@@ -344,6 +344,9 @@
                   "PAYLOAD_TOO_LARGE",
                   "RATE_LIMITED",
                   "RESET_INVALID",
+                  "TRASH_REVIEW_EXPIRED",
+                  "TRASH_REVIEW_CHANGED",
+                  "TRASH_REQUEST_KEY_CONFLICT",
                   "VALIDATION_FAILED",
                   "PREVIEW_CONFIGURATION_UNAVAILABLE",
                   "PREVIEW_INELIGIBLE",
@@ -1299,6 +1302,7 @@
                           "content:read",
                           "content:write",
                           "content:publish",
+                          "content:purge",
                           "media:write",
                           "users:manage",
                           "settings:manage"
@@ -3686,7 +3690,7 @@
     },
     "/api/v1/admin/entries/{entryId}": {
       "delete": {
-        "description": "Requires content:write and the expected draft revision through If-Match or the body. Deletion of a published entry also requires content:publish. A draft-only reference review uses referenceImpact. Published URL uses require a separate linkImpact acknowledgment. Both objects can be supplied together.",
+        "description": "Requires content:write and the expected draft revision through If-Match or the body. Moving a published entry also requires content:publish. A draft-only reference review uses referenceImpact. Published URL uses require a separate linkImpact acknowledgment. Both objects can be supplied together.",
         "operationId": "deleteApiV1AdminEntriesByEntryId",
         "parameters": [
           {
@@ -3718,6 +3722,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "expectedRevision": {
+                    "maximum": 9007199254740991,
                     "minimum": 0,
                     "type": "integer"
                   },
@@ -3761,7 +3766,18 @@
         },
         "responses": {
           "204": {
-            "description": "Entry deleted"
+            "description": "Entry moved to Trash",
+            "headers": {
+              "Trash-Revision": {
+                "description": "The committed draft revision to use for Undo.",
+                "required": true,
+                "schema": {
+                  "$schema": "http://json-schema.org/draft-07/schema#",
+                  "pattern": "^[1-9][0-9]*(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "content": {
@@ -3782,6 +3798,16 @@
               }
             },
             "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
           },
           "409": {
             "content": {
@@ -3809,7 +3835,7 @@
             "session": []
           }
         ],
-        "summary": "Delete content entry",
+        "summary": "Move a collection entry to Trash",
         "tags": ["admin"]
       },
       "get": {
@@ -7906,14 +7932,7 @@
                   "properties": {
                     "permissions": {
                       "items": {
-                        "enum": [
-                          "content:read",
-                          "content:write",
-                          "content:publish",
-                          "media:write",
-                          "users:manage",
-                          "settings:manage"
-                        ],
+                        "enum": ["content:read", "content:write", "content:publish", "media:write"],
                         "type": "string"
                       },
                       "type": "array"
@@ -10030,6 +10049,7 @@
         "tags": ["admin"]
       },
       "get": {
+        "description": "Usage includes retained drafts only for writing browser sessions. The usage count includes all entries.",
         "operationId": "getApiV1AdminMediaByMediaId",
         "parameters": [
           {
@@ -10136,6 +10156,9 @@
                             "maxLength": 255,
                             "minLength": 1,
                             "type": "string"
+                          },
+                          "inTrash": {
+                            "const": true
                           },
                           "locations": {
                             "items": {
@@ -12262,7 +12285,7 @@
     },
     "/api/v1/admin/reference-targets/resolve": {
       "post": {
-        "description": "Requires a browser session with content:read. Missing IDs have no title and globals are ineligible.",
+        "description": "Requires a browser session with content:read. Missing IDs have no title. A retained ID is marked inTrash only for writers. Globals are ineligible.",
         "operationId": "postApiV1AdminReferenceTargetsResolve",
         "requestBody": {
           "content": {
@@ -12367,9 +12390,26 @@
                             "minLength": 1,
                             "type": "string"
                           },
+                          "inTrash": {
+                            "const": true
+                          },
                           "state": {
-                            "enum": ["missing", "ineligible"],
+                            "const": "missing"
+                          }
+                        },
+                        "required": ["id", "state"],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "maxLength": 255,
+                            "minLength": 1,
                             "type": "string"
+                          },
+                          "state": {
+                            "const": "ineligible"
                           }
                         },
                         "required": ["id", "state"],
@@ -12444,6 +12484,7 @@
                           "content:read",
                           "content:write",
                           "content:publish",
+                          "content:purge",
                           "media:write",
                           "users:manage",
                           "settings:manage"
@@ -13056,6 +13097,1769 @@
           }
         ],
         "summary": "Get a site build",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/trash": {
+      "get": {
+        "description": "Requires content:write. The site-wide total is independent of the title search, collection filter and page.",
+        "operationId": "getApiV1AdminTrash",
+        "parameters": [
+          {
+            "description": "Literal title substring search, subject to the runtime collection search limits.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modelKey",
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": "50",
+              "pattern": "^(?:[1-9]|[1-9][0-9]|100)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Continuation bound to the collection and title search.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cleanup": {
+                      "enum": ["enabled", "paused"],
+                      "type": "string"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "deletedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "deletedBy": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayName": {
+                                "maxLength": 320,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "id": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": ["displayName", "id"],
+                            "type": "object"
+                          },
+                          "entryId": {
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "modelKey": {
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "modelLabel": {
+                            "type": "string"
+                          },
+                          "purgeAt": {
+                            "anyOf": [
+                              {
+                                "format": "date-time",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "revision": {
+                            "maximum": 9007199254740991,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "title": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entryId",
+                          "modelKey",
+                          "modelLabel",
+                          "title",
+                          "revision",
+                          "deletedBy",
+                          "deletedAt",
+                          "purgeAt"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "now": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "total": {
+                      "description": "Site-wide count before filters.",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["items", "total", "cleanup", "now"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Retained entry page, cleanup status and server time"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List entries in Trash",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/trash/{entryId}": {
+      "delete": {
+        "description": "Requires content:purge, the reviewed retained draft revision and the exact saved title as confirmation.",
+        "operationId": "deleteApiV1AdminTrashByEntryId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirmation": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "expectedRevision": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": ["expectedRevision", "confirmation"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Retained entry permanently deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The retained draft revision or state changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Permanently delete a retained entry",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/trash/{entryId}/restore": {
+      "post": {
+        "description": "Requires content:write and the reviewed retained draft revision.",
+        "operationId": "postApiV1AdminTrashByEntryIdRestore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedRevision": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": ["expectedRevision"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entry": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "draft": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "blocks": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "anchor": {
+                                    "type": "string"
+                                  },
+                                  "className": {
+                                    "type": "string"
+                                  },
+                                  "data": {},
+                                  "hidden": {
+                                    "default": false,
+                                    "type": "boolean"
+                                  },
+                                  "key": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "position": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "schemaVersion": {
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "settings": {
+                                    "default": {}
+                                  },
+                                  "type": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["data", "key", "position", "schemaVersion", "type"],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "createdAt": {},
+                            "entryId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "fields": {},
+                            "id": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "seo": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "canonical": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "description": {
+                                  "anyOf": [
+                                    {
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "image": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "noindex": {
+                                  "type": "boolean"
+                                },
+                                "title": {
+                                  "anyOf": [
+                                    {
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["canonical", "description", "image", "noindex", "title"],
+                              "type": "object"
+                            },
+                            "slug": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "draft"
+                            },
+                            "title": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "updatedAt": {},
+                            "updatedBy": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "role": {
+                                  "enum": ["admin", "editor", "viewer"],
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "role"],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "blocks",
+                            "createdAt",
+                            "entryId",
+                            "fields",
+                            "id",
+                            "revision",
+                            "title",
+                            "updatedAt",
+                            "updatedBy",
+                            "state"
+                          ],
+                          "type": "object"
+                        },
+                        "id": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "model": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "key": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "kind": {
+                              "const": "collection"
+                            },
+                            "route": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["kind", "key"],
+                          "type": "object"
+                        },
+                        "updatedBy": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "displayName": {
+                              "maxLength": 320,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "id": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": ["displayName", "id"],
+                          "type": "object"
+                        }
+                      },
+                      "required": ["id", "model", "draft", "updatedBy"],
+                      "type": "object"
+                    },
+                    "warnings": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "path": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          },
+                          "reason": {
+                            "const": "unavailable-reference"
+                          },
+                          "targetId": {
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": ["path", "targetId", "reason"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": ["entry", "warnings"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Restored draft with any unavailable-reference locations"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The retained draft revision or state changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Restore a retained entry as a draft",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/trash/groups": {
+      "get": {
+        "operationId": "getApiV1AdminTrashGroups",
+        "parameters": [
+          {
+            "description": "An actor-scoped key for replaying and recovering a confirmed admission.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "pattern": "^[\\x21-\\x7e]{1,255}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "groupId": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["groupId"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The submitting actor’s admitted group"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Recover an admitted Trash group by request key",
+        "tags": ["admin"]
+      },
+      "post": {
+        "description": "Confirm the current selection and all applicable impacts. Selected permanent deletion and Empty trash require DELETE in the confirmation field.",
+        "operationId": "postApiV1AdminTrashGroups",
+        "parameters": [
+          {
+            "description": "An actor-scoped key for replaying and recovering a confirmed admission.",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "pattern": "^[\\x21-\\x7e]{1,255}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "acknowledgments": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "draftReferences": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "acknowledgeDraftReferences": {
+                              "const": true
+                            },
+                            "receipt": {
+                              "maxLength": 4096,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": ["receipt", "acknowledgeDraftReferences"],
+                          "type": "object"
+                        },
+                        "entryId": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "publishedLinks": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "acknowledgePublishedLinks": {
+                              "const": true
+                            },
+                            "receipt": {
+                              "maxLength": 4096,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": ["receipt", "acknowledgePublishedLinks"],
+                          "type": "object"
+                        }
+                      },
+                      "required": ["entryId"],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  "confirmation": {
+                    "const": "DELETE"
+                  },
+                  "confirmed": {
+                    "const": true
+                  },
+                  "reviewId": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": ["reviewId", "confirmed"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "groupId": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": ["groupId"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Durably admitted group or identical authorized replay"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "TRASH_REVIEW_EXPIRED, TRASH_REVIEW_CHANGED or TRASH_REQUEST_KEY_CONFLICT."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Confirm a reviewed Trash operation",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/trash/groups/{groupId}": {
+      "get": {
+        "operationId": "getApiV1AdminTrashGroupsByGroupId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque continuation bound to this group.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": "50",
+              "pattern": "^(?:[1-9]|[1-9][0-9]|100)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "action": {
+                      "enum": ["move", "restore", "purge", "empty"],
+                      "type": "string"
+                    },
+                    "build": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "coalesced": {
+                              "type": "boolean"
+                            },
+                            "eventId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "targetVersion": {
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["coalesced", "eventId", "targetVersion"],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "closedAt": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "completed": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "counts": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "failed": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "moved": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "pending": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "purged": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "restored": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "skipped": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["pending", "moved", "restored", "purged", "skipped", "failed"],
+                      "type": "object"
+                    },
+                    "groupId": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "items": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "ordinal": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "status": {
+                                "enum": ["pending", "skipped", "purged"],
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "entryId",
+                              "expectedRevision",
+                              "title",
+                              "modelKey",
+                              "ordinal",
+                              "status"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "ordinal": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "removedPublicVersion": {
+                                "anyOf": [
+                                  {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "status": {
+                                "const": "moved"
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "entryId",
+                              "expectedRevision",
+                              "title",
+                              "modelKey",
+                              "ordinal",
+                              "status",
+                              "removedPublicVersion"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "ordinal": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "status": {
+                                "const": "restored"
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "warnings": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "path": {
+                                      "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                                      "type": "string"
+                                    },
+                                    "reason": {
+                                      "const": "unavailable-reference"
+                                    },
+                                    "targetId": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["path", "targetId", "reason"],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "entryId",
+                              "expectedRevision",
+                              "title",
+                              "modelKey",
+                              "ordinal",
+                              "status",
+                              "warnings"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "ordinal": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "reason": {
+                                "enum": [
+                                  "AUTHORIZATION_DENIED",
+                                  "CONTENT_INVALID_STATE",
+                                  "CONTENT_LINKS_IN_USE",
+                                  "CONTENT_LINK_IMPACT_CHANGED",
+                                  "CONTENT_REFERENCE_IMPACT_CHANGED",
+                                  "CONTENT_REFERENCES_IN_USE",
+                                  "CONTENT_REFERENCE_REVIEW_REQUIRED",
+                                  "CONTENT_REVISION_CONFLICT",
+                                  "ENTRY_MISSING",
+                                  "RETRY_EXHAUSTED"
+                                ],
+                                "type": "string"
+                              },
+                              "status": {
+                                "const": "failed"
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "entryId",
+                              "expectedRevision",
+                              "title",
+                              "modelKey",
+                              "ordinal",
+                              "status",
+                              "reason"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "groupId",
+                    "action",
+                    "total",
+                    "completed",
+                    "counts",
+                    "items",
+                    "closedAt",
+                    "build"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Progress, ordered outcomes and covering build receipt"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Read a page of the submitting actor’s Trash group results",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/trash/reviews": {
+      "post": {
+        "description": "Reviews are bound to the submitting session actor and expire after 15 minutes. Move is scoped to one collection. Empty reviews the whole site. Use the existing link and reference impact routes for detailed locations.",
+        "operationId": "postApiV1AdminTrashReviews",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "move"
+                      },
+                      "modelKey": {
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "selection": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "entryId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "expectedRevision": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["entryId", "expectedRevision"],
+                          "type": "object"
+                        },
+                        "maxItems": 100,
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": ["action", "modelKey", "selection"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "restore"
+                      },
+                      "selection": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "entryId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "expectedRevision": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["entryId", "expectedRevision"],
+                          "type": "object"
+                        },
+                        "maxItems": 100,
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": ["action", "selection"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "purge"
+                      },
+                      "selection": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "entryId": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "expectedRevision": {
+                              "maximum": 9007199254740991,
+                              "minimum": 1,
+                              "type": "integer"
+                            }
+                          },
+                          "required": ["entryId", "expectedRevision"],
+                          "type": "object"
+                        },
+                        "maxItems": 100,
+                        "minItems": 1,
+                        "type": "array"
+                      }
+                    },
+                    "required": ["action", "selection"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "empty"
+                      }
+                    },
+                    "required": ["action"],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "const": "move"
+                        },
+                        "draftCount": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "modelKey": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "publishedCount": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "reviewId": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "rows": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "publishedSnapshotId": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "typedReferences": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "draftUseCount": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "publishedBlockerCount": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "receipt": {
+                                    "maxLength": 4096,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["publishedBlockerCount", "draftUseCount"],
+                                "type": "object"
+                              },
+                              "urlLinks": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "draftUseCount": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "publishedHiddenCount": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "publishedVisibleCount": {
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "receipt": {
+                                    "maxLength": 4096,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "publishedVisibleCount",
+                                  "publishedHiddenCount",
+                                  "draftUseCount",
+                                  "receipt"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "entryId",
+                              "expectedRevision",
+                              "title",
+                              "modelKey",
+                              "publishedSnapshotId",
+                              "typedReferences",
+                              "urlLinks"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "total": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "reviewId",
+                        "expiresAt",
+                        "total",
+                        "action",
+                        "modelKey",
+                        "draftCount",
+                        "publishedCount",
+                        "rows"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "const": "restore"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "reviewId": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "rows": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": ["entryId", "expectedRevision", "title", "modelKey"],
+                            "type": "object"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "total": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["reviewId", "expiresAt", "total", "action", "rows"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "const": "purge"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "reviewId": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "rows": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "entryId": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "expectedRevision": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "modelKey": {
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": ["entryId", "expectedRevision", "title", "modelKey"],
+                            "type": "object"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "total": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["reviewId", "expiresAt", "total", "action", "rows"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "const": "empty"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "reviewId": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "total": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": ["reviewId", "expiresAt", "total", "action"],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Reviewed title and revision summaries, counts and impact receipts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "TRASH_REVIEW_CHANGED. The selection changed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Review a selection for a Trash operation",
         "tags": ["admin"]
       }
     },

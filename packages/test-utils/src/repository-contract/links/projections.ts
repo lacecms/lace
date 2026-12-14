@@ -14,6 +14,7 @@ import {
   resolveRoute,
   sequence,
   seedModels,
+  seedSessionActor,
   entry,
   publish,
   registerContract,
@@ -183,6 +184,7 @@ contract(
     expect(
       (await rows()).filter((row) => row.snapshot_id === published.entry.published!.id),
     ).toEqual([]);
+    await seedSessionActor(sql, editor);
     await useCases.delete({
       actor: editor,
       entryId: duplicate.id,

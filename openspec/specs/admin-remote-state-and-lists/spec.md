@@ -126,13 +126,13 @@ Each entry row SHALL offer, to users with `content:write`, a menu button named
 "Actions for" the entry's title, reachable and operable by keyboard. The menu
 SHALL offer Open, which opens the entry in the editor; Duplicate, which sends
 one duplicate request guarded by the row's draft revision and then opens the
-copy in the editor; and Delete, when the entry is a draft or the user also has
+copy in the editor; and Move to trash, when the entry is a draft or the user also has
 `content:publish`. Users without `content:write` SHALL see no row menu and
-SHALL open entries through the title link. Delete SHALL require explicit
-confirmation in a dialog that names the entry and can be cancelled; for a
-published entry the dialog SHALL say that the page disappears from the site
-after the next build and SHALL enable deletion only after the saved title is
-typed exactly. A failed create, duplicate or delete SHALL keep its dialog open
+SHALL open entries through the title link. Move to trash SHALL require explicit
+confirmation in a cancellable dialog that names the entry. For a published
+entry the dialog SHALL warn that publication will be removed and site output
+will change after the next build. Neither case SHALL require typing. Separate
+impact checks SHALL still apply. A failed create, duplicate or delete SHALL keep its dialog open
 with the error, or for Duplicate announce the error, and SHALL not change the
 list. After a successful deletion, focus SHALL move to the collection heading.
 After a dialog opened from the row menu is cancelled, focus SHALL return to that
@@ -155,7 +155,7 @@ row's menu button.
 
 #### Scenario: An editor opens the row menu of a published entry
 - **WHEN** an `editor` opens the row actions menu of a published entry
-- **THEN** the menu offers Open and Duplicate but not Delete
+- **THEN** the menu offers Open and Duplicate but not Move to trash
 
 #### Scenario: A writer duplicates from the list
 - **WHEN** a writer chooses Duplicate in the row actions menu for "First post"
@@ -163,16 +163,16 @@ row's menu button.
   (copy)"
 
 #### Scenario: A permitted user deletes an entry
-- **WHEN** a permitted user chooses Delete in the row actions menu for the
+- **WHEN** a permitted user chooses Move to trash in the row actions menu for the
   draft-only entry "First post" and confirms the deletion
 - **THEN** the application sends the delete request without asking for the
   title, refreshes affected collection state only after the API confirms
   success, and moves focus to the collection heading
 
 #### Scenario: An admin deletes a published entry from the list
-- **WHEN** an admin chooses Delete for the published entry "First post"
+- **WHEN** an admin chooses Move to trash for the published entry "First post"
 - **THEN** the confirmation says the page disappears from the site after the
-  next build and enables deletion only after "First post" is typed
+  next build and asks for no typed input
 
 #### Scenario: A user cancels deletion
 - **WHEN** a permitted user opens the delete confirmation and cancels it
@@ -562,11 +562,15 @@ continuation. Session failures SHALL follow the existing session recovery path.
   without `after`, and the invalid cursor is discarded on restart
 
 ### Requirement: Administrators publish selected loaded collection rows
-Collection lists SHALL offer accessible per-row selection and a mixed-state select-all checkbox to authorized administrators when bulk publication is available. Select all SHALL affect only loaded rows of the current query at the time of selection. Loading the next page SHALL preserve existing selections and leave new rows unchecked. A changed query or collection SHALL clear the unsubmitted selection. Confirmation SHALL identify the collection, selected entries, count and reviewed draft revisions. Cancelling SHALL make no request.
+Collection lists SHALL offer accessible per-row selection and a mixed-state select-all checkbox to authorized administrators when bulk publication is available. The same selection SHALL support Move to trash for writers even when publication is unavailable. Writers without publication permission SHALL only select draft-only rows. Viewers SHALL have no selection controls. Select all SHALL affect only eligible loaded rows of the current query at the time of selection. Loading the next page SHALL preserve existing selections and leave new rows unchecked. A changed query or collection SHALL clear the unsubmitted selection. Confirmation SHALL identify the collection, selected entries, count and reviewed draft revisions. Cancelling SHALL make no mutation request.
 
 #### Scenario: Only loaded results are selected
 - **WHEN** 20 of 240 matches are loaded, the admin selects all and then loads 20 more
 - **THEN** only the initial 20 are checked, the header indicates partial selection and confirmation covers those 20
+
+#### Scenario: An editor selects all
+- **WHEN** an editor with no publication authority selects all with two drafts and three published entries loaded
+- **THEN** only the drafts are selected, Move to trash is available and Publish is absent
 
 ### Requirement: Results keep failed rows actionable
 The table SHALL show progress and terminal counts of published, already current and failed entries. Successful and already-current rows SHALL be deselected. Failed entries SHALL remain selected with their individual actionable reasons, including in an accessible results view if the current filter hides a row. Resuming the operation after navigation or refresh SHALL recover its recorded results. Retrying failures SHALL require confirmation of the newly reviewed revisions. Build status SHALL use the existing coverage and deployment semantics.

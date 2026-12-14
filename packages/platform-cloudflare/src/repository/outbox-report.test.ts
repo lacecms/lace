@@ -272,6 +272,9 @@ test("publication, unpublication and deletion report committed outbox work", asy
   await repository.publish(publishInput("second", 6));
   expect(opened.reports()).toBe(1);
   await drainOutbox(opened);
+  await opened.sql(
+    "insert into user (id,name,email,email_verified,role,disabled,created_at,updated_at) values ('editor','Editor','editor@lace.test',1,'admin',0,1,1)",
+  );
   await repository.delete({
     events: [
       siteBuildEvent({

@@ -72,6 +72,7 @@ export type MediaUsageLocationDtoSource =
 export interface MediaDetailDtoSource extends MediaMetadataDtoSource {
   readonly usage: readonly {
     readonly entryId: string;
+    readonly inTrash?: true;
     readonly locations: readonly MediaUsageLocationDtoSource[];
     readonly modelKey: string;
     readonly slug?: string;
@@ -86,6 +87,7 @@ export function toMediaDetailDto(media: MediaDetailDtoSource, url: string): Medi
     ...toMediaMetadataDto(media, url),
     usage: media.usage.map((entry) => ({
       entryId: entry.entryId,
+      ...(entry.inTrash === undefined ? {} : { inTrash: entry.inTrash }),
       locations: entry.locations.map((location) =>
         location.source === "field"
           ? { field: location.field, source: "field" as const, states: [...location.states] }

@@ -20,6 +20,7 @@ import type {
 } from "../ports/media.js";
 import { MAX_MEDIA_SEARCH_LENGTH, MAX_MEDIA_USAGE_ENTRIES } from "../shared/limits.js";
 import type { CursorPage } from "../shared/pagination.js";
+import { canReadTrash } from "../shared/permissions.js";
 import type {
   MediaUseCaseDependencies,
   CreateMediaUseCaseInput,
@@ -128,9 +129,11 @@ export class MediaUseCases {
     requirePermission(input.actor, "content:read");
     const item = await this.dependencies.media.loadMediaCatalogItem(input.mediaId);
     if (item === null) return null;
+    const includeTrash = canReadTrash(input.actor);
     const usage = await this.dependencies.media.loadMediaUsage({
       limit: MAX_MEDIA_USAGE_ENTRIES,
       mediaId: input.mediaId,
+      ...(includeTrash ? { includeTrash } : {}),
     });
     return Object.freeze({
       ...toMediaView(detached(item)),

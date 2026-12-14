@@ -232,8 +232,10 @@ export interface DeleteContentEntryInput {
   readonly deletedAt: UnixMilliseconds;
   readonly deletedBy: Actor;
   readonly entryId: ContentEntryId;
-  readonly expectedPublishedSnapshotId?: ContentSnapshotId;
+  readonly expectedPublishedSnapshotId?: ContentSnapshotId | null;
   readonly expectedRevision: number;
+  /** Omission uses the default retention; null stores no deadline. */
+  readonly purgeAt?: UnixMilliseconds | null;
 }
 
 export interface UnpublishContentEntryCommand {
@@ -271,6 +273,7 @@ export interface ContentCommandResult {
 }
 
 export interface DeleteContentEntryResult extends ContentCommandResult {
+  readonly revision: number;
   readonly eventId?: string;
   readonly targetVersion?: number;
 }

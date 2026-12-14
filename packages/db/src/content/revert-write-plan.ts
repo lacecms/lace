@@ -3,6 +3,7 @@ import { copyInternalLinkDiffStatements } from "../links/statements.js";
 import { guardEntryReferences, rejectReferenceWrite } from "../links/reference-admission.js";
 import type { ReferenceMiss } from "../links/reference-admission.js";
 import { failure, notPublished, revisionConflict } from "../shared/failures.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import type { WritePlan } from "../write-plan/plan.js";
 import { copySnapshotBlocksSql } from "./blocks.js";
 import { copySnapshotReferencesSql, revertDraftSnapshotSql } from "./snapshots.js";
@@ -19,7 +20,7 @@ export function revertDraftWritePlan(
   const publishedId = input.expectedPublishedSnapshotId;
   const state = `select e.id,e.published_snapshot_id,s.revision from content_entries e
     left join content_snapshots s on s.id=e.draft_snapshot_id and s.id=?
-    where e.id=?`;
+    where e.id=? and ${activeEntrySql("e")}`;
   const plan: WritePlan<RevertMiss> = {
     admission: {
       sql: `exists(select 1 from (${state}) where published_snapshot_id=? and revision=?)`,

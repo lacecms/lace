@@ -1,18 +1,22 @@
 import { invalidatePreviews } from "../write-plan/preview-invalidation.js";
+import { activeEntrySql, trashSessionAuthority } from "../shared/entry-membership.js";
 import {
   decodeLinkImpactReceipt,
   decodeReferenceImpactReceipt,
+  dispatcherEventId,
   referenceImpactChanged,
+  trashPurgeDeadline,
 } from "@lacecms/application";
 import type {
   DeleteContentEntryInput,
   LinkImpactAcknowledgment,
   LinkImpactAction,
   LinkImpactEvidence,
+  MoveToTrashOutcome,
   ReferenceImpactAcknowledgment,
   UnpublishContentEntryCommand,
 } from "@lacecms/application";
-import { DomainError } from "@lacecms/domain";
+import { DomainError, LaceError } from "@lacecms/domain";
 import type { ContentEntry } from "@lacecms/domain";
 import {
   publicationBuildStatements,
@@ -29,7 +33,13 @@ import {
 import type { ImpactEvidenceRow } from "../links/impact-evidence.js";
 import { BUMP_INTERNAL_LINK_GRAPH_SQL } from "../links/statements.js";
 import { PUBLICATION_IDEMPOTENCY_TTL_MS } from "../shared/limits.js";
-import type { WritePlan, WritePlanSql, WritePlanStatement } from "../write-plan/plan.js";
+import type {
+  WritePlan,
+  WritePlanGuard,
+  WritePlanResult,
+  WritePlanSql,
+  WritePlanStatement,
+} from "../write-plan/plan.js";
 import {
   LIVE_IDEMPOTENCY_RECORD_SQL,
   NO_LIVE_IDEMPOTENCY_RECORD_SQL,
@@ -39,6 +49,7 @@ import {
 type RemovalMiss =
   | { readonly kind: "replay"; readonly requestHash: string; readonly responseJson: string }
   | { readonly kind: "missing" | "not_published" | "publication" | "revision" }
+  | { readonly kind: "forbidden" | "singleton" }
   | { readonly kind: "impact"; readonly error: DomainError };
 
 type RemovalInput = {
@@ -63,7 +74,7 @@ function receiptGuard(evidence: LinkImpactEvidence): WritePlanSql {
   return {
     sql: `(select revision from content_link_state where singleton_key=1)=?
       and exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
-        where e.id=? and d.revision=? and e.published_snapshot_id is ?)`,
+        where e.id=? and ${activeEntrySql("e")} and d.revision=? and e.published_snapshot_id is ?)`,
     params: [
       evidence.graphRevision,
       evidence.targetId,
@@ -139,29 +150,45 @@ function assertReferenceRemoval(row: ImpactEvidenceRow | undefined, input: Remov
     throw referenceImpactChanged();
 }
 
-function guardParts(input: RemovalInput, replay?: { scope: string; key: string; now: number }) {
+function guardParts(
+  input: RemovalInput,
+  replay?: { scope: string; key: string; now: number },
+  moveAuthority?: WritePlanSql,
+) {
   const linkImpact = urlImpactGuard(input);
   const referenceReview = referenceReviewGuard(input);
   const blockers = incomingUsageSql("reference", "published");
   const publication = {
-    sql: "exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id where e.id=? and e.published_snapshot_id is ?",
+    sql: `exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
+      where e.id=? and ${activeEntrySql("e")} and e.published_snapshot_id is ?`,
     params: [input.entryId, input.expectedPublished],
   };
   const revision =
     input.expectedRevision === undefined
       ? { sql: ")", params: [] }
       : { sql: " and d.revision=?)", params: [input.expectedRevision] };
+  const collection = "e.singleton_key is null and m.kind='collection'";
+  const moveTarget =
+    moveAuthority === undefined
+      ? { sql: "1", params: [] }
+      : {
+          sql: `(${moveAuthority.sql}) and exists(select 1 from content_entries e
+          join content_models m on m.key=e.model_key
+          where e.id=? and ${collection}) and ? < 9007199254740991`,
+          params: [...moveAuthority.params, input.entryId, input.expectedRevision],
+        };
   const noReplay =
     replay === undefined
       ? { sql: "1", params: [] }
       : { sql: NO_LIVE_IDEMPOTENCY_RECORD_SQL, params: [replay.scope, replay.key, replay.now] };
   return {
     admission: {
-      sql: `${publication.sql}${revision.sql} and not exists(${blockers})
+      sql: `${publication.sql}${revision.sql} and (${moveTarget.sql}) and not exists(${blockers})
         and (${referenceReview.sql}) and (${linkImpact.sql}) and (${noReplay.sql})`,
       params: [
         ...publication.params,
         ...revision.params,
+        ...moveTarget.params,
         input.entryId,
         input.entryId,
         ...referenceReview.params,
@@ -171,7 +198,9 @@ function guardParts(input: RemovalInput, replay?: { scope: string; key: string; 
     },
     diagnostics: {
       state: {
-        sql: "select e.id,e.published_snapshot_id,d.revision as draft_revision from content_entries e left join content_snapshots d on d.id=e.draft_snapshot_id where e.id=?",
+        sql: `select e.id,e.published_snapshot_id,(${collection}) as collection from content_entries e
+          join content_models m on m.key=e.model_key
+          where e.id=? and ${activeEntrySql("e")}`,
         params: [input.entryId],
       },
       impact: {
@@ -182,16 +211,30 @@ function guardParts(input: RemovalInput, replay?: { scope: string; key: string; 
         sql: REFERENCE_IMPACT_EVIDENCE_SQL,
         params: [input.entryId, input.entryId, input.entryId, input.entryId, input.entryId],
       },
+      ...(moveAuthority === undefined
+        ? {}
+        : {
+            authority: {
+              sql: `select (${moveAuthority.sql}) as allowed`,
+              params: moveAuthority.params,
+            },
+          }),
       ...(replay === undefined
         ? {}
         : {
             replay: {
-              sql: LIVE_IDEMPOTENCY_RECORD_SQL,
-              params: [replay.scope, replay.key, replay.now],
+              sql: `${LIVE_IDEMPOTENCY_RECORD_SQL}
+                and not exists(select 1 from content_entries where id=? and not (${activeEntrySql()}))`,
+              params: [replay.scope, replay.key, replay.now, input.entryId],
             },
           }),
     },
     diagnose: (rows: Readonly<Record<string, readonly unknown[]>>): RemovalMiss => {
+      if (
+        moveAuthority !== undefined &&
+        (rows.authority?.[0] as { allowed: number } | undefined)?.allowed !== 1
+      )
+        return { kind: "forbidden" };
       const prior = rows.replay?.[0] as { request_hash: string; response_json: string } | undefined;
       if (prior !== undefined)
         return {
@@ -200,9 +243,10 @@ function guardParts(input: RemovalInput, replay?: { scope: string; key: string; 
           responseJson: prior.response_json,
         };
       const state = rows.state?.[0] as
-        | { id: string; published_snapshot_id: string | null; draft_revision: number | null }
+        | { id: string; published_snapshot_id: string | null; collection: number }
         | undefined;
       if (state === undefined) return { kind: "missing" };
+      if (moveAuthority !== undefined && state.collection !== 1) return { kind: "singleton" };
       if (input.action === "unpublish" && state.published_snapshot_id === null)
         return { kind: "not_published" };
       if (state.published_snapshot_id !== input.expectedPublished) return { kind: "publication" };
@@ -303,7 +347,6 @@ export function unpublishWritePlan(
 
 export function deleteEntryWritePlan(
   input: DeleteContentEntryInput,
-  draftId: string | null,
   eventIds: readonly string[],
 ): WritePlan<RemovalMiss> {
   const expectedPublished = input.expectedPublishedSnapshotId ?? null;
@@ -316,46 +359,142 @@ export function deleteEntryWritePlan(
     expectedPublished,
     expectedRevision: input.expectedRevision,
   };
-  const guard = guardParts(removal);
+  const guard = guardParts(
+    removal,
+    undefined,
+    trashSessionAuthority(
+      input.deletedBy,
+      expectedPublished === null ? ["content:write"] : ["content:write", "content:publish"],
+    ),
+  );
+  const purgeAt =
+    input.purgeAt === undefined ? trashPurgeDeadline(undefined, input.deletedAt) : input.purgeAt;
+  assertRemovalBuild(input, expectedPublished);
   return {
     ...guard,
-    statements: (g) => {
-      const s: WritePlanStatement[] = [];
-      if (expectedPublished !== null) {
-        s.push({
-          checkpoint: "delete.route",
-          sql: `delete from published_routes where entry_id=? and ${g.sql}`,
-          params: [input.entryId, ...g.params],
-        });
-        s.push(
-          publicStateIncrementStatement(g, input.deletedAt),
-          ...publicationBuildStatements(input.events, eventIds, g),
-        );
-      } else {
-        s.push(
-          ...enqueueRequests(input.events, eventIds, g).filter(
-            (statement) => statement.slot !== "queue",
-          ),
-        );
-      }
-      s.push(
+    statements: (g) =>
+      moveTrashStatements(
         {
-          sql: `${BUMP_INTERNAL_LINK_GRAPH_SQL} and ${g.sql}`,
-          params: [
-            JSON.stringify([draftId, expectedPublished].filter((id) => id !== null)),
-            ...g.params,
-          ],
+          entryId: input.entryId,
+          actorId: input.deletedBy.id,
+          deletedAt: input.deletedAt,
+          purgeAt,
         },
-        {
-          checkpoint: "delete.entry",
-          sql: `delete from content_entries where id=? and ${g.sql}`,
-          params: [input.entryId, ...g.params],
-          expectedChanges: 1,
-        },
-      );
-      s.push(invalidatePreviews("entry", input.entryId, input.deletedAt, g));
-      return s;
+        expectedPublished,
+        g,
+        (fence) => enqueueRequests(input.events, eventIds, fence, true),
+      ),
+  };
+}
+
+/** Both move paths remove the same state. Only standalone moves enqueue here. */
+export function moveTrashStatements(
+  input: {
+    readonly entryId: string;
+    readonly actorId: string;
+    readonly deletedAt: number;
+    readonly purgeAt: number | null;
+  },
+  expectedPublished: string | null,
+  g: WritePlanGuard,
+  buildStatements: (guard: WritePlanGuard) => readonly WritePlanStatement[] = () => [],
+): readonly WritePlanStatement[] {
+  const s: WritePlanStatement[] = [];
+  if (expectedPublished !== null) {
+    s.push({
+      checkpoint: "delete.route",
+      sql: `delete from published_routes where entry_id=? and ${g.sql}`,
+      params: [input.entryId, ...g.params],
+    });
+  }
+  s.push(
+    {
+      checkpoint: "trash.membership",
+      sql: `update entry_trash_state set version=version+1 where singleton_key=1 and ${g.sql}`,
+      params: g.params,
+      expectedChanges: 1,
     },
+    {
+      checkpoint: "trash.draft",
+      sql: `update content_snapshots set revision=revision+1
+        where id=(select draft_snapshot_id from content_entries where id=?) and ${g.sql}`,
+      params: [input.entryId, ...g.params],
+      expectedChanges: 1,
+    },
+    {
+      sql: `update content_link_state set revision=revision+1 where singleton_key=1 and ${g.sql}`,
+      params: g.params,
+      expectedChanges: 1,
+    },
+    {
+      checkpoint: "delete.entry",
+      sql: `update content_entries set published_snapshot_id=null, deleted_at=?, deleted_by=?,
+        purge_at=?, trash_sequence=(select version from entry_trash_state where singleton_key=1)
+        where id=? and ${g.sql}`,
+      params: [input.deletedAt, input.actorId, input.purgeAt, input.entryId, ...g.params],
+      expectedChanges: 1,
+    },
+  );
+  if (expectedPublished !== null) {
+    s.push(
+      {
+        checkpoint: "delete.snapshot",
+        sql: `delete from content_snapshots where id=? and entry_id=? and ${g.sql}`,
+        params: [expectedPublished, input.entryId, ...g.params],
+        expectedChanges: 1,
+      },
+      publicStateIncrementStatement(g, input.deletedAt),
+      ...buildStatements(g),
+    );
+  }
+  s.push(invalidatePreviews("entry", input.entryId, input.deletedAt, g));
+  return s;
+}
+
+function assertRemovalBuild(
+  input: DeleteContentEntryInput,
+  expectedPublished: string | null,
+): void {
+  const [event] = input.events;
+  if (expectedPublished === null && input.events.length === 0) return;
+  if (
+    expectedPublished !== null &&
+    input.events.length === 1 &&
+    event?.type === "site.build.requested" &&
+    event.payload.reason === "publication" &&
+    event.payload.publishedSnapshotId === expectedPublished &&
+    event.payload.requestedBy === input.deletedBy.id &&
+    event.payload.requestedAt === input.deletedAt
+  )
+    return;
+  throw new DomainError("CONTENT_INVALID_STATE", "Invalid build request for removal.");
+}
+
+export function trashMoveOutcome(
+  input: DeleteContentEntryInput,
+  result: WritePlanResult<RemovalMiss>,
+): MoveToTrashOutcome {
+  if (result.kind === "rejected") {
+    const { reason } = result;
+    if (reason.kind === "missing" || reason.kind === "forbidden") return { status: reason.kind };
+    if (reason.kind === "revision" || reason.kind === "publication") return { status: "stale" };
+    removalGuardResult(reason, "delete");
+    throw new Error("Unexpected replay for a Trash move.");
+  }
+  const queue = result.slots.queue?.[0] as
+    | { event_id: string; pending_id: string | null; version: number }
+    | undefined;
+  return {
+    status: "moved",
+    revision: input.expectedRevision + 1,
+    build:
+      queue?.pending_id == null
+        ? null
+        : {
+            coalesced: queue.event_id !== queue.pending_id,
+            eventId: dispatcherEventId(queue.pending_id),
+            targetVersion: queue.version,
+          },
   };
 }
 
@@ -373,7 +512,15 @@ export function removalGuardResult(
         );
       return JSON.parse(miss.responseJson) as ContentEntry;
     case "missing":
+      if (action === "delete") throw new LaceError("NOT_FOUND", "Content entry does not exist.");
       throw new DomainError("CONTENT_INVALID_STATE", "Content entry does not exist.");
+    case "forbidden":
+      throw new DomainError("AUTHORIZATION_DENIED", "Content operation is not permitted.");
+    case "singleton":
+      throw new DomainError(
+        "CONTENT_PAGE_SINGLETON",
+        "Only collection entries can be moved to Trash.",
+      );
     case "not_published":
       throw new DomainError("CONTENT_NOT_PUBLISHED", "The entry is not published.");
     case "publication":

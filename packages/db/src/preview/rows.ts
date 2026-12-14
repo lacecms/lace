@@ -11,6 +11,7 @@ import {
   unixMilliseconds,
 } from "@lacecms/domain";
 import type { PreviewFailureReason, PreviewState } from "@lacecms/domain";
+import { activeEntrySql } from "../shared/entry-membership.js";
 
 export const PREVIEW_VERSION_SQL =
   "coalesce((select version from published_state where singleton_key = 1), 0)";
@@ -45,7 +46,12 @@ export interface PreviewGenerationRow {
 export const GENERATION_COLUMNS = `g.id,g.entry_id,g.model_key,g.revision,g.idempotency_key,g.path,g.state,
 g.configuration,g.public_version,g.capture_epoch,g.executor,g.source_commit,g.created_at,g.overall_deadline,
 g.execution_deadline,g.ready_at,g.expires_at,g.reason`;
-export const PREVIEW_REPLAY_SQL = `select ${GENERATION_COLUMNS}
+export interface PreviewReplayRow extends PreviewGenerationRow {
+  readonly entry_retained: number;
+}
+
+export const PREVIEW_REPLAY_SQL = `select ${GENERATION_COLUMNS},
+ exists(select 1 from content_entries where id = g.entry_id and not (${activeEntrySql()})) as entry_retained
  from preview_generations g where g.created_by = ? and g.idempotency_key = ?`;
 
 export function generation(row: PreviewGenerationRow): PreviewGeneration {
@@ -69,12 +75,13 @@ export function generation(row: PreviewGenerationRow): PreviewGeneration {
 }
 
 export function replay(
-  row: PreviewGenerationRow,
+  row: PreviewReplayRow,
   input: PreviewRequest,
 ): Exclude<PreviewAdmission, { kind: "admitted" }> {
-  return row.entry_id === input.entryId && row.revision === input.expectedRevision
-    ? { kind: "replayed", generation: generation(row) }
-    : { kind: "rejected", reason: "PREVIEW_IDEMPOTENCY_CONFLICT" };
+  if (row.entry_id !== input.entryId || row.revision !== input.expectedRevision)
+    return { kind: "rejected", reason: "PREVIEW_IDEMPOTENCY_CONFLICT" };
+  if (row.entry_retained) return { kind: "rejected", reason: "PREVIEW_INELIGIBLE" };
+  return { kind: "replayed", generation: generation(row) };
 }
 
 export function fenceParams(value: PreviewCaptureFence) {

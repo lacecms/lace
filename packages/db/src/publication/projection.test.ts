@@ -61,11 +61,11 @@ test("encodes and checks a conditional-field publication projection", () => {
   const database = new DatabaseSync(":memory:");
   database.exec(`create table content_blocks (snapshot_id, block_key, block_type, position, schema_version, data_json, anchor, class_name, hidden, settings_json, created_at, updated_at);
     create table content_media_references (snapshot_id, source_key, field_path, media_id, created_at);
-    create table content_entries (id, published_snapshot_id);
+    create table content_entries (id, published_snapshot_id, deleted_at integer);
     create table published_routes (path, entry_id, snapshot_id);
     insert into content_blocks values ('d', 'b1', 'feature', 1, 1, '{"stale":1}', 'a', null, 0, '{"s":1}', 1, 2),
       ('d', 'b2', 'feature', 2, 1, '{}', null, null, 1, '{}', 1, 2);
-    insert into content_entries values ('t1', null), ('t2', 'p2');
+    insert into content_entries (id, published_snapshot_id) values ('t1', null), ('t2', 'p2');
     insert into published_routes values ('/t2', 't2', 'p2');`);
   database.prepare(projectedBlocksSql()).run("p", rows.blockDataJson, "d");
   expect(

@@ -1,6 +1,10 @@
 import type { OutboxEventRequest, PublicationGroupLease } from "@lacecms/application";
 import { SITE_BUILD_REQUESTED } from "@lacecms/contracts/outbox";
-import { enqueueRequests, PENDING_SITE_BUILD_SQL } from "../write-plan/enqueue-events.js";
+import {
+  enqueueRequests,
+  PENDING_BUILD_RECEIPT_SQL,
+  PENDING_SITE_BUILD_SQL,
+} from "../write-plan/enqueue-events.js";
 import type { WritePlan } from "../write-plan/plan.js";
 import { groupFence } from "./group-admission.js";
 
@@ -41,8 +45,7 @@ export function closePublicationGroupPlan(
         {
           checkpoint: "group.close",
           sql: `update publication_groups set closed_at=?,receipt_json=case when ${owesBuild} then
-          (select json_object('eventId',id,'targetVersion',json_extract(payload_json,'$.targetVersion'),
-            'coalesced',json(case when id=? then 'false' else 'true' end)) from outbox_events where ${PENDING_SITE_BUILD_SQL}) end
+          (${PENDING_BUILD_RECEIPT_SQL}) end
           where id=? and ${g.sql} and (not ${owesBuild} or exists(select 1 from outbox_events where ${PENDING_SITE_BUILD_SQL}))`,
           params: [now, lease.groupId, eventId, lease.groupId, ...g.params, lease.groupId],
           expectedChanges: 1,

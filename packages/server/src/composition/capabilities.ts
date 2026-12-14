@@ -174,6 +174,15 @@ export function createCapabilities(input: LaceAppInput) {
       readBuildSite(actor, input.buildSite ?? null),
     config: input.config,
     content: input.content,
+    trash: () => {
+      if (input.trash === undefined) throw new InvariantError("Trash capability is unavailable.");
+      return input.trash;
+    },
+    trashGroups: () => {
+      if (input.trashGroups === undefined)
+        throw new InvariantError("Trash groups are unavailable.");
+      return input.trashGroups;
+    },
     deferTask,
     environment: input.environment,
     links: input.links,

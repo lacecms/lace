@@ -249,6 +249,8 @@ export async function startNodeServer(input: {
           duties: [
             () => input.runtime.deletionDispatcher.runOnce(),
             input.runtime.advancePublicationGroups,
+            input.runtime.advanceTrashGroups,
+            input.runtime.maintainTrash,
             input.runtime.maintainThumbnails,
           ],
           onError: () => console.error("Lace development maintenance cycle failed."),

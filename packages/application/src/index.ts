@@ -32,6 +32,9 @@ export * from "./ports/links.js";
 export * from "./ports/references.js";
 export * from "./content/reference-reads.js";
 export * from "./ports/content.js";
+export type * from "./ports/entry-trash.js";
+export type * from "./ports/entry-trash-reviews.js";
+export type * from "./ports/entry-trash-groups.js";
 export type { ContentMutation, ContentMutationObserver } from "./content/mutation-observer.js";
 export * from "./ports/media.js";
 export * from "./ports/media-thumbnails.js";
@@ -45,6 +48,15 @@ export * from "./ports/preview-storage.js";
 // Content
 export * from "./content/authority.js";
 export * from "./content/collection-queries.js";
+export { EntryTrashUseCases, type MoveToTrashInput } from "./content/entry-trash.js";
+export * from "./content/entry-trash-group-access.js";
+export { finalizeTrashGroup } from "./content/entry-trash-group-closure.js";
+export {
+  processSelectedTrashMember,
+  type TrashMemberProgress,
+} from "./content/entry-trash-member.js";
+export * from "./content/trash-retention.js";
+export { TrashMaintenance } from "./content/trash-maintenance.js";
 export {
   ContentLinkUseCases,
   assertLinkImpactAcknowledgment,

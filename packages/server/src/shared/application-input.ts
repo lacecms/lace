@@ -3,6 +3,7 @@ import type {
   MediaUseCases,
   PublicContentReadPort,
   TokenSecurityPort,
+  TrashListQuery,
   UnpublishContentEntryUseCaseInput,
 } from "@lacecms/application";
 
@@ -26,6 +27,11 @@ export function configuredModelKey(
 ): Parameters<PublicContentReadPort["loadPublicGlobal"]>[0] {
   // The validated route key has matched a model in the server configuration.
   return value as Parameters<PublicContentReadPort["loadPublicGlobal"]>[0];
+}
+
+export function trashModelKey(value: string): NonNullable<TrashListQuery["modelKey"]> {
+  // Trash filters also accept persisted model keys absent from the incoming configuration.
+  return value as NonNullable<TrashListQuery["modelKey"]>;
 }
 
 type BuildTokenVerification = Parameters<TokenSecurityPort["verifyBuildToken"]>[0];

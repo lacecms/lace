@@ -20,6 +20,7 @@ import {
   resolveRoute,
   seedMedia,
   seedModels,
+  seedSessionActor,
   sequence,
   syncResolver,
   applySync,
@@ -138,6 +139,7 @@ contract(
     });
     const queued = await sql.all("select * from outbox_events");
     expect(await count(sql, "select count(*) as count from published_routes")).toBe(1);
+    await seedSessionActor(sql, editor);
     await repository.delete({
       events: [],
       deletedAt: unixMilliseconds(101),

@@ -15,6 +15,11 @@ test("Node REST exposes reference targets, verified cycle evidence and reviewed 
     actors: { resolve: async () => actor },
     sync: true,
   });
+  runtime.runtime.database.connection
+    .prepare(
+      "insert into user (id,name,email,email_verified,role,disabled,created_at,updated_at) values (?, '', ?, 1, 'admin', 0, 1, 1)",
+    )
+    .run(admin.id, "admin@lace.test");
   await assertReferenceLifecycleRest(
     {
       request: runtime.request,

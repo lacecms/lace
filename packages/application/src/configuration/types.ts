@@ -328,6 +328,8 @@ export interface StoredContentModelState {
   readonly publicProjectionHash?: string;
   readonly publicProjectionSourceHash?: string;
   readonly publishedSnapshotCount: number;
+  /** Retained entries included in entryCount. Omitted when zero. */
+  readonly retainedEntryCount?: number;
   /**
    * Snapshot count, revision sum, update-time sum, and latest update time of
    * the model's snapshots; any content write changes it.

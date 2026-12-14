@@ -2,7 +2,7 @@
 title: Users, roles and accounts
 description: Create and invite users, recover passwords, manage your account and sessions, and create build and import tokens.
 kind: guide
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 Lace has three roles. Administrators manage users, publication and Settings;
@@ -24,11 +24,11 @@ write content.
 The server enforces every permission, also for direct API requests; hiding a
 control in Admin is not the security boundary.
 
-| Role          | Can                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| Administrator | Everything: publish and unpublish, manage users, invitations, Settings and tokens                             |
-| Editor        | Read content, create and save drafts, duplicate, revert and delete unpublished entries, upload and edit media |
-| Viewer        | Read content and media                                                                                        |
+| Role          | Can                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Administrator | All editor actions, publication, moving published entries, permanent deletion, users, Settings and tokens                       |
+| Editor        | Create, save, duplicate and revert drafts, move unpublished entries to Trash, restore any retained draft, upload and edit media |
+| Viewer        | Read active content and media without access to Trash                                                                           |
 
 ## Create a user
 

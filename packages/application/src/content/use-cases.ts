@@ -4,6 +4,7 @@ import {
   type ContentMutationObserver,
 } from "./mutation-observer.js";
 import { authorizeContentOperation } from "./authority.js";
+import { prepareTrashMove } from "./entry-trash.js";
 import { resolveCollectionQuery, validateListQueryBudget } from "./collection-queries.js";
 import type { ListQueryLimits } from "./collection-queries.js";
 import type { NormalizedContentModel } from "@lacecms/config";
@@ -11,6 +12,7 @@ import {
   toBlockMetadata,
   detachFieldMedia,
   FIELD_KEY_SOURCE,
+  LaceError,
   sha256CanonicalJson,
 } from "@lacecms/content";
 import type { JsonValue } from "@lacecms/content";
@@ -619,33 +621,21 @@ export class ContentUseCases {
   public async delete(
     input: DeleteContentEntryUseCaseInput,
     observer?: ContentMutationObserver,
-  ): Promise<void> {
+  ): Promise<number> {
     authorizeContentOperation(input.actor, "delete");
-    const entry = await this.entry(input.entryId);
-    assertCollectionEntryOperation(entry, "delete");
-    if (entry.published !== undefined) requirePermission(input.actor, "content:publish");
-    const deletedAt = this.dependencies.clock.now();
-    const result = await this.dependencies.content.delete({
-      events:
-        entry.published === undefined
-          ? []
-          : [
-              siteBuildEvent({
-                reason: "publication",
-                requestedAt: deletedAt,
-                requestedBy: input.actor.id,
-                publishedSnapshotId: entry.published.id,
-              }),
-            ],
-      deletedAt,
-      ...(input.linkImpact === undefined ? {} : { linkImpact: input.linkImpact }),
-      ...(input.referenceImpact === undefined ? {} : { referenceImpact: input.referenceImpact }),
-      deletedBy: auditActor(input.actor),
-      entryId: entry.id,
-      ...(entry.published === undefined ? {} : { expectedPublishedSnapshotId: entry.published.id }),
-      expectedRevision: input.expectedRevision,
-    });
+    const entry = await this.dependencies.content.load({ entryId: input.entryId });
+    if (entry === null) throw new LaceError("NOT_FOUND", "Content entry does not exist.");
+    const result = await this.dependencies.content.delete(
+      prepareTrashMove(
+        input.actor,
+        entry,
+        input,
+        this.dependencies.clock,
+        this.dependencies.config.trash,
+      ),
+    );
     observeContentMutation(observer, "delete", entry, result);
+    return result.revision;
   }
 
   private async entry(entryId: ContentEntryId): Promise<ContentEntry> {

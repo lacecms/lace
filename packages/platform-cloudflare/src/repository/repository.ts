@@ -1,8 +1,9 @@
-import { SqlPublicationGroups } from "@lacecms/db";
+import { SqlPublicationGroups, SqlTrashGroups } from "@lacecms/db";
 declare const crypto: { randomUUID(): string };
 import { SqlPreviewRepository } from "@lacecms/db";
 import { executeWritePlan } from "./write-plan.js";
 import type { ListMediaTagsInput, MediaTagCount } from "@lacecms/application";
+import { CLOUDFLARE_LIST_QUERY_LIMITS } from "@lacecms/content";
 import type {
   ActorSummary,
   ApplyConfigurationSynchronizationInput,
@@ -28,6 +29,9 @@ import type {
   ContentEntryCommandPort,
   ContentEntryListPage,
   ContentEntryReadPort,
+  TrashListQuery,
+  TrashCommandPort,
+  TrashReadPort,
   CreateContentEntryInput,
   CreateMediaMetadataInput,
   CursorPage,
@@ -55,6 +59,7 @@ import type {
   MediaUploadOwnershipPort,
   OperationsMaintenancePort,
   MediaUsageEntry,
+  MoveToTrashCommand,
   PublicContentEntry,
   PublicRecordContent,
   PublicGlobalContent,
@@ -77,7 +82,12 @@ import type {
   TrackedSiteBuildCheck,
   StoredContentModelState,
 } from "@lacecms/application";
-import { purgeExpiredIdempotencyRecordsStatement, SqlContentReader } from "@lacecms/db";
+import {
+  purgeExpiredIdempotencyRecordsStatement,
+  SqlContentReader,
+  SqlEntryTrash,
+  sqliteWriteError,
+} from "@lacecms/db";
 import type { ContentModelResolver } from "@lacecms/db";
 import type {
   ActorId,
@@ -101,6 +111,12 @@ import { D1DispatcherLeases } from "./dispatch.js";
 import { D1EntryCommands } from "./entries.js";
 import { D1MediaCommands } from "./media.js";
 import { D1SiteBuilds } from "./site-builds.js";
+import type {
+  PurgeDueTrashEntryCommand,
+  PurgeTrashEntryCommand,
+  RestoreTrashEntryCommand,
+  TrashExpiryPort,
+} from "@lacecms/application";
 
 export type { D1RepositoryOptions } from "./base.js";
 
@@ -115,6 +131,9 @@ export class D1ContentRepository
     ContentReferenceReadPort,
     ContentEntryCommandPort,
     ContentEntryReadPort,
+    TrashReadPort,
+    TrashCommandPort,
+    TrashExpiryPort,
     ConfigurationSyncApplyPort,
     ConfigurationSyncStateReadPort,
     DispatcherLeasePort,
@@ -131,6 +150,7 @@ export class D1ContentRepository
     SiteBuildDispatchPort
 {
   private readonly configurationSync: D1ConfigurationSync;
+  private readonly trash: SqlEntryTrash;
   private readonly collectionList: D1CollectionList;
   private readonly entries: D1EntryCommands;
   private readonly media: D1MediaCommands;
@@ -139,6 +159,7 @@ export class D1ContentRepository
 
   private readonly reader: SqlContentReader;
   public readonly publicationGroups: SqlPublicationGroups;
+  public readonly trashGroups: SqlTrashGroups;
   public readonly preview: SqlPreviewRepository;
 
   public constructor(
@@ -148,6 +169,18 @@ export class D1ContentRepository
   ) {
     const sql = d1ContentReadSql(database);
     this.reader = new SqlContentReader(sql, resolveModel);
+    this.trash = new SqlEntryTrash(
+      sql,
+      async (plan, now) => {
+        try {
+          return await executeWritePlan(database, plan, now, options.beforeMutation);
+        } catch (error) {
+          return sqliteWriteError(error, false, "D1");
+        }
+      },
+      resolveModel,
+      options.resolveTrashModel,
+    );
     this.publicationGroups = new SqlPublicationGroups(
       sql,
       async (plan, now) => {
@@ -156,6 +189,16 @@ export class D1ContentRepository
         return result;
       },
       options.nextId ?? (() => crypto.randomUUID()),
+    );
+    this.trashGroups = new SqlTrashGroups(
+      sql,
+      async (plan, now) => {
+        const result = await executeWritePlan(database, plan, now, options.beforeMutation);
+        if (result.committedOutboxWork) options.onOutboxWork?.();
+        return result;
+      },
+      options.nextId ?? (() => crypto.randomUUID()),
+      options.resolveTrashModel,
     );
     this.preview = new SqlPreviewRepository(
       sql,
@@ -176,8 +219,8 @@ export class D1ContentRepository
   public readReferenceImpact(query: ReferenceImpactQuery & { readonly actorId: string }) {
     return this.reader.readReferenceImpact(query);
   }
-  public resolveReferenceTargets(ids: readonly string[]) {
-    return this.reader.resolveReferenceTargets(ids);
+  public resolveReferenceTargets(ids: readonly string[], includeTrash?: boolean) {
+    return this.reader.resolveReferenceTargets(ids, includeTrash);
   }
   public listReferenceTargets(query: ReferenceTargetQuery) {
     return this.reader.listReferenceTargets(query);
@@ -248,6 +291,10 @@ export class D1ContentRepository
 
   public async list(input: ListContentEntriesInput): Promise<ContentEntryListPage> {
     return this.collectionList.list(input);
+  }
+
+  public listTrash(query: TrashListQuery) {
+    return this.reader.listTrash(query, CLOUDFLARE_LIST_QUERY_LIMITS);
   }
 
   public async listPublic(input: ListPublicContentInput): Promise<CursorPage<PublicContentEntry>> {
@@ -357,6 +404,26 @@ export class D1ContentRepository
 
   public async delete(input: DeleteContentEntryInput): Promise<DeleteContentEntryResult> {
     return this.entries.delete(input);
+  }
+
+  public moveToTrash(input: MoveToTrashCommand) {
+    return this.entries.moveToTrash(input);
+  }
+
+  public restoreTrashEntry(input: RestoreTrashEntryCommand) {
+    return this.trash.restoreTrashEntry(input);
+  }
+
+  public purgeTrashEntry(input: PurgeTrashEntryCommand) {
+    return this.trash.purgeTrashEntry(input);
+  }
+
+  public listDueTrash(now: UnixMilliseconds, limit: number) {
+    return this.trash.listDueTrash(now, limit);
+  }
+
+  public purgeDueTrashEntry(input: PurgeDueTrashEntryCommand) {
+    return this.trash.purgeDueTrashEntry(input);
   }
 
   public async applyConfigurationSynchronization(

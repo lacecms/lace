@@ -9,6 +9,10 @@ import { unixMilliseconds } from "@lacecms/domain";
 import type { WritePlanGuard, WritePlanStatement } from "./plan.js";
 
 export const PENDING_SITE_BUILD_SQL = `type = '${SITE_BUILD_REQUESTED}' and processed_at is null and locked_at is null`;
+export const PENDING_BUILD_RECEIPT_SQL = `select json_object('eventId',id,
+  'targetVersion',json_extract(payload_json,'$.targetVersion'),
+  'coalesced',json(case when id=? then 'false' else 'true' end))
+  from outbox_events where ${PENDING_SITE_BUILD_SQL}`;
 
 /** Bind persistence-owned values without adding them to the portable request. */
 export function bindEventRequest(

@@ -45,7 +45,7 @@
   // See docs/lace-cloudflare.md for protected draft preview. Add a separate private
   // bucket to r2_buckets: { "binding": "PREVIEW", "bucket_name": "{{PROJECT_NAME}}-preview" }.
   // Route the preview hostname to this Worker and bypass edge caching on that hostname.
-  // Add "*/2 * * * *" alongside the existing cron and configure LACE_PREVIEW_GITHUB_TOKEN
+  // Add "*/2 * * * *" alongside the existing crons and configure LACE_PREVIEW_GITHUB_TOKEN
   // and LACE_PREVIEW_RUNNER_SECRET as Worker secrets. In GitHub, set the same
   // runner secret and the variable LACE_PREVIEW_API_ORIGIN to the CMS origin.
   // lace-site: end
@@ -65,8 +65,8 @@
   // "send_email": [{ "name": "EMAIL" }],
   // Resend works on Workers Free instead: LACE_EMAIL_PROVIDER "resend" plus the
   // LACE_RESEND_API_KEY secret.
-  // Scheduled outbox recovery and thumbnail cleanup.
-  "triggers": { "crons": ["* * * * *"] },
+  // Independent passes for outbox recovery and thumbnail cleanup, and for Trash maintenance.
+  "triggers": { "crons": ["* * * * *", "*/3 * * * *"] },
   // Optional public API reference: add "LACE_API_DOCS_ENABLED": "true" to vars.
   "vars": {
     // Opt in after migrations; no additional binding is required.

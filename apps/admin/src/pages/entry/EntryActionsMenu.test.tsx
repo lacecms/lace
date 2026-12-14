@@ -101,7 +101,7 @@ test.each([
     published(2, 3),
     posts,
     false,
-    ["Duplicate", "Revert to published", "Unpublish", "Delete"],
+    ["Duplicate", "Revert to published", "Unpublish", "Move to trash"],
   ],
   ["editor, published collection entry", false, true, published(2), posts, false, ["Duplicate"]],
   [
@@ -111,7 +111,7 @@ test.each([
     draftEntry,
     posts,
     false,
-    ["Duplicate", "Delete"],
+    ["Duplicate", "Move to trash"],
   ],
   [
     "admin, published page",
@@ -197,9 +197,8 @@ test("duplicate runs directly and delete names the published consequence", async
   expect(handlers.onDuplicate).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await menuItems(user);
-  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
-  const dialog = await screen.findByRole("dialog", { name: "Delete entry?" });
-  expect(
-    within(dialog).getByRole("textbox", { name: "Type “First post” to confirm" }),
-  ).toBeInTheDocument();
+  await user.click(screen.getByRole("menuitem", { name: "Move to trash" }));
+  const dialog = await screen.findByRole("dialog", { name: "Move to trash?" });
+  expect(dialog).toHaveAccessibleDescription(/“First post”.*after the next build/);
+  expect(within(dialog).queryByRole("textbox")).toBeNull();
 });

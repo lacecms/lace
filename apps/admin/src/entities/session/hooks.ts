@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, rootRouteId, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { toast } from "../../shared/ui/Toaster/index.js";
 import { isSessionExpiredError } from "../../shared/api/index.js";
 import {
   can,
@@ -37,6 +38,7 @@ export function useSessionRecovery(error: unknown) {
     void (async () => {
       sessionSource.invalidate();
       if ((await sessionSource.get()) !== null) return;
+      toast.dismiss();
       // Keep the dirty editor mounted while its leave confirmation resolves.
       await router.navigate({ search: { redirect: "/content" }, to: "/login" });
       if (router.state.matches.some((match) => match.routeId === "/login")) queryClient.clear();

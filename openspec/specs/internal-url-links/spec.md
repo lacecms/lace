@@ -117,8 +117,11 @@ Delete and unpublish SHALL expose a paginated impact view of all current draft
 and published URL source entities and exact URL locations, with draft, published-visible
 and published-hidden groups distinguished. For unpublish, usages in the target's
 own publication disappear with that publication and SHALL NOT require additional
-acknowledgment; its retained draft usages SHALL be shown. For delete, all source
-snapshots removed by that deletion SHALL be excluded from external impact.
+acknowledgment; its retained draft usages SHALL be shown. For a move to Trash, exclude the target's own outgoing uses from external impact.
+Retained drafts SHALL preserve stored URLs but be excluded as active sources. Restore SHALL
+reactivate their outgoing usages. Incoming IDs SHALL remain unresolved for public navigation
+until the same target is published again. Group reviews SHALL bind each target's evidence and
+allow only known earlier group removals to reduce that evidence without new confirmation.
 Published-visible external URL usages SHALL require explicit additional confirmation
 bound to the target/action, existing target revision/snapshot guards, actor and
 the observed incoming dependency revision. Without acknowledgment the command
@@ -146,6 +149,10 @@ SHALL be evaluated independently under entry-reference-fields.
 #### Scenario: Existing permission and cardinality restrictions
 - **WHEN** a viewer confirms removal, an editor unpublishes, or an administrator deletes a page/global singleton
 - **THEN** existing authorization/cardinality failures remain in force and no receipt grants extra authority
+
+#### Scenario: A URL target returns as a draft
+- **WHEN** a linked target is moved with current consent, its former path is reused and it is restored
+- **THEN** the link keeps its original ID, public navigation stays unavailable until republication and the new path owner never receives that link
 
 ### Requirement: Unavailable targets degrade without active navigation
 Published resolution SHALL use only the same complete export's routable entries.

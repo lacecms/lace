@@ -58,10 +58,17 @@ test("desktop and mobile navigation show decorative model icons and kind fallbac
   renderRoute(
     "/content",
     staticSessionSource({ id: "editor-1", role: "editor" }),
-    client({ listModels: async () => modelList }),
+    client({
+      listModels: async () => modelList,
+      listTrash: async () => ({ ...(await client().listTrash()), total: 14 }),
+    }),
   );
   async function expectIcons(surface: HTMLElement) {
     const nav = within(surface);
+    expect(await nav.findByRole("link", { name: "Trash, 14 entries" })).toHaveAttribute(
+      "href",
+      "/admin/trash",
+    );
     for (const [name, glyph] of [
       ["Navigation", "menu"],
       ["home", "file-text"],
@@ -106,11 +113,12 @@ test("groups configured pages, collections with counts, library, and admin items
     "/content/posts",
   );
   const library = screen.getByRole("list", { name: "Library" });
+  expect(await within(library).findByRole("link", { name: "Trash, 0 entries" })).toBeVisible();
   expect(
     within(library)
       .getAllByRole("link")
-      .map((link) => link.textContent),
-  ).toEqual(["Media", "Builds"]);
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/media", "/trash", "/builds"]);
   const admin = screen.getByRole("list", { name: "Admin" });
   expect(
     within(admin)

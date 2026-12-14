@@ -15,7 +15,7 @@ export type OutboxEventRequest = {
 
 export function siteBuildEvent(
   payload: OutboxEnqueuePayload<typeof SITE_BUILD_REQUESTED>,
-): OutboxEventRequest {
+): Extract<OutboxEventRequest, { type: typeof SITE_BUILD_REQUESTED }> {
   return { type: SITE_BUILD_REQUESTED, requestedAt: payload.requestedAt, payload };
 }
 

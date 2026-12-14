@@ -1,4 +1,5 @@
 import type { DecodedSortCursor } from "../shared/cursors.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import { failure } from "../shared/failures.js";
 import { assertNonNegativeInteger, assertTimestamp, parseObject } from "../shared/values.js";
 import type { SortSql } from "../shared/values.js";
@@ -62,7 +63,7 @@ export interface TotalsRow {
 }
 
 export const ENTRY_SOURCE_SQL = `content_entries e
-  join content_snapshots d on d.id = e.draft_snapshot_id
+  join content_snapshots d on d.id = e.draft_snapshot_id and ${activeEntrySql("e")}
   left join content_snapshots p on p.id = e.published_snapshot_id`;
 
 export const ENTRY_STATUS_SQL = `case when e.published_snapshot_id is null then 'draft'
@@ -79,6 +80,8 @@ export const ENTRY_SORT_SQL: Readonly<Record<string, SortSql>> = {
 
 export const ENTRY_COLUMNS_SQL =
   "select id, model_key, draft_snapshot_id, published_snapshot_id from content_entries";
+
+export const ACTIVE_ENTRY_BY_ID_SQL = `${ENTRY_COLUMNS_SQL} where id = ? and ${activeEntrySql()}`;
 
 export async function entryCursorKind(input: ListContentEntriesInput): Promise<string> {
   const limits = input.listQueryLimits ?? NODE_LIST_QUERY_LIMITS;

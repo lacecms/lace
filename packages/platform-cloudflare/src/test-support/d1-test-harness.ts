@@ -33,6 +33,7 @@ export interface LocalCloudflare {
   readonly bucket: R2Bucket;
   readonly previewBucket: R2Bucket;
   readonly dispatchFetch: Miniflare["dispatchFetch"];
+  readonly getQueueProducer: Miniflare["getQueueProducer"];
   readonly database: D1Database;
   readonly dispose: () => Promise<void>;
   readonly kv: KVNamespace;
@@ -99,6 +100,7 @@ export async function openLocalCloudflare(
     previewBucket,
     database,
     dispatchFetch: miniflare.dispatchFetch.bind(miniflare),
+    getQueueProducer: miniflare.getQueueProducer.bind(miniflare),
     dispose: () => miniflare.dispose(),
     kv,
   };
@@ -112,6 +114,8 @@ export async function openLocalD1(): Promise<Pick<LocalCloudflare, "database" | 
 
 export interface D1Counts {
   batches: number;
+  maxSqlBytes: number;
+  maxBindBytes: number;
   maxParameters: number;
   maxBatchStatements: number;
   queries: number;
@@ -141,6 +145,8 @@ export function countingD1(
 ): { binding: D1Database; stats: D1Counts } {
   const stats: D1Counts = {
     batches: 0,
+    maxSqlBytes: 0,
+    maxBindBytes: 0,
     maxParameters: 0,
     maxBatchStatements: 0,
     queries: 0,
@@ -164,6 +170,7 @@ export function countingD1(
       return result;
     },
     bind: (...values: unknown[]) => {
+      stats.maxBindBytes = Math.max(stats.maxBindBytes, Buffer.byteLength(JSON.stringify(values)));
       stats.maxParameters = Math.max(stats.maxParameters, values.length);
       return wrap(statement.bind(...values), values.length);
     },
@@ -195,7 +202,10 @@ export function countingD1(
         stats.queries += statements.length;
         return measure(database.batch(statements.map(inner)));
       },
-      prepare: (sql) => wrap(database.prepare(sql)),
+      prepare: (sql) => {
+        stats.maxSqlBytes = Math.max(stats.maxSqlBytes, Buffer.byteLength(sql));
+        return wrap(database.prepare(sql));
+      },
     },
     stats,
   };

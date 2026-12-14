@@ -1,6 +1,7 @@
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   cli,
@@ -10,6 +11,7 @@ import {
   original,
   originalHeaders,
   originalKey,
+  seedRetainedBackupDraft,
 } from "./test-support/backup-fixture.ts";
 
 let cwd;
@@ -30,6 +32,8 @@ beforeEach(async () => {
   );
   provider.buckets.set("target-media", new Map());
   makeDatabase(source);
+  using sourceDatabase = new DatabaseSync(source);
+  seedRetainedBackupDraft(sourceDatabase);
   const { exit, result } = await cli(cwd, nodeSettings(provider.endpoint, "source-media", source), [
     "create",
     "--target",
@@ -171,6 +175,25 @@ test("apply restores and reads back the database, bytes and delivery metadata", 
   expect(exit).toBe(0);
   expect(result).toMatchObject({ ok: true, code: "RESTORE_VERIFIED", phase: "restored" });
   expect(await readFile(destination)).toEqual(await readFile(join(archive, "database.sqlite")));
+  using restored = new DatabaseSync(destination, { readOnly: true });
+  expect({
+    ...restored
+      .prepare(`select e.deleted_at, e.deleted_by, e.purge_at, e.trash_sequence,
+      e.published_snapshot_id, s.id as snapshot_id, s.title, s.revision, r.media_id
+      from content_entries e join content_snapshots s on s.id=e.draft_snapshot_id
+      join content_media_references r on r.snapshot_id=s.id where e.id='retained'`)
+      .get(),
+  }).toEqual({
+    deleted_at: 3,
+    deleted_by: "former-editor",
+    purge_at: 30,
+    trash_sequence: 1,
+    published_snapshot_id: null,
+    snapshot_id: "retained-draft",
+    title: "Saved article",
+    revision: 2,
+    media_id: "one",
+  });
   expect(provider.buckets.get("target-media").get(originalKey)).toEqual({
     body: original,
     headers: originalHeaders,

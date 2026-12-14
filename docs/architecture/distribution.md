@@ -137,6 +137,16 @@ Compatibility exists at three boundaries: the database schema version, the
   forward migration 0007 for collection publication groups. RC5 is the prerelease origin for the published 1.0.0 step
   ([ADR 0035](../adr/0035-stable-rc5-upgrade-origin.md)). Unknown ledger entries
   are refused. Recovery restores the matching database, objects and engine.
+- To enable Trash, verify a coordinated backup, drain writers and jobs, apply
+  the forward migration and deploy matching API, consumer, maintenance and
+  admin assets before reopening admission. Existing entry DELETE still returns
+  `204` and now moves the draft to Trash. Strict session clients must recognize
+  the new `content:purge` permission.
+- Fix a live Trash store forward. An older binary can expose retained rows.
+  Rollback requires disabling admission, draining or reconciling open jobs,
+  restoring a verified compatible database and matching deployment from before
+  activation, reconciling subsequent writes and rebuilding public output.
+  Down-migration of a live Trash store is prohibited.
 - Content blocks and field objects carry `schema_version`. Stored block data is
   migrated only by configuration synchronization through the block's declared
   migrations (§8, §11, [ADR 0007](../adr/0007-schema-evolution-during-sync.md)),

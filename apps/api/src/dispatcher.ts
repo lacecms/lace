@@ -22,6 +22,8 @@ async function main(): Promise<void> {
     duties: [
       () => runtime.buildDispatcher.runOnce(1),
       runtime.advancePublicationGroups,
+      runtime.advanceTrashGroups,
+      runtime.maintainTrash,
       runtime.maintainOAuth,
       runtime.maintainOperations,
       () => runtime.deletionDispatcher.runOnce(),

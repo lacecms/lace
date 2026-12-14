@@ -1,7 +1,6 @@
 import type { UnixMilliseconds } from "@lacecms/domain";
 import * as v from "valibot";
 import { identifierSchema, isoTimestampSchema, toIsoTimestamp } from "../shared/primitives.js";
-import { permissionSchema } from "../accounts/users.js";
 
 export const buildTokenCreateRequestSchema = v.strictObject({
   name: v.pipe(v.string(), v.minLength(1), v.maxLength(120)),
@@ -53,7 +52,7 @@ export const importTokenListSchema = v.strictObject({ items: v.array(importToken
 /** What `GET /api/v1/admin/import-credential` tells an import client about itself. */
 export const importCredentialSchema = v.strictObject({
   permissions: v.pipe(
-    v.array(permissionSchema),
+    v.array(v.picklist(["content:read", "content:write", "content:publish", "media:write"])),
     v.check((items) => new Set(items).size === items.length, "Permissions must be unique."),
   ),
   token: importTokenSchema,

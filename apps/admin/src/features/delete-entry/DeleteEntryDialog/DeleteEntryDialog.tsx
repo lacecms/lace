@@ -6,14 +6,9 @@ import {
   ReferenceImpactReview,
   useReferenceImpactReview,
 } from "../../../entities/content/index.js";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type RefObject, useRef, useState } from "react";
-import {
-  adminQueryKeys,
-  errorDescription,
-  technicalDetails,
-  useAdminClient,
-} from "../../../shared/api/index.js";
+import { useMutation } from "@tanstack/react-query";
+import { type RefObject, useRef } from "react";
+import { errorDescription, technicalDetails, useAdminClient } from "../../../shared/api/index.js";
 import { Button } from "../../../shared/ui/Button/index.js";
 import {
   Dialog,
@@ -25,15 +20,10 @@ import {
   DialogTitle,
 } from "../../../shared/ui/Dialog/index.js";
 import { ErrorState } from "../../../shared/ui/ErrorState/index.js";
-import { TextField } from "../../../shared/ui/TextField/index.js";
-import { toast } from "../../../shared/ui/Toaster/index.js";
+import { useTrashFeedback } from "../useTrashFeedback.js";
 
-/**
- * Deletes one entry after explicit confirmation. A published entry also needs
- * its saved title typed, because the page leaves the site. The dialog is
- * controlled and has no trigger: menus open it. A cancelled dialog returns
- * focus to `returnFocus`; after a deletion the trigger's context is gone, so
- * focus is left to `onDeleted`.
+/** Menus open this dialog. Cancellation returns focus to the trigger.
+ * After a move the trigger is gone, so the collection takes focus.
  */
 export function DeleteEntryDialog({
   entryId,
@@ -45,6 +35,7 @@ export function DeleteEntryDialog({
   published,
   returnFocus,
   title,
+  unsavedChanges = false,
 }: {
   readonly entryId: string;
   readonly expectedRevision: number;
@@ -55,12 +46,12 @@ export function DeleteEntryDialog({
   readonly published: boolean;
   readonly returnFocus?: RefObject<HTMLElement | null>;
   readonly title: string;
+  readonly unsavedChanges?: boolean;
 }) {
   const client = useAdminClient();
-  const queryClient = useQueryClient();
+  const feedback = useTrashFeedback();
   const impact = useLinkImpactReview(entryId, "delete", open);
   const references = useReferenceImpactReview(entryId, "delete", open);
-  const [typed, setTyped] = useState("");
   const deleted = useRef(false);
   const remove = useMutation({
     mutationFn: (input: Parameters<typeof client.deleteEntry>) => client.deleteEntry(...input),
@@ -68,30 +59,25 @@ export function DeleteEntryDialog({
       if (isLinkImpactChanged(error)) impact.refresh();
       if (isReferenceImpactChanged(error)) references.refresh();
     },
-    onSuccess: async () => {
+    onSuccess: (revision) => {
       deleted.current = true;
-      setTyped("");
       onOpenChange(false);
-      toast.success(`Deleted “${title}”.`);
-      void queryClient.invalidateQueries({ queryKey: adminQueryKeys.references });
-      await queryClient.invalidateQueries({ queryKey: adminQueryKeys.modelEntries(modelKey) });
-      await queryClient.invalidateQueries({ queryKey: adminQueryKeys.models });
+      return feedback.moved(modelKey, entryId, title, revision);
     },
   });
-  const confirmed = impact.ready && references.ready && (!published || typed.trim() === title);
+  const confirmed = impact.ready && references.ready;
   return (
     <Dialog
       onOpenChange={(next) => {
+        if (remove.isPending) return;
         onOpenChange(next);
-        if (!next) {
-          remove.reset();
-          setTyped("");
-        }
+        if (!next) remove.reset();
       }}
       open={open}
     >
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        showCloseButton={!remove.isPending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           if (deleted.current) {
@@ -103,11 +89,12 @@ export function DeleteEntryDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Delete entry?</DialogTitle>
-          <DialogDescription>
-            {published
-              ? `“${title}” will be permanently deleted and its page disappears from the site after the next build. This cannot be undone.`
-              : `“${title}” will be permanently deleted. This cannot be undone.`}
+          <DialogTitle>Move to trash?</DialogTitle>
+          <DialogDescription className="wrap-anywhere">
+            Only the latest saved draft of “{title}” can be restored.
+            {unsavedChanges && " Your unsaved changes will be lost."}
+            {published &&
+              " The publication will disappear from the site after the next build. If you restore the draft, publish it again to put it back on the site."}
           </DialogDescription>
         </DialogHeader>
         <LinkImpactReview review={impact} />
@@ -123,15 +110,6 @@ export function DeleteEntryDialog({
             );
           }}
         >
-          {published ? (
-            <TextField
-              autoComplete="off"
-              label={`Type “${title}” to confirm`}
-              onChange={(event) => setTyped(event.currentTarget.value)}
-              spellCheck={false}
-              value={typed}
-            />
-          ) : undefined}
           {remove.error === null ? undefined : (
             <ErrorState
               description={errorDescription(remove.error)}
@@ -140,12 +118,12 @@ export function DeleteEntryDialog({
           )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline">
+              <Button disabled={remove.isPending} type="button" variant="outline">
                 Cancel
               </Button>
             </DialogClose>
             <Button disabled={!confirmed || remove.isPending} type="submit" variant="destructive">
-              {remove.isPending ? "Deleting…" : "Delete entry"}
+              {remove.isPending ? "Moving…" : "Move to trash"}
             </Button>
           </DialogFooter>
         </form>

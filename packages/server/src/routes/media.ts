@@ -236,6 +236,8 @@ export function createMediaRoutes(routeContext: RouteContext) {
           ...validationFailure(),
         },
         summary: "Get media details",
+        description:
+          "Usage includes retained drafts only for writing browser sessions. The usage count includes all entries.",
         tags: ["admin"],
       }),
       validate("param", mediaIdParams),

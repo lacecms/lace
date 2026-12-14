@@ -109,7 +109,7 @@ export async function requestExchange(fetcher: Fetcher, path: string, init: Requ
   const body = response.status === 204 ? undefined : await json(response);
   if (!response.ok)
     throw responseError(response.status, response.headers.get("x-request-id") ?? undefined, body);
-  return { body, status: response.status };
+  return { body, status: response.status, headers: response.headers };
 }
 
 export function postJson(fetcher: Fetcher, path: string, body: unknown): Promise<unknown> {

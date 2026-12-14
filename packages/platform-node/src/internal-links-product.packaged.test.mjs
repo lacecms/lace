@@ -20,11 +20,18 @@ test("Node HTTP destination status and impact acknowledgment contract", async ()
       }),
     ],
   });
-  const { request } = await openNodeTestRuntime(platform, {
+  const actor = { id: "ce9b-admin", role: "admin" };
+  const { request, runtime } = await openNodeTestRuntime(platform, {
     config,
-    actor: { id: "ce9b-admin", role: "admin" },
+    actor,
     sync: true,
   });
+  // Moving to Trash rechecks the session actor's live account inside the write.
+  runtime.database.connection
+    .prepare(
+      "insert into user (id,name,email,email_verified,role,disabled,created_at,updated_at) values (?, '', ?, 1, ?, 0, 1, 1)",
+    )
+    .run(actor.id, "admin@lace.test", actor.role);
   const journey = await internalLinkHttpContract(async (path, init) => {
     const response = await request(path, {
       method: init.method,

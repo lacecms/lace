@@ -7,6 +7,7 @@ import type {
   ContentEntryListPage,
   ListContentEntriesInput,
 } from "@lacecms/application";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import {
   FIELD_KEY_PATTERN,
   fieldTypeCapabilities,
@@ -261,7 +262,8 @@ export async function collectionListPlan(
   const anchored = after !== undefined && sortFamily(field!) === "string";
   if (anchored) {
     anchor = `with anchor as materialized (select ${value} as value, ${rank} as rank from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
-      where e.model_key=${bind.add(input.modelKey)} and e.id=${bind.add(after.id)} and d.id=${bind.add(after.snapshot!)} and d.revision=${bind.add(after.revision!)}) `;
+      where e.model_key=${bind.add(input.modelKey)} and e.id=${bind.add(after.id)} and ${activeEntrySql("e")}
+        and d.id=${bind.add(after.snapshot!)} and d.revision=${bind.add(after.revision!)}) `;
     anchorRank = "(select rank from anchor)";
     anchorValue = "(select value from anchor) collate nocase";
     anchorId = bind.add(after.id);

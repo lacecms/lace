@@ -1,11 +1,13 @@
 import type { MediaUsageEntry, MediaUsageLocation, MediaUsageState } from "@lacecms/application";
 import { blockKey, contentEntryId, contentModelKey } from "@lacecms/domain";
 import { ENTRY_STATUS_SQL, entryStatus } from "../content/entries.js";
+import { activeEntrySql, retainedEntrySql } from "../shared/entry-membership.js";
 
 export interface MediaUsageRow {
   readonly block_type: string | null;
   readonly entry_id: string;
   readonly field_path: string;
+  readonly in_trash: number;
   readonly model_key: string;
   readonly position: number | null;
   readonly slug: string | null;
@@ -15,20 +17,23 @@ export interface MediaUsageRow {
   readonly title: string;
 }
 
-/** Binds media ID, entry limit, and media ID. */
+/** Redact retained owners before paging. The separate catalog count includes all current owners. */
 export const MEDIA_USAGE_SQL = `with used as (
    select distinct s.entry_id
      from content_media_references r
      join content_snapshots s on s.id = r.snapshot_id
+     join content_entries e on e.id=s.entry_id and r.snapshot_id in (e.draft_snapshot_id,e.published_snapshot_id)
     where r.media_id = ?
  ), page as (
    select e.id
      from content_entries e
      join used on used.entry_id = e.id
+    where (?=1 or ${activeEntrySql("e")})
     order by e.updated_at desc, e.id desc
     limit ?
  )
  select e.id as entry_id, e.model_key, d.title, d.slug,
+        ${retainedEntrySql("e")} as in_trash,
         ${ENTRY_STATUS_SQL} as status,
         case when r.snapshot_id = e.draft_snapshot_id then 'draft' else 'published' end as state,
         r.source_key, r.field_path, b.block_type, b.position
@@ -38,7 +43,8 @@ export const MEDIA_USAGE_SQL = `with used as (
    join content_snapshots d on d.id = e.draft_snapshot_id
    left join content_snapshots p on p.id = e.published_snapshot_id
    left join content_blocks b on b.snapshot_id = r.snapshot_id and b.block_key = r.source_key
-  where r.media_id = ? and e.id in (select id from page)
+  where r.media_id = ? and r.snapshot_id in (e.draft_snapshot_id,e.published_snapshot_id)
+    and e.id in (select id from page)
   order by e.updated_at desc, e.id desc`;
 
 interface MediaUsageLocationDraft {
@@ -110,6 +116,7 @@ export function mediaUsageEntries(rows: readonly MediaUsageRow[]): readonly Medi
     [...entries.values()].map(({ locations, row }) =>
       Object.freeze({
         entryId: contentEntryId(row.entry_id),
+        ...(row.in_trash === 1 ? { inTrash: true as const } : {}),
         locations: Object.freeze(
           [...locations.values()].sort(compareUsageLocations).map((location): MediaUsageLocation =>
             location.seo === true

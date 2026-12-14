@@ -2,7 +2,7 @@
 title: Configuration options
 description: Every option of defineConfig, definePage, defineCollection, defineGlobal and defineBlock, and every field builder with its options.
 kind: reference
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 `lace.config.ts` exports the result of `defineConfig`. Import `defineConfig`, `definePage`, `defineCollection` and `defineGlobal` from `@lacecms/config`, and `defineBlock`, `field` and `builtInBlocks` from `@lacecms/content`. Every definition is checked when the configuration loads; an invalid option fails with a message that names the model, block or field. For worked examples see [Define your content](../../content-modeling/).
@@ -13,10 +13,11 @@ export default await defineConfig({ blocks: [/* block definitions */], content: 
 
 ## defineConfig
 
-| Option    | Required | Purpose                                                                                                                                                            |
-| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `content` | Yes      | The models: results of `definePage`, `defineCollection` and `defineGlobal`. Keys are unique, and page paths must not collide with collection routes.               |
-| `blocks`  | No       | The block definitions models may allow: built-in definitions such as `builtInBlocks.hero` and your `defineBlock` results. A model can allow only registered types. |
+| Option    | Required | Purpose                                                                                                                                                                                    |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `content` | Yes      | The models: results of `definePage`, `defineCollection` and `defineGlobal`. Keys are unique, and page paths must not collide with collection routes.                                       |
+| `blocks`  | No       | The block definitions models may allow: built-in definitions such as `builtInBlocks.hero` and your `defineBlock` results. A model can allow only registered types.                         |
+| `trash`   | No       | Site-wide runtime policy. Set `retentionDays` to a positive whole number of 24-hour days (default 30) or `null` to pause [automatic cleanup](../../content-modeling/#set-trash-retention). |
 
 `defineConfig` is asynchronous; export it with top-level `await`.
 

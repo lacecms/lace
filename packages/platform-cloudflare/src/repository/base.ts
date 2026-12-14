@@ -3,12 +3,12 @@ import {
   linkRemovalCondition,
   SqlContentReader,
   replaceInternalLinkStatements,
-  ENTRY_COLUMNS_SQL,
+  ACTIVE_ENTRY_BY_ID_SQL,
   chunks,
   failure,
   sqliteWriteError,
 } from "@lacecms/db";
-import type { ContentModelResolver, EntryRow } from "@lacecms/db";
+import type { ContentModelResolver, EntryRow, TrashModelResolver } from "@lacecms/db";
 import type { MediaMetadata } from "@lacecms/domain";
 import { D1_MAX_BATCH_STATEMENTS, type D1Database, type D1Result } from "../d1/database.js";
 import { bind } from "./sql.js";
@@ -23,6 +23,8 @@ export interface D1RepositoryOptions {
   /** Test hook: a throw at a named checkpoint injects a failing statement at that batch position. */
   readonly beforeMutation?: (checkpoint: string) => void;
   readonly nextId?: () => string;
+  /** Required for restoring retained drafts against the synchronized configuration. */
+  readonly resolveTrashModel?: TrashModelResolver;
   /** Called once after a committed batch in which an outbox statement changed a row. */
   readonly onOutboxWork?: () => void;
 }
@@ -136,7 +138,7 @@ export abstract class D1RepositoryBase {
   }
 
   protected async entryRow(id: string): Promise<EntryRow | undefined> {
-    return this.first<EntryRow>(`${ENTRY_COLUMNS_SQL} where id = ?`, id);
+    return this.first<EntryRow>(ACTIVE_ENTRY_BY_ID_SQL, id);
   }
 
   /**

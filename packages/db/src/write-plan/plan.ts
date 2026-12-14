@@ -38,6 +38,11 @@ export type WritePlanResult<Miss> =
       readonly slots: Readonly<Record<string, readonly unknown[]>>;
     };
 
+export type ExecuteWritePlan = <Miss>(
+  plan: WritePlan<Miss>,
+  now: number,
+) => Promise<WritePlanResult<Miss>>;
+
 /** An atomic group whose statements carry their own independent guards. */
 export interface WritePlanGroup {
   readonly statements: readonly WritePlanStatement[];

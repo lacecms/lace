@@ -5,6 +5,7 @@ test("media usage maps SEO image references between fields and blocks", () => {
   const base = {
     block_type: null,
     entry_id: "e1",
+    in_trash: 0,
     model_key: "posts",
     position: null,
     slug: "hello",

@@ -576,11 +576,15 @@ test.each(["publication", "limit", "stale", "replay"] as const)(
 );
 
 test("new and removed owners between steps are reconciled against live usage", async () => {
-  const { create, content, media, store, deletionRequests } = await detachFixture();
+  const { create, content, media, store, deletionRequests, purgeRetainedOwner } =
+    await detachFixture();
   const item = { mediaId: mediaId("media-1"), actor: editor };
   const used = await create("original", { fields: { cover: "media-1" } });
   await media.detachDeletion(item);
   await content.delete({ actor: admin, entryId: used.id, expectedRevision: 1 });
+  expect(await store.loadMediaCatalogItem(item.mediaId)).toMatchObject({ usageCount: 1 });
+  // The permanent purge command is introduced after the move.
+  purgeRetainedOwner(used.id);
   await expect(
     media.detachDeletion({ ...item, step: "entry", entryId: used.id, expectedRevision: 1 }),
   ).resolves.toEqual({ state: "entry-complete", entryId: used.id });

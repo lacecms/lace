@@ -24,10 +24,10 @@ function subscribe(notify: () => void) {
   };
 }
 
-export function usePublicationCheckpoint(key: string): Checkpoint | undefined {
+export function usePublicationCheckpoint(key: string | undefined): Checkpoint | undefined {
   const raw = useSyncExternalStore(subscribe, () => {
     try {
-      return localStorage.getItem(key);
+      return key ? localStorage.getItem(key) : null;
     } catch {
       return null;
     }

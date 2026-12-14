@@ -1,4 +1,5 @@
 import { REFERENCE_MODEL_KINDS_SQL } from "../shared/model-kind-sql.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import type { SnapshotEntryReference } from "@lacecms/content";
 import type { WritePlanSql } from "../write-plan/plan.js";
 import type { ReferencePhase } from "./reference-graph.js";
@@ -73,7 +74,7 @@ export function referenceTargetsQuery(
           when ?='published' and e.published_snapshot_id is null then 'reference_target_unpublished'
         end as code
         from occurrences o
-        left join content_entries e on e.id=o.target_id
+        left join content_entries e on e.id=o.target_id and ${activeEntrySql("e")}
         left join content_models m on m.key=e.model_key
         left join allowances a using(source_key,area,target_id,field_key)
       )

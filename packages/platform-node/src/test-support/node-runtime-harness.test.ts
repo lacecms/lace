@@ -32,3 +32,19 @@ test("opens a synced runtime that answers as the test actor and closes idempoten
   await harness.close();
   expect(existsSync(harness.directory)).toBe(false);
 });
+
+test("Node composition carries the default, custom and paused trash retention", async () => {
+  const config = await defineConfig({ content: [] });
+  const harness = await openNodeTestRuntime(platform, { config });
+  expect(harness.runtime.trash.retentionDays).toBe(30);
+
+  for (const retentionDays of [7, null]) {
+    const next = await defineConfig({ content: [], trash: { retentionDays } });
+    expect(harness.reopen(next).trash.retentionDays).toBe(retentionDays);
+  }
+
+  const overflowing = await defineConfig({ content: [], trash: { retentionDays: 2_930_000 } });
+  expect(() =>
+    platform.createNodeRuntime({ config: overflowing, settings: harness.settings }),
+  ).toThrow("config.trash.retentionDays");
+});

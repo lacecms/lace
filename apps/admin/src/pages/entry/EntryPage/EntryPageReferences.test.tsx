@@ -62,13 +62,13 @@ test("unrelated edits and reordering keep a missing ID until its exact occurrenc
       listReferenceTargets: async () => ({ items: [replacement] }),
       resolveReferenceTargets: async () => ({
         first,
-        gone: { id: "gone", state: "missing" },
+        gone: { id: "gone", state: "missing", inTrash: true },
         replacement,
       }),
       saveDraft,
     }),
   );
-  await screen.findByText("Missing entry (gone)");
+  await screen.findByText("In trash");
   await user.type(screen.getByRole("textbox", { name: "Title" }), " revised");
   await moveSecondReview(user);
   await user.click(screen.getByRole("button", { name: "Save draft" }));
@@ -81,7 +81,7 @@ test("unrelated edits and reordering keep a missing ID until its exact occurrenc
   await user.click(screen.getByRole("button", { name: "Save draft" }));
   await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(2));
   expect(saveDraft.mock.calls[1]?.[1].fields.reviews).toEqual(["first", "replacement"]);
-  expect(screen.queryByText("Missing entry (gone)")).toBeNull();
+  expect(screen.queryByText("In trash")).toBeNull();
 });
 
 test("a blocked reversal focuses the initiating selection and links to the verified prerequisite", async () => {

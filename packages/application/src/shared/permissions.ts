@@ -14,6 +14,11 @@ export function requireSessionActor(actor: Actor, permission?: Permission): void
   if (permission !== undefined) requirePermission(actor, permission);
 }
 
+/** Retained entry metadata is visible only to writing browser sessions. */
+export function canReadTrash(actor: Actor): boolean {
+  return actor.authority === undefined && hasPermission(actor, "content:write");
+}
+
 /** Keeps the role matrix in the domain policy rather than HTTP handlers. */
 export function requireUsersManager(actor: Actor): void {
   requirePermission(actor, "users:manage");

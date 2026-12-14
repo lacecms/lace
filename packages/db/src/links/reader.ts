@@ -39,6 +39,7 @@ import {
   URL_LINK_MODEL_KINDS_SQL,
 } from "../shared/model-kind-sql.js";
 import { encodeBase64Url, decodeBase64Url } from "../shared/base64.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import {
   impactSourceCondition,
   incomingUsageSql,
@@ -60,6 +61,7 @@ interface TargetRow {
   readonly path: string | null;
   readonly snapshot_id?: string;
   readonly published_snapshot_id: string | null;
+  readonly in_trash?: number;
 }
 function invalid(): never {
   throw new DomainError("CONTENT_INVALID_STATE", "Invalid link query or cursor.");
@@ -86,8 +88,13 @@ function target(row: TargetRow): LinkTargetStatus {
     ? { ...value, state: "unpublished" }
     : { ...value, state: "published", path: row.path };
 }
-function referenceTarget(row: TargetRow): ReferenceTargetStatus {
-  if (row.id === null) return { id: row.requested_id, state: "missing" };
+function referenceTarget(row: TargetRow, includeTrash = false): ReferenceTargetStatus {
+  if (row.id === null)
+    return {
+      id: row.requested_id,
+      state: "missing",
+      ...(includeTrash && row.in_trash === 1 ? { inTrash: true as const } : {}),
+    };
   if (!isContentModelKind(row.kind)) return invalid();
   if (!isReferenceModelKind(row.kind)) return { id: row.id, state: "ineligible" };
   if (row.title === null) return invalid();
@@ -189,9 +196,12 @@ export class SqlContentLinkReader implements ContentLinkReadPort, ContentReferen
 
   public async resolveReferenceTargets(
     ids: readonly string[],
+    includeTrash = false,
   ): Promise<Readonly<Record<string, ReferenceTargetStatus>>> {
     const rows = await this.resolveTargets(ids);
-    return Object.fromEntries(rows.map((row) => [row.requested_id, referenceTarget(row)]));
+    return Object.fromEntries(
+      rows.map((row) => [row.requested_id, referenceTarget(row, includeTrash)]),
+    );
   }
 
   private async resolveTargets(ids: readonly string[]): Promise<readonly TargetRow[]> {
@@ -243,7 +253,8 @@ export class SqlContentLinkReader implements ContentLinkReadPort, ContentReferen
     const rows = await this.db.all<TargetRow>(
       `select e.id, e.model_key, m.kind, s.title,
       s.id as snapshot_id, p.path, e.published_snapshot_id from content_snapshots s indexed by content_snapshots_title_prefix_idx
-      join content_entries e on e.id=s.entry_id and e.draft_snapshot_id=s.id join content_models m on m.key=e.model_key
+      join content_entries e on e.id=s.entry_id and e.draft_snapshot_id=s.id and ${activeEntrySql("e")}
+      join content_models m on m.key=e.model_key
       left join published_routes p on p.entry_id=e.id and p.snapshot_id=e.published_snapshot_id
       where s.title like ? escape '\\' and m.kind in ${purpose === "reference" ? REFERENCE_MODEL_KINDS_SQL : URL_LINK_MODEL_KINDS_SQL}
       and e.model_key not in (select value from json_each(?))
@@ -375,6 +386,8 @@ export class SqlContentLinkReader implements ContentLinkReadPort, ContentReferen
           : (
               await this.db.all<LocationRow>(
                 `select ${LOCATION_COLUMNS} from content_entry_link_references r
+         join content_snapshots s on s.id=r.snapshot_id
+         join content_entries e on e.id=s.entry_id and ${activeEntrySql("e")}
          where r.target_entry_id=? and r.purpose='${purpose}' and r.snapshot_id=? and r.rowid=cast(? as integer)`,
                 input.targetId,
                 input.snapshotId,
@@ -488,12 +501,14 @@ export class SqlContentLinkReader implements ContentLinkReadPort, ContentReferen
     }
     const [current] = await this.db.all<{ revision: number }>(
       purpose === "url"
-        ? "select revision from content_link_state where singleton_key=1"
+        ? `select revision from content_link_state where singleton_key=1
+          and exists(select 1 from content_entries where id=? and ${activeEntrySql()})`
         : `select g.revision from content_link_state g
-          join content_entries e on e.id=? join content_snapshots d on d.id=e.draft_snapshot_id
+          join content_entries e on e.id=? and ${activeEntrySql("e")}
+          join content_snapshots d on d.id=e.draft_snapshot_id
           where g.singleton_key=1 and d.revision=? and e.published_snapshot_id is ?`,
       ...(purpose === "url"
-        ? []
+        ? [input.targetId]
         : [input.targetId, evidence.draftRevision, evidence.publishedSnapshotId]),
     );
     if (current?.revision !== observed.graph_revision) changed();
@@ -524,7 +539,7 @@ export function linkRemovalCondition(
     return {
       sql: `(select revision from content_link_state where singleton_key=1)=?
       and exists(select 1 from content_entries e join content_snapshots d on d.id=e.draft_snapshot_id
-        where e.id=? and d.revision=? and e.published_snapshot_id is ?)`,
+        where e.id=? and ${activeEntrySql("e")} and d.revision=? and e.published_snapshot_id is ?)`,
       params: [
         evidence.graphRevision,
         targetId,

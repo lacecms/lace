@@ -12,6 +12,7 @@ export interface StoredModelStateRow {
   readonly public_projection_hash: string | null;
   readonly public_projection_source_hash: string | null;
   readonly published_snapshot_count: number;
+  readonly retained_entry_count: number;
   readonly snapshot_fingerprint: string;
   /** Valid structure baseline only; `NULL` when absent or written for another hash. */
   readonly structure_json: string | null;
@@ -39,6 +40,7 @@ const SNAPSHOT_FINGERPRINT_SQL = `(select count(*) || ':' || coalesce(sum(s.revi
 export const STORED_MODEL_STATE_SQL = `select m.key, m.kind, m.config_version as version, m.structure_hash, m.projection_hash, m.public_projection_hash, m.public_projection_source_hash,
         ${VALID_BASELINE_SQL} as structure_json,
         count(e.id) as entry_count,
+        count(e.deleted_at) as retained_entry_count,
         sum(case when e.draft_snapshot_id is null then 0 else 1 end) as draft_snapshot_count,
         sum(case when e.published_snapshot_id is null then 0 else 1 end) as published_snapshot_count,
         ${SNAPSHOT_FINGERPRINT_SQL} as snapshot_fingerprint
@@ -56,7 +58,8 @@ export const STORED_MODEL_STATE_SQL = `select m.key, m.kind, m.config_version as
 export const STORED_MODEL_STATE_JSON_SQL = `(select coalesce(json_group_array(json_array(
     state.key, state.kind, state.version, state.structure_hash, state.projection_hash,
     state.entry_count, state.draft_snapshot_count, state.published_snapshot_count,
-    state.structure_json is not null, state.snapshot_fingerprint, state.public_projection_hash, state.public_projection_source_hash)), '[]')
+    state.structure_json is not null, state.snapshot_fingerprint, state.public_projection_hash,
+    state.public_projection_source_hash, state.retained_entry_count)), '[]')
    from (${STORED_MODEL_STATE_SQL}) state)`;
 
 /** Valid structure baselines by model key, read alongside the JSON state on D1. */
@@ -82,6 +85,7 @@ export function sameStoredModelStates(
       (value.structure === undefined) === (candidate.structure === undefined) &&
       value.snapshotFingerprint === candidate.snapshotFingerprint &&
       value.entryCount === candidate.entryCount &&
+      value.retainedEntryCount === candidate.retainedEntryCount &&
       value.draftSnapshotCount === candidate.draftSnapshotCount &&
       value.publishedSnapshotCount === candidate.publishedSnapshotCount
     );
@@ -107,6 +111,7 @@ export function storedModelStates(
           ? {}
           : { publicProjectionSourceHash: row.public_projection_source_hash }),
         publishedSnapshotCount: row.published_snapshot_count,
+        ...(row.retained_entry_count > 0 ? { retainedEntryCount: row.retained_entry_count } : {}),
         snapshotFingerprint: row.snapshot_fingerprint,
         ...(row.structure_json === null
           ? {}

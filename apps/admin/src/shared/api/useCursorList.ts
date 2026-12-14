@@ -6,18 +6,19 @@ function invalidContinuation(error: unknown): boolean {
     error instanceof AdminClientError &&
     error.status === 422 &&
     error.code === "VALIDATION_FAILED" &&
-    error.issues?.some((issue) => issue.path === "/after") === true
+    error.issues?.some((issue) => issue.path === "/after" || issue.path === "/cursor") === true
   );
 }
 
 export function useCursorList<Page extends { nextCursor?: string | undefined }>(
   queryKey: QueryKey,
   load: (after?: string) => Promise<Page>,
-  options: { enabled?: boolean; pollInterval?: number } = {},
+  options: { enabled?: boolean; pollInterval?: number; gcTime?: number } = {},
 ) {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery({
     queryKey,
+    ...(options.gcTime === undefined ? {} : { gcTime: options.gcTime }),
     queryFn: ({ pageParam }) => load(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor,

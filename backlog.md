@@ -66,5 +66,5 @@ See [owner decisions](docs/archive/extensibility-roadmap.md#5-owner-decisions-20
   need separate proposals. See the [draft preview decision](docs/adr/0033-protected-static-draft-preview.md).
 
 - **Other candidates (unordered):** scheduled publication, bulk list actions beyond
-  collection publication, media folders, trash for deleted entries, and content
+  collection publication and [entry Trash](docs/architecture/publication.md#trash-globals-and-lifecycle-commands), media folders and content
   localization. Decide localization scope before planning changes to snapshots or routes.

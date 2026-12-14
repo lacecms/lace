@@ -149,6 +149,7 @@ export type MediaUsageLocation =
 /** One entry whose current draft or published snapshot references a media item. */
 export interface MediaUsageEntry {
   readonly entryId: ContentEntryId;
+  readonly inTrash?: true;
   readonly locations: readonly MediaUsageLocation[];
   readonly modelKey: ContentModelKey;
   readonly slug?: string;
@@ -157,6 +158,7 @@ export interface MediaUsageEntry {
 }
 
 export interface LoadMediaUsageInput {
+  readonly includeTrash?: boolean;
   readonly limit: number;
   readonly mediaId: MediaId;
 }

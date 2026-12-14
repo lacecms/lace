@@ -28,7 +28,7 @@ test.each([
     "a draft row without publish permission",
     entry,
     false,
-    ["Open", "Where used", "Duplicate", "Delete"],
+    ["Open", "Where used", "Duplicate", "Move to trash"],
   ],
   [
     "a published row without publish permission",
@@ -40,7 +40,7 @@ test.each([
     "a published row with publish permission",
     publishedRow,
     true,
-    ["Open", "Where used", "Duplicate", "Delete"],
+    ["Open", "Where used", "Duplicate", "Move to trash"],
   ],
 ] as const)("%s", async (_name, row, canPublish, expected) => {
   expect(await items(row, canPublish)).toEqual(expected);

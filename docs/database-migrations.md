@@ -63,10 +63,27 @@ are no longer checked in. It is refused, not upgraded:
   in their ledger.
 
 Such installations are unsupported. The current public upgrade guidance starts
-with fully migrated 1.2.1 for the 1.2.2 patch. Its SQLite and D1 migration chains are identical. Running either migration command twice adds zero ledger entries. Migration `0007_publication_groups.sql` adds the bulk publication tables and indexes. A contributor's engine-repository state from before the baseline is
+with fully migrated 1.2.1 for the published 1.2.2 patch. Both stop at
+`0007_publication_groups.sql`, which adds bulk publication tables and indexes.
+A contributor's engine-repository state from before the baseline is
 discarded and recreated: `pnpm dev:reset -- --confirm` for the Node stack, or
 delete `packages/platform-node/lace.sqlite` and the `dev-data/cloudflare/`
 state, then migrate, synchronize and bootstrap again.
+
+## Entry Trash
+
+`0008_entry_trash.sql` advances the SQLite and D1 ledgers once from 0007.
+Existing rows start active with unchanged revisions, snapshots, routes and
+public version. The migration adds deletion metadata to `content_entries`,
+initializes the membership counter and creates the review, group, outcome
+and recovery indexes. Previously erased entries cannot be reconstructed.
+Shared migration fixtures cover fresh and populated stores in
+`packages/platform-cloudflare/src/d1/entry-trash-migration.test.ts`.
+
+Follow [Enable entry Trash](../apps/docs/src/content/docs/en/latest/operations/index.md#enable-entry-trash)
+for coordinated deployment and recovery. Old readers can expose retained
+entries. Keep matching consumers and maintenance during drain, prefer a
+forward fix and never run an old binary against a live Trash store.
 
 ## Cloudflare D1
 

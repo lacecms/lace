@@ -67,18 +67,31 @@ test.each([true, false])("reviews only checked saved revisions (routed=%s)", asy
     expect.any(String),
   );
 });
-test.each(["editor", "viewer", "unavailable"] as const)("hides selection for %s", async (mode) => {
-  const config = vi.fn(async () => ({ available: false, selectionLimit: 100 }));
-  renderRoute(
-    "/content/posts",
-    mode === "unavailable" ? admin : staticSessionSource({ id: mode, role: mode }),
-    stubClient({ listEntries: async () => entryList([entry]), loadPublicationGroupConfig: config }),
-  );
-  await screen.findByRole("table");
-  if (mode === "unavailable") await screen.findByText(/Bulk publication is unavailable/u);
-  else expect(config).not.toHaveBeenCalled();
-  expect(screen.queryByRole("checkbox")).toBeNull();
-});
+test.each(["editor", "viewer", "unavailable"] as const)(
+  "keeps publication unavailable for %s and offers moves only to writers",
+  async (mode) => {
+    const config = vi.fn(async () => ({ available: false, selectionLimit: 100 }));
+    renderRoute(
+      "/content/posts",
+      mode === "unavailable" ? admin : staticSessionSource({ id: mode, role: mode }),
+      stubClient({
+        listEntries: async () => entryList([entry]),
+        loadPublicationGroupConfig: config,
+      }),
+    );
+    await screen.findByRole("table");
+    if (mode === "unavailable") await screen.findByText(/Bulk publication is unavailable/u);
+    else expect(config).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Review publication" })).toBeNull();
+    if (mode === "viewer") {
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Move to trash" })).toBeNull();
+    } else {
+      await userEvent.setup().click(screen.getByRole("checkbox", { name: "Select First post" }));
+      expect(screen.getByRole("button", { name: "Move to trash" })).toBeEnabled();
+    }
+  },
+);
 
 test("reopens all recorded outcomes, including hidden failures, and confirms only a fresh revision", async () => {
   const user = userEvent.setup();

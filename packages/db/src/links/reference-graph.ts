@@ -84,16 +84,17 @@ export function graphTargets(
   ];
 }
 
-/** The proof also accepts a correlated overlay when one sync rewrites several sources. */
+/** Prove stored edges on restore, or just new edges when an overlay rewrites sources. */
 export function referenceGraphProofSql(
   phase: ReferencePhase,
-  inputs: { readonly subject: string; readonly overlay: string },
+  inputs: { readonly subject: string; readonly overlay?: string },
   witness: boolean | "publication",
   scalar = false,
 ): string {
   const pointer = phase === "draft" ? "draft_snapshot_id" : "published_snapshot_id";
   const delivery = phase === "draft" ? "" : " and r.delivered=1";
   const edge = `r.snapshot_id=e.${pointer} and r.purpose='reference'${delivery}`;
+  const outgoing = `join content_entry_link_references r indexed by content_entry_link_references_outgoing_idx on ${edge}`;
   const target = "(select min(id) from added)";
   const diagnostic = witness ? "(select value from witness)" : "null";
   const result = scalar
@@ -103,15 +104,15 @@ export function referenceGraphProofSql(
   return `with recursive
       subject(id) as materialized (values (${inputs.subject})),
       overlay(id, targets) as materialized (
-        ${inputs.overlay}
+        ${inputs.overlay ?? "select null, null where 0"}
       ),
       added(id) as materialized (
-        select j.value from subject s join overlay o on o.id=s.id cross join json_each(o.targets) j
-        where not exists (
-          select 1 from content_entries e
-          join content_entry_link_references r indexed by content_entry_link_references_outgoing_idx on ${edge}
-          where e.id=s.id and r.target_entry_id=j.value
-        )
+        ${
+          inputs.overlay === undefined
+            ? `select distinct r.target_entry_id from subject s join content_entries e on e.id=s.id ${outgoing}`
+            : `select j.value from subject s join overlay o on o.id=s.id cross join json_each(o.targets) j
+             where not exists (select 1 from content_entries e ${outgoing} where e.id=s.id and r.target_entry_id=j.value)`
+        }
       ),
       visited(id) as materialized (
         select id from added

@@ -5,6 +5,7 @@ export type Permission =
   | "content:read"
   | "content:write"
   | "content:publish"
+  | "content:purge"
   | "media:write"
   | "users:manage"
   | "settings:manage";

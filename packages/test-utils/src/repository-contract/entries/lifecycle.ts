@@ -28,6 +28,7 @@ import {
   count,
   seedModels,
   seedMedia,
+  seedSessionActor,
   entry,
   heroBlock,
   heroEntry,
@@ -303,6 +304,8 @@ contract("creates a duplicate only while the source revision matches", async (ru
 contract("guards deletions by draft revision and publication identity", async (runtime, expect) => {
   const { repository, sql } = await runtime.open({ resolveModel: resolveRoute });
   await seedModels(sql, "posts");
+  await seedSessionActor(sql, admin);
+  await seedSessionActor(sql, editor);
   const post = entry("guarded-post", "posts", { slug: "guarded-post", updatedAt: 20 });
   await repository.create({ entry: post, mediaReferences: [] });
   const remove = (expectedRevision: number, at: number, expectedPublishedSnapshotId?: string) =>
@@ -314,12 +317,12 @@ contract("guards deletions by draft revision and publication identity", async (r
               siteBuildEvent({
                 reason: "publication",
                 requestedAt: at,
-                requestedBy: editor.id,
+                requestedBy: admin.id,
                 publishedSnapshotId: expectedPublishedSnapshotId,
               }),
             ],
       deletedAt: unixMilliseconds(at),
-      deletedBy: editor,
+      deletedBy: admin,
       entryId: post.id,
       ...(expectedPublishedSnapshotId === undefined
         ? {}
@@ -343,15 +346,17 @@ contract("guards deletions by draft revision and publication identity", async (r
 
   await expect(remove(1, 24, "guarded-post-published")).resolves.toEqual({
     status: "deleted",
+    revision: 2,
     eventId: published.eventId,
     targetVersion: version + 1,
   });
   expect(await repository.load({ entryId: post.id })).toBeNull();
   expect(await repository.loadPublic("/blog/guarded-post")).toBeNull();
   expect(await repository.publishedContentVersion()).toBe(version + 1);
-  for (const table of ["content_snapshots", "published_routes"]) {
-    expect(await count(sql, `select count(*) as count from ${table}`)).toBe(0);
-  }
+  expect(await sql.all("select id, revision from content_snapshots")).toEqual([
+    { id: post.draft.id, revision: 2 },
+  ]);
+  expect(await count(sql, "select count(*) as count from published_routes")).toBe(0);
   expect(
     JSON.parse(
       (await sql.get<{ payload_json: string }>("select payload_json from outbox_events"))!
@@ -360,11 +365,11 @@ contract("guards deletions by draft revision and publication identity", async (r
   ).toMatchObject({
     reason: "publication",
     requestedAt: 24,
-    requestedBy: editor.id,
+    requestedBy: admin.id,
     publishedSnapshotId: "guarded-post-published",
     targetVersion: version + 1,
   });
-  await expect(remove(1, 25)).rejects.toMatchObject({ code: "CONTENT_INVALID_STATE" });
+  await expect(remove(1, 25)).rejects.toMatchObject({ code: "NOT_FOUND" });
 
   await repository.create({
     entry: entry("draft-only", "posts", { updatedAt: 30 }),

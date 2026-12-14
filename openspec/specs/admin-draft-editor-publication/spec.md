@@ -143,13 +143,13 @@ The entry editor SHALL offer an "Entry actions" menu button in the shell header,
 - Duplicate: `content:write` and a collection entry.
 - Revert to published: `content:write`, a published entry, and a saved draft whose revision differs from the published revision or a form with unsaved changes.
 - Unpublish: `content:publish` and a published entry.
-- Delete: `content:write`, a collection entry, and `content:publish` when the entry is published.
+- Move to trash: `content:write`, a collection entry, and `content:publish` when the entry is published.
 
-Page entries SHALL NOT offer Duplicate or Delete. A viewer SHALL see no menu. The menu SHALL be a convenience; the API SHALL remain the authorization boundary. Each action SHALL be unavailable while another lifecycle, save or publish request of the editor is pending. A failed action SHALL keep its dialog open with the error, SHALL keep the form values and dirty state, and SHALL NOT change the displayed entry. On success, focus SHALL return to the menu button unless the action navigates away.
+Page entries SHALL NOT offer Duplicate or Move to trash. A viewer SHALL see no menu. The menu SHALL be a convenience; the API SHALL remain the authorization boundary. Each action SHALL be unavailable while another lifecycle, save or publish request of the editor is pending. A failed action SHALL keep its dialog open with the error, SHALL keep the form values and dirty state, and SHALL NOT change the displayed entry. On success, focus SHALL return to the menu button unless the action navigates away.
 
 #### Scenario: An admin opens the menu of a published collection entry
 - **WHEN** an admin opens the entry actions menu of a published collection entry whose saved draft has later changes
-- **THEN** the menu offers Duplicate, Revert to published, Unpublish and Delete
+- **THEN** the menu offers Duplicate, Revert to published, Unpublish and Move to trash
 
 #### Scenario: An editor opens the menu of a published collection entry
 - **WHEN** an editor opens the entry actions menu of a published collection entry without draft changes
@@ -157,7 +157,7 @@ Page entries SHALL NOT offer Duplicate or Delete. A viewer SHALL see no menu. Th
 
 #### Scenario: An editor opens the menu of a draft-only collection entry
 - **WHEN** an editor opens the entry actions menu of a collection entry that was never published
-- **THEN** the menu offers Duplicate and Delete
+- **THEN** the menu offers Duplicate and Move to trash
 
 #### Scenario: An admin opens the menu of a published page
 - **WHEN** an admin opens the entry actions menu of a published page whose draft matches its publication
@@ -216,19 +216,24 @@ Choosing Revert to published SHALL open a confirmation dialog that can be cancel
 - **THEN** the confirmation names the saved draft changes since the last publication and the unsaved changes as lost
 
 ### Requirement: Deletion from the editor is confirmed in proportion to its effect
-Choosing Delete SHALL open a confirmation dialog that names the entry by its saved title and says that deletion is permanent. For a published entry the dialog SHALL also say that the page disappears from the site after the next build and SHALL enable deletion only after the user types the saved title exactly. For a draft-only entry the dialog SHALL keep a single confirmation without typing. Confirming SHALL send one delete request with the displayed draft revision. On success the editor SHALL navigate to the collection list without the discard-changes prompt, the list SHALL no longer show the entry, focus SHALL move to the collection heading, and the deletion SHALL be announced. A failure SHALL keep the dialog open with the error.
+
+Choosing Move to trash SHALL open a cancellable confirmation dialog naming the saved title and explaining that only the latest saved draft can be restored. For published entries it SHALL explain that the publication leaves the site on the next build and must be published again after restore. Neither case SHALL require typed input. Existing URL and typed reference reviews SHALL still apply. Confirmation SHALL send one DELETE guarded by the displayed revision. Success SHALL return to the collection list without a second discard prompt, remove the row, focus the collection heading and announce the move with Undo. Failure SHALL keep the dialog, error and local edits visible.
 
 #### Scenario: An admin deletes a published entry
-- **WHEN** an admin opens Delete for the published entry "First post"
-- **THEN** the delete action stays unavailable until "First post" is typed, and confirming deletes the entry and returns to the collection list with focus on its heading
+- **WHEN** an administrator chooses Move to trash for published "First post"
+- **THEN** the dialog explains publication removal and allows confirmation after the applicable checks without entering the title
 
 #### Scenario: A writer deletes a draft-only entry with unsaved changes
-- **WHEN** a writer with unsaved changes confirms Delete for an entry that was never published
-- **THEN** the dialog asks for no typed title, the entry is deleted, and the list opens without a discard-changes prompt
+- **WHEN** a writer accepts the loss of local edits and confirms a draft-only move
+- **THEN** no implicit save occurs, the list opens with focus on its heading and Undo can recover only the saved work
 
 #### Scenario: A mistyped title
-- **WHEN** an admin types a title that differs from the saved title in the published-entry delete confirmation
-- **THEN** the delete action stays unavailable and no request is sent
+- **WHEN** an administrator moves an entry from the editor, then opens Delete permanently in Trash and mistypes the saved title
+- **THEN** the move required no typed input, permanent deletion remains disabled and the saved draft remains recoverable
+
+#### Scenario: A writer cancels
+- **WHEN** the writer dismisses the confirmation
+- **THEN** no DELETE is sent, the current edits remain and focus returns to the menu
 
 ### Requirement: Duplicate opens the copy
 Choosing Duplicate SHALL send one duplicate request with the displayed draft revision as the expected revision, without a confirmation dialog. The copy SHALL be made from the last saved draft. On success the editor SHALL announce the copy and navigate to it; when the form has unsaved changes, the existing discard-changes prompt SHALL apply to that navigation, and choosing to stay SHALL keep the form and leave the copy in the collection. A failure SHALL be shown in the editor without navigation.
@@ -273,7 +278,7 @@ When the entry is published, the model resolves a public path, and the deploymen
 
 ### Requirement: Destructive dialogs show link impact and require acknowledgment
 
-Delete and Unpublish dialogs in entry screens and collection rows SHALL load the
+Move to trash and Unpublish dialogs in entry screens and collection rows SHALL load the
 paginated URL impact view, expose all entities and locations through continuation,
 distinguish published-visible links from draft and hidden links, and explain
 the post-build non-navigating fallback. Published-visible impact SHALL require
@@ -312,7 +317,7 @@ impact SHALL retire the old attempt and require review of the current impact.
 - **THEN** the dialog displays retryable failure, does not present it as zero usages and blocks a new destructive submission
 
 #### Scenario: Background refresh replaces acknowledged impact
-- **WHEN** a successful background read replaces receipt A and its visible incoming URL usages with receipt B and different usages in an open Delete or Unpublish dialog
+- **WHEN** a successful background read replaces receipt A and its visible incoming URL usages with receipt B and different usages in an open Move to trash or Unpublish dialog
 - **THEN** the dialog announces the change, displays B's usages with consent cleared and blocks a new submission until the editor explicitly checks the box for B
 - **AND** the next new submission sends B's acknowledged receipt
 
@@ -326,7 +331,7 @@ impact SHALL retire the old attempt and require review of the current impact.
 - **THEN** the dialog presents the loaded locations and retains any consent for that receipt
 
 #### Scenario: Incoming set changes
-- **WHEN** Delete or Unpublish returns `CONTENT_LINK_IMPACT_CHANGED` or `CONTENT_LINKS_IN_USE` for the submitted URL impact
+- **WHEN** Move to trash or Unpublish returns `CONTENT_LINK_IMPACT_CHANGED` or `CONTENT_LINKS_IN_USE` for the submitted URL impact
 - **THEN** the dialog stays open, announces the change, reloads the review and requires renewed consent if published-visible links remain
 - **AND** any unsaved editor content remains recoverable
 

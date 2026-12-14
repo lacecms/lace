@@ -81,6 +81,25 @@ test("serves public content and short-circuits matching build exports", async ()
     expect(openApi.body.paths[path].get.responses).toHaveProperty("200");
 });
 
+test("a valid build token cannot use the session-only entry DELETE", async () => {
+  const { app, content } = await fixture({ security: buildTokenSecurity });
+  const entry = await content.create({
+    actor: admin,
+    blocks: [],
+    fields: {},
+    modelKey: "posts",
+    title: "Keep",
+  });
+  expect((await buildExportJson(app)).response.status).toBe(200);
+  const { response, body } = await buildExportJson(app, `/api/v1/admin/entries/${entry.id}`, {
+    method: "DELETE",
+    headers: { "if-match": '"1"' },
+  });
+  expect(response.status).toBe(403);
+  expect(body.error.code).toBe("AUTHORIZATION_DENIED");
+  expect(await content.load({ actor: admin, entryId: entry.id })).toMatchObject({ id: entry.id });
+});
+
 test("public collection slugs follow the full shared slug rule", async () => {
   const { app } = await fixture();
   for (const slug of ["Release_Notes", "release--notes", "-release", "a".repeat(101)])

@@ -2,6 +2,7 @@ import { SQL_MAX_DRAFT_BLOCKS, SQL_MAX_DRAFT_MEDIA_REFERENCES } from "../shared/
 import { failure } from "../shared/failures.js";
 import { assertTimestamp, parseObject, storedRole } from "../shared/values.js";
 import type { JsonObject } from "@lacecms/content";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import {
   actorId,
   cloneEntrySeo,
@@ -81,8 +82,8 @@ export function deleteSupersededSnapshotsStatement(
 }
 
 /** Reads a duplicate source's current draft revision. */
-export const DUPLICATE_SOURCE_REVISION_SQL =
-  "select d.revision from content_entries e join content_snapshots d on d.id = e.draft_snapshot_id where e.id = ?";
+export const DUPLICATE_SOURCE_REVISION_SQL = `select d.revision from content_entries e
+  join content_snapshots d on d.id = e.draft_snapshot_id where e.id = ? and ${activeEntrySql("e")}`;
 
 /**
  * Replaces a draft's scalar content with its publication and advances the

@@ -60,6 +60,7 @@ export function mediaMetadataUpdateParams(
 export const MEDIA_USAGE_COUNT_SQL = `(select count(distinct s.entry_id)
   from content_media_references r
   join content_snapshots s on s.id = r.snapshot_id
+  join content_entries e on e.id=s.entry_id and r.snapshot_id in (e.draft_snapshot_id,e.published_snapshot_id)
   where r.media_id = m.id)`;
 
 export const MEDIA_TAGS_JSON_SQL = `(select coalesce(json_group_array(tag), '[]') from

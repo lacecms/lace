@@ -95,6 +95,13 @@ test("import tokens are denied everywhere else and never fall back to a session"
   const { call, sessions, presented } = await importFixture();
   for (const [method, path] of [
     ["DELETE", "/api/v1/admin/entries/e-1"],
+    ["GET", "/api/v1/admin/trash"],
+    ["POST", "/api/v1/admin/trash/e-1/restore"],
+    ["DELETE", "/api/v1/admin/trash/e-1"],
+    ["POST", "/api/v1/admin/trash/reviews"],
+    ["POST", "/api/v1/admin/trash/groups"],
+    ["GET", "/api/v1/admin/trash/groups"],
+    ["GET", "/api/v1/admin/trash/groups/g-1"],
     ["POST", "/api/v1/admin/entries/e-1/unpublish"],
     ["POST", "/api/v1/admin/entries/e-1/revert"],
     ["POST", "/api/v1/admin/entries/e-1/duplicate"],

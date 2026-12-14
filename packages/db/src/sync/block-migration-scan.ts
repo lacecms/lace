@@ -12,7 +12,7 @@ import type {
 } from "@lacecms/application";
 
 /**
- * Entries of one model holding a block of a target type at another schema
+ * Active and retained entries of one model holding a target block at another schema
  * version. Binds model key, target JSON (`[[type, version], …]`), exclusive
  * entry-ID cursor and page limit.
  */

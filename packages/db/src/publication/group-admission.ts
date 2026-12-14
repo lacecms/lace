@@ -4,6 +4,7 @@ import type {
   PublicationGroupLease,
 } from "@lacecms/application";
 import type { WritePlan, WritePlanSql } from "../write-plan/plan.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 
 export const GROUP_RETENTION_MS = 7 * 86_400_000;
 export const ACTIVE_ADMIN = "exists(select 1 from user where id=? and role='admin' and disabled=0)";
@@ -31,7 +32,8 @@ export function groupAdmission(
     admission: {
       sql: `${ACTIVE_ADMIN} and not exists(${live})
       and exists(select 1 from content_models where key=? and kind='collection')
-      and not exists(select 1 from json_each(?) j join content_entries e on e.id=j.value->>'entryId' where e.model_key<>?)`,
+      and not exists(select 1 from json_each(?) j join content_entries e on e.id=j.value->>'entryId'
+        where ${activeEntrySql("e")} and e.model_key<>?)`,
       params: [actorId, ...key, modelKey, selection, modelKey],
     },
     diagnostics: {
@@ -61,7 +63,7 @@ export function groupAdmission(
         sql: `insert into publication_group_items (group_id,entry_id,ordinal,label,revision,state,reason)
         select ?,j.value->>'entryId',j.key,coalesce(d.title,j.value->>'entryId'),j.value->>'revision',
           case when d.id is null then 'failed' else 'pending' end, case when d.id is null then 'ENTRY_MISSING' end
-        from json_each(?) j left join content_entries e on e.id=j.value->>'entryId'
+        from json_each(?) j left join content_entries e on e.id=j.value->>'entryId' and ${activeEntrySql("e")}
         left join content_snapshots d on d.id=e.draft_snapshot_id where ${g.sql}`,
         params: [id, selection, ...g.params],
         expectedChanges: input.selection.length,

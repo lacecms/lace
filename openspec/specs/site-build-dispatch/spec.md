@@ -73,9 +73,9 @@ request from the application whenever the operation requests a build:
   build ID as retry source. Both SHALL use the requester and request time
   and a null snapshot. Neither SHALL increment the published-state version.
 
-For grouped publication, each successful row SHALL increment the public version and durably record its obligation through the row result. Only group closure SHALL request its build, with reason `publication`, the submitting actor, finalization time and a null snapshot.
+For grouped publication and grouped moves to Trash, each successful row that changes public content SHALL increment the public version and durably record its obligation through the row result. Only group closure with at least one such obligation SHALL request its build, with reason `publication`, the submitting actor, finalization time and a null snapshot.
 
-Each admitted operation that advances public state outside grouped publication SHALL increment it once
+Each admitted operation that advances public state outside grouped publication or grouped moves to Trash SHALL increment it once
 and enqueue or coalesce its supplied build event in the same atomic write.
 The event and any queued result SHALL use the target selected by that write
 under the existing coalescing rules.
@@ -125,6 +125,14 @@ under the existing coalescing rules.
 #### Scenario: No group member changed public content
 - **WHEN** every row failed or was already current
 - **THEN** closure commits without requesting or postponing a build
+
+#### Scenario: A mixed group removes two publications
+- **WHEN** two publications and three drafts move, another row fails and delivery is repeated after closure
+- **THEN** the public version advances twice, closure requests one covering build at the current version and no duplicate request occurs
+
+#### Scenario: Recovery and erasure have no public side effects
+- **WHEN** writers restore, purge or empty Trash or a scheduled cleanup commits
+- **THEN** the public version, pending build deadlines and build queue stay unchanged
 
 ### Requirement: Claimed builds have a durable lifecycle
 The system SHALL atomically claim an event and create or recover exactly one build row for that event with its target version, reason, requester, and request time, and SHALL mark it `running` with its start time at claim on every runtime. An expired lease SHALL recover the same build row through a guarded `running → running` claim, or a `pending → running` claim after a retryable failure, so no row stays orphaned. Builds SHALL transition `pending → running` at claim; `running → pending` with a sanitized error for a retryable failure; `running → succeeded` for proven synchronous success; `running → failed` for terminal failure; `running → accepted` for untracked provider acceptance; and, for a tracked provider deployment, stay `running` until it ends in `succeeded`, `failed`, `cancelled`, or `unknown`. Failed triggers SHALL be retried with sanitized errors and SHALL become terminal after eight total attempts. Stale lease results SHALL not change a recovered claim. Coalescing, debounce, retry schedule, lease duration and renewal SHALL remain unchanged.

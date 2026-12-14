@@ -462,7 +462,9 @@ test("bounds Node build-export queries and selects the entry-list index", async 
           .all({ 1: "posts", 2: 101 }),
       ).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ detail: expect.stringContaining("content_entries_list_idx") }),
+          expect.objectContaining({
+            detail: expect.stringContaining("content_entries_active_list_idx"),
+          }),
         ]),
       );
     } finally {

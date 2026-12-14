@@ -12,6 +12,7 @@ narrow, and use cases depend only on the capabilities they call.
 | --- | --- |
 | `infrastructure` | `ObjectStorage` (put, get as `AsyncIterable<Uint8Array>`, delete, read URL), `Cache`, `Clock`, `IdGenerator`, `OperationalLogger` |
 | `content` | `ContentEntryReadPort`, `ContentEntryCommandPort`, `PublicContentReadPort` (public reads and paged build export) |
+| Trash ports | Retained reads and guarded moves, restores, purges, reviews, group admission and leased progress |
 | `links` | `ContentLinkReadPort` (URL link targets, usage and impact) |
 | `references` | `ContentReferenceReadPort` (route-independent target discovery and direct impact) |
 | `media` | `MediaReadPort`, `MediaListPort`, `MediaCatalogPort`, `MediaCommandPort`, `MediaDeletionDispatchPort`, `ImageInspector` |
@@ -246,6 +247,15 @@ remain within D1 parameter and invocation budgets.
 JSON values are stored as SQLite `TEXT` and validated before persistence.
 Fields that later require indexed filtering may be promoted to generated
 columns or a dedicated index table through a migration.
+
+Both adapters use shared active-entry predicates before pagination and in
+ordinary write guards. Trash reads and sweeps use indexed retained rows.
+Groups write each guarded transition and its outcome together in a SQLite
+transaction or D1 batch, then close under a live lease. Whole-site cleanup
+validates the reviewed membership counter at admission and enumerates bounded
+move-sequence windows through the confirmed ceiling. Later moves have higher
+sequences and remain outside the group. Worker budgets include authentication,
+diagnostics and post-commit work within the 50-query invocation limit.
 
 Additive columns use a plain `ALTER TABLE … ADD` on both runtimes (for example
 the nullable `content_snapshots.seo_json` and the block envelope columns, whose

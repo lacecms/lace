@@ -72,12 +72,10 @@ export function useReferenceImpactReview(
   }, [query.error, query.isSuccess, consistent, refresh]);
   const needsAcknowledgment =
     action === "delete" && !!first?.hasDraftUsages && !first.hasPublishedBlockers;
+  const settled =
+    open && query.isSuccess && consistent && !query.isFetching && blockedLocations.size === 0;
   const ready =
-    open &&
-    query.isSuccess &&
-    consistent &&
-    !query.isFetching &&
-    blockedLocations.size === 0 &&
+    settled &&
     !first?.hasPublishedBlockers &&
     (!needsAcknowledgment || (acknowledged && !!first?.receipt));
   const acknowledgment: ReferenceImpactAcknowledgmentDto | undefined =
@@ -95,6 +93,7 @@ export function useReferenceImpactReview(
     acknowledged,
     setAcknowledged,
     needsAcknowledgment,
+    settled,
     ready,
     acknowledgment,
     reportLocations,
@@ -202,7 +201,8 @@ export function ReferenceImpactReview({
                 checked={review.acknowledged}
                 onChange={(event) => review.setAcknowledged(event.currentTarget.checked)}
               />
-              I understand that these drafts will keep missing selections after deletion.
+              I understand that these drafts will keep missing selections while the entry is in
+              trash.
             </label>
           )}
         </>

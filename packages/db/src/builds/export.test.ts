@@ -54,7 +54,7 @@ test("build-export SQL measures stored bytes and reads a page by path range", ()
   database.exec(`
     create table published_state (singleton_key integer primary key, version integer);
     create table content_models (key text primary key, kind text);
-    create table content_entries (id text primary key, model_key text, draft_snapshot_id text, published_snapshot_id text);
+    create table content_entries (id text primary key, model_key text, draft_snapshot_id text, published_snapshot_id text, deleted_at integer);
     create table content_snapshots (id text primary key, entry_id text, revision integer, slug text, title text,
       fields_json text, seo_json text, schema_version integer, created_at integer, updated_at integer, updated_by text);
     create table content_actor_profiles (actor_id text primary key, role text);
@@ -69,7 +69,7 @@ test("build-export SQL measures stored bytes and reads a page by path range", ()
     create table content_entry_link_references (snapshot_id text, source_key text, area text, field_path text, target_entry_id text, delivered integer, purpose text not null default 'url');
     insert into published_state values (1, 4);
     insert into content_models values ('posts', 'collection'), ('settings', 'global');
-    insert into content_entries values
+    insert into content_entries (id, model_key, draft_snapshot_id, published_snapshot_id) values
       ('a', 'posts', 'a-d', 'a-p'), ('b', 'posts', 'b-d', 'b-p'), ('c', 'posts', 'c-d', 'c-p'),
       ('draft', 'posts', 'draft-d', null), ('g', 'settings', 'g-d', 'g-p');
     insert into content_snapshots values

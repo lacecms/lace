@@ -26,13 +26,13 @@ test("Node migration backfills profiles and keeps them atomic with accounts", as
     let before: unknown;
     const contentRows = ({ connection }: ReturnType<typeof openNodeDatabase>) =>
       [
-        "content_entries",
-        "content_snapshots",
-        "media",
-        "published_state",
-        "site_builds",
-        "outbox_events",
-      ].map((table) => connection.prepare(`select * from ${table}`).all());
+        "select id, model_key, singleton_key, draft_snapshot_id, published_snapshot_id, created_by, created_at, updated_at from content_entries",
+        "select * from content_snapshots",
+        "select * from media",
+        "select * from published_state",
+        "select * from site_builds",
+        "select * from outbox_events",
+      ].map((sql) => connection.prepare(sql).all());
     try {
       migrate(previous.drizzle, { migrationsFolder });
       previous.connection.exec(`

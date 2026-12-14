@@ -5,13 +5,20 @@ import {
   type PublicationGroupAccess,
 } from "@lacecms/application";
 import type { SqlPublicationGroups } from "@lacecms/db";
-import { parsePublicationGroupDelivery, type PublicationGroupDelivery } from "@lacecms/server";
+import {
+  parsePublicationGroupDelivery,
+  type PublicationGroupDelivery,
+  type TrashGroupDelivery,
+} from "@lacecms/server";
 
 export interface PublicationQueue {
-  send(body: PublicationGroupDelivery, options?: { delaySeconds: number }): Promise<void>;
+  send(
+    body: PublicationGroupDelivery | TrashGroupDelivery,
+    options?: { delaySeconds: number },
+  ): Promise<void>;
 }
 
-interface Delivery {
+export interface Delivery {
   readonly body: unknown;
   readonly attempts: number;
   ack(): void;

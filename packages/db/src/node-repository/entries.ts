@@ -2,9 +2,11 @@ import { committedPublicationBuild } from "../write-plan/build-enqueue.js";
 import { LaceError } from "@lacecms/content";
 import type {
   ContentCommandResult,
+  DeleteContentEntryInput,
   DeleteContentEntryResult,
   ContentEntryCommandPort,
   CreateContentEntryInput,
+  MoveToTrashCommand,
   PublishContentEntryCommand,
   PublishContentEntryResult,
   RevertContentDraftCommand,
@@ -17,6 +19,7 @@ import {
   unpublishWritePlan,
   deleteEntryWritePlan,
   removalGuardResult,
+  trashMoveOutcome,
 } from "../publication/removal-write-plan.js";
 import {
   publicationResultEntry,
@@ -207,31 +210,34 @@ export class NodeEntryCommands extends NodeRepositoryBase implements ContentEntr
     return { entry, status: "reverted" };
   }
 
-  public async delete(
-    input: import("@lacecms/application").DeleteContentEntryInput,
-  ): Promise<DeleteContentEntryResult> {
-    let result: ReturnType<
-      typeof executeWritePlan<ReturnType<ReturnType<typeof deleteEntryWritePlan>["diagnose"]>>
-    >;
+  public async delete(input: DeleteContentEntryInput): Promise<DeleteContentEntryResult> {
+    const result = this.executeMove(input);
+    if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
+    const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
+    return {
+      status: "deleted",
+      revision: input.expectedRevision + 1,
+      ...(build?.eventId === undefined ? {} : build),
+    };
+  }
+
+  public async moveToTrash(input: MoveToTrashCommand) {
+    return trashMoveOutcome(input, this.executeMove(input));
+  }
+
+  private executeMove(input: DeleteContentEntryInput) {
     try {
-      result = executeWritePlan(
+      return executeWritePlan(
         this.connection,
-        () => {
-          const entry = this.entryRow(input.entryId);
-          return deleteEntryWritePlan(
-            input,
-            entry?.draft_snapshot_id ?? null,
-            input.events.map(() => this.nextId()),
-          );
-        },
+        deleteEntryWritePlan(
+          input,
+          input.events.map(() => this.nextId()),
+        ),
         this.options.beforeMutation,
       );
     } catch (error) {
       if (error instanceof LaceError) throw error;
       failure("SQLite content write failed.");
     }
-    if (result.kind === "rejected") removalGuardResult(result.reason, "delete");
-    const build = result.kind === "committed" ? committedPublicationBuild(result) : undefined;
-    return { status: "deleted", ...(build?.eventId === undefined ? {} : build) };
   }
 }

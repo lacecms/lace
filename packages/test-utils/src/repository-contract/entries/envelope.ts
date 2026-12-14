@@ -22,6 +22,7 @@ import {
   sequence,
   seedModels,
   seedMedia,
+  seedSessionActor,
   entry,
   save,
   publish,
@@ -461,28 +462,29 @@ contract(
     expect(await references()).not.toContainEqual(
       expect.objectContaining({ media_id: "draft-only" }),
     );
+    await seedSessionActor(sql, admin);
+    await seedSessionActor(sql, editor);
     await useCases.delete({ actor: editor, entryId: duplicate.id, expectedRevision: 1 });
     await useCases.delete({
       actor: admin,
       entryId: created.id,
       expectedRevision: reverted.draft.revision,
     });
-    expect(
-      (
-        await repository.markForDeletion({
-          events: [
-            {
-              type: "media.delete.requested" as const,
-              requestedAt: unixMilliseconds(12),
-              payload: { mediaId: mediaId("hidden"), requestedBy: editor.id },
-            },
-          ],
-          mediaId: mediaId("hidden"),
-          requestedBy: editor,
-          requestedAt: unixMilliseconds(12),
-        })
-      ).status,
-    ).toBe("deleting");
+    await expect(
+      repository.markForDeletion({
+        events: [
+          {
+            type: "media.delete.requested" as const,
+            requestedAt: unixMilliseconds(12),
+            payload: { mediaId: mediaId("hidden"), requestedBy: editor.id },
+          },
+        ],
+        mediaId: mediaId("hidden"),
+        requestedBy: editor,
+        requestedAt: unixMilliseconds(12),
+      }),
+    ).rejects.toMatchObject({ code: "MEDIA_IN_USE" });
+    expect(await repository.loadMediaCatalogItem("hidden")).toMatchObject({ usageCount: 2 });
   },
 );
 

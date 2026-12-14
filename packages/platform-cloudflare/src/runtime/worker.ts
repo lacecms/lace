@@ -1,4 +1,5 @@
 import { composePublicationQueue, type PublicationBatch } from "./publication-queue.js";
+import { composeTrashQueue } from "./trash-queue.js";
 import { createD1OAuthPersistence } from "../security/oauth.js";
 import { engineVersion } from "./release-version.js";
 import { CLOUDFLARE_LIST_QUERY_LIMITS } from "@lacecms/content";
@@ -11,6 +12,8 @@ import {
   PreviewPackages,
   maintainPreviewDelivery,
   reconcileMediaThumbnails,
+  EntryTrashGroupUseCases,
+  TrashMaintenance,
 } from "@lacecms/application";
 import type {
   BuildTriggerResult,
@@ -35,7 +38,12 @@ import {
 // Load the auth graph before the SDK: their shared Zod ESM initialization
 // otherwise runs after SDK schemas in a combined esbuild bundle.
 import { createMcpContentHandler } from "@lacecms/mcp";
-import type { ContentModelDefinition, NormalizedConfig } from "@lacecms/config";
+import { normalizeTrashRetentionPolicy } from "@lacecms/config";
+import type {
+  ContentModelDefinition,
+  NormalizedConfig,
+  TrashRetentionPolicy,
+} from "@lacecms/config";
 import { betterAuthSchema, checkedInMigrations, IDEMPOTENCY_PURGE_LIMIT } from "@lacecms/db";
 import { unixMilliseconds } from "@lacecms/domain";
 import {
@@ -43,6 +51,7 @@ import {
   contentModelResolver,
   createEmailSender,
   createLaceApp,
+  parseTrashGroupDelivery,
   type EmailSettings,
   type ReadinessProbe,
   type ServerLogger,
@@ -85,6 +94,8 @@ export const SCHEDULED_MEDIA_DELETION_CLAIMS = 5;
 export const SCHEDULED_TRACKING_CHECKS = 5;
 /** Dedicated invocation leaves the publication and preview query budgets independent. */
 export const PREVIEW_MAINTENANCE_CRON = "*/2 * * * *";
+/** Trash runs separately from the other scheduled dispatchers. */
+export const TRASH_MAINTENANCE_CRON = "*/3 * * * *";
 // Authenticated mutation requests share their statement allowance with this pass.
 const POST_COMMIT_MEDIA_CLAIMS = 2;
 const POST_COMMIT_BUILD_DELAY_MS = SITE_BUILD_DEBOUNCE_MS + 250;
@@ -112,6 +123,10 @@ export interface CreateCloudflareWorkerInput {
 }
 
 export interface CloudflareRuntime {
+  readonly trash: TrashRetentionPolicy;
+  readonly trashGroups: EntryTrashGroupUseCases;
+  readonly trashQueue: ReturnType<typeof composeTrashQueue>;
+  readonly maintainTrash: () => Promise<void>;
   readonly publication: ReturnType<typeof composePublicationQueue>;
   readonly previewPackages?: PreviewPackages;
   /** Internal composition for checkpoint acceptance and the later admin surface. */
@@ -232,11 +247,16 @@ export function createCloudflareRuntime(
 ): CloudflareRuntime {
   const logger = input.operationalLogger ?? defaultOperationalLogger;
   const clock = input.clock ?? new SystemWorkerClock();
+  const trash = normalizeTrashRetentionPolicy(input.config.runtime.trash, clock.now());
   const ids = { next: () => ulid() };
   const repository = new D1ContentRepository(
     settings.database,
     contentModelResolver(input.config),
-    { nextId: () => ids.next(), onOutboxWork: postCommitScope.markOutboxWork },
+    {
+      nextId: () => ids.next(),
+      onOutboxWork: postCommitScope.markOutboxWork,
+      resolveTrashModel: (key) => input.config.runtime.content.find((model) => model.key === key),
+    },
   );
   const clients = new TrustedClientAddresses();
   const security = new D1SecurityService(settings.database, () => clock.now());
@@ -377,9 +397,25 @@ export function createCloudflareRuntime(
     logger,
     settings.publicationAdmissionPaused,
   );
+  const trashMaintenance = new TrashMaintenance({
+    clock,
+    expiry: repository,
+    groups: repository.trashGroups.worker,
+    retention: trash,
+    logger,
+  });
+  const trashQueue = composeTrashQueue(
+    trashMaintenance,
+    (groupId) => repository.trashGroups.worker.nextTrashWake(groupId),
+    clock,
+    settings.publicationQueue,
+    logger,
+  );
+  const trashGroups = new EntryTrashGroupUseCases(clock, repository.trashGroups, trashQueue.notify);
   const app = createLaceApp({
     publicationGroups: publication.access,
     ...services.appInput,
+    trashGroups,
     ...(settings.reservedPreviewHostname && {
       reservedPreviewHostname: settings.reservedPreviewHostname,
     }),
@@ -403,6 +439,14 @@ export function createCloudflareRuntime(
     }),
   });
   return Object.freeze({
+    trash,
+    trashGroups,
+    trashQueue,
+    maintainTrash: async () => {
+      await trashMaintenance.advanceDueGroup();
+      // Leave space for a member write and its retry record in the same D1 invocation.
+      await trashMaintenance.cleanup(1);
+    },
     publication,
     ...(preview && { createPreview: preview.create }),
     ...(previewPackages && { previewPackages }),
@@ -511,6 +555,7 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
       | "oauth-cleanup"
       | "operations-cleanup"
       | "thumbnail-cleanup"
+      | "trash-maintenance"
       | "preview-cleanup",
     run: () => Promise<void>,
   ): Promise<void> {
@@ -534,13 +579,16 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
   async function runScheduled(controller: unknown, env: CloudflareWorkerEnv) {
     const runtime = configured(env);
     if (runtime === undefined) return;
-    if (
-      controller &&
-      typeof controller === "object" &&
-      "cron" in controller &&
-      controller.cron === PREVIEW_MAINTENANCE_CRON
-    ) {
+    const cron =
+      controller && typeof controller === "object" && "cron" in controller
+        ? controller.cron
+        : undefined;
+    if (cron === PREVIEW_MAINTENANCE_CRON) {
       await dispatch("preview-cleanup", () => runtime.maintainPreview());
+      return;
+    }
+    if (cron === TRASH_MAINTENANCE_CRON) {
+      await dispatch("trash-maintenance", () => runtime.maintainTrash());
       return;
     }
     await dispatch("oauth-cleanup", () => runtime.maintainOAuth());
@@ -603,7 +651,13 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
             () => {
               dispatchWork = postCommit(runtime);
             },
-            () => runtime.publication.consume(batch),
+            async () => {
+              const [message, ...rest] = batch.messages;
+              const delivery = parseTrashGroupDelivery(message?.body);
+              if (!message || !delivery) return runtime.publication.consume(batch);
+              for (const extra of rest) extra.retry({ delaySeconds: 1 });
+              await runtime.trashQueue.consume(message, delivery);
+            },
           );
         } finally {
           await dispatchWork;

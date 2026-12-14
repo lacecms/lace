@@ -694,7 +694,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("button", { name: "Save and publish" })).toBeVisible();
     const entryActions = page.getByRole("button", { name: "Entry actions" });
     await entryActions.click();
-    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Move to trash" })).toBeVisible();
     await expectNoAccessibilityViolations(page, "entry actions menu");
     await page.getByRole("menuitem", { name: "Unpublish" }).click();
     await expect(page.getByRole("dialog", { name: "Unpublish this entry?" })).toBeVisible();
@@ -702,11 +702,11 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
     await expect(entryActions).toBeFocused();
     await entryActions.click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-    await expect(
-      page.getByRole("textbox", { name: "Type “Launch notes” to confirm" }),
-    ).toBeVisible();
-    await expectNoAccessibilityViolations(page, "published-entry delete confirmation");
+    await page.getByRole("menuitem", { name: "Move to trash" }).click();
+    await expect(page.getByRole("dialog", { name: "Move to trash?" })).toContainText(
+      "Your unsaved changes will be lost.",
+    );
+    await expectNoAccessibilityViolations(page, "published-entry move confirmation");
     await page.keyboard.press("Escape");
     await entryActions.click();
     await page.getByRole("menuitem", { name: "Revert to published" }).click();

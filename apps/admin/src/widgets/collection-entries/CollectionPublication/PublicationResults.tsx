@@ -8,7 +8,7 @@ import { PublicationBuildStatus } from "../../../features/publish-entry/index.js
 import { Badge } from "../../../shared/ui/Badge/index.js";
 import { Button } from "../../../shared/ui/Button/index.js";
 import { publicationIssue, resultLabel, type PublicationItem } from "../publication-results.js";
-import type { PublicationSelectionControls } from "../publication-selection.js";
+import type { CollectionSelectionControls } from "../collection-selection.js";
 
 const outcomes = {
   published: { label: "Published", variant: "success" },
@@ -44,7 +44,7 @@ export function PublicationResults({
 }: {
   result: PublicationGroupPageDto;
   modelKey: string;
-  selection?: PublicationSelectionControls | undefined;
+  selection?: CollectionSelectionControls | undefined;
   dismiss(): void;
 }) {
   const { published, current, failed, pending } = result.counts;

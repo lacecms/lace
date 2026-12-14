@@ -30,6 +30,7 @@ import { storedBlock } from "../content/block-row.js";
 import { MEDIA_COLUMNS_SQL, mediaMetadata } from "../media/catalog.js";
 import type { ContentReadSql, SqlContentReader } from "../reads/content-reader.js";
 import { parseObject } from "../shared/values.js";
+import { activeEntrySql } from "../shared/entry-membership.js";
 import type { WritePlan, WritePlanResult } from "../write-plan/plan.js";
 import {
   failPreviewPreparationPlan,
@@ -71,7 +72,7 @@ import {
   PREVIEW_REPLAY_SQL,
   replay,
 } from "./rows.js";
-import type { PreviewExecutionRow, PreviewGenerationRow } from "./rows.js";
+import type { PreviewExecutionRow, PreviewGenerationRow, PreviewReplayRow } from "./rows.js";
 import { SqlPreviewAccess } from "./access.js";
 import { rejectReferenceWrite } from "../links/reference-admission.js";
 
@@ -112,7 +113,7 @@ export class SqlPreviewRepository
   public async findPreviewRequest(
     input: PreviewRequest & { readonly actorId: ActorId },
   ): Promise<PreviewAdmission | null> {
-    const [row] = await this.sql.all<PreviewGenerationRow>(
+    const [row] = await this.sql.all<PreviewReplayRow>(
       PREVIEW_REPLAY_SQL,
       input.actorId,
       input.idempotencyKey,
@@ -331,7 +332,8 @@ export class SqlPreviewRepository
     now: UnixMilliseconds,
   ): Promise<PreviewStatus | null> {
     const [row] = await this.sql.all<PreviewGenerationRow>(
-      `select ${GENERATION_COLUMNS} from ${PREVIEW_CURRENT_JOIN} where c.entry_id = ?`,
+      `select ${GENERATION_COLUMNS} from ${PREVIEW_CURRENT_JOIN}
+       left join content_entries e on e.id=c.entry_id where c.entry_id = ? and ${activeEntrySql("e")}`,
       entryId,
     );
     if (row === undefined) return null;
@@ -368,40 +370,45 @@ export class SqlPreviewRepository
   }
 
   public async capturedPreviewTarget(id: string): Promise<PreviewTarget | null> {
-    const [row] = await this.sql.all<{
-      title: string;
-      slug: string | null;
-      fields_json: string;
-      seo_json: string | null;
-      links_json: string;
-    }>(
-      `select t.title,t.slug,t.fields_json,t.seo_json,t.links_json
+    const target = `select t.title,t.slug,t.fields_json,t.seo_json,t.links_json
        from preview_targets t join preview_generations g on g.id = t.generation_id
-       where t.generation_id = ? and g.state = 'preparing'`,
-      id,
-    );
-    if (row === undefined) return null;
-    const [blocks, media] = await Promise.all([
-      this.sql.all<BlockRow>(
-        `select generation_id as snapshot_id,block_key,block_type,position,schema_version,data_json,
+       join content_entries e on e.id=g.entry_id and ${activeEntrySql("e")}
+       where t.generation_id = ? and g.state = 'preparing'`;
+    const [[targets, blocks, media]] = await this.sql.readGroups(
+      [
+        { sql: target, params: [id] },
+        {
+          sql: `select generation_id as snapshot_id,block_key,block_type,position,schema_version,data_json,
           created_at,updated_at,anchor,class_name,0 as hidden,settings_json
-         from preview_target_blocks where generation_id = ? order by position`,
-        id,
-      ),
-      this.sql.all<Record<string, unknown>>(
-        `select ${MEDIA_COLUMNS_SQL}
+         from preview_target_blocks where generation_id = ? and exists (${target}) order by position`,
+          params: [id, id],
+        },
+        {
+          sql: `select ${MEDIA_COLUMNS_SQL}
          from preview_media_dependencies d join media m on m.id = d.media_id and m.status = 'active'
-         where d.generation_id = ? and d.target = 1 order by m.id`,
-        id,
-      ),
-    ]);
+         where d.generation_id = ? and d.target = 1 and exists (${target}) order by m.id`,
+          params: [id, id],
+        },
+      ],
+      () => [],
+    );
+    const row = targets?.[0] as
+      | {
+          title: string;
+          slug: string | null;
+          fields_json: string;
+          seo_json: string | null;
+          links_json: string;
+        }
+      | undefined;
+    if (row === undefined) return null;
     return {
       title: row.title,
       ...(row.slug === null ? {} : { slug: row.slug }),
       fields: parseObject(row.fields_json, "Preview target fields"),
       ...(row.seo_json === null ? {} : { seo: parseObject(row.seo_json, "Preview target SEO") }),
-      blocks: blocks.map(storedBlock),
-      media: media.map(mediaMetadata),
+      blocks: (blocks as readonly BlockRow[]).map(storedBlock),
+      media: (media as readonly Record<string, unknown>[]).map(mediaMetadata),
       internalLinks: JSON.parse(row.links_json) as PreviewTarget["internalLinks"],
     };
   }

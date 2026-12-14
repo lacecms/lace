@@ -19,6 +19,7 @@ const settingFiles = [
 const configurationTypes = {
   "packages/config/src/models/types.ts": [
     "LaceConfigInput",
+    "TrashRetentionPolicy",
     "CommonModelInput",
     "RoutableModelInput",
     "PageModelInput",

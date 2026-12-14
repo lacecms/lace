@@ -4,6 +4,8 @@ import type { WorkerCallInit } from "./test-support/worker-harness.js";
 import type { WorkerOperationalLogger } from "./runtime/worker.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { readFile } from "node:fs/promises";
+import { defineConfig } from "@lacecms/config";
+import { unixMilliseconds } from "@lacecms/domain";
 import sharp from "sharp";
 
 import config from "../../../lace.config.js";
@@ -290,6 +292,28 @@ test("invalid Worker settings return a sanitized 503 and log only variable names
     "MEDIA",
   ]);
   expect(JSON.stringify(logs)).not.toContain("super-secret-value");
+});
+
+test("Worker composition carries the default, custom and paused trash retention", async () => {
+  const env = {
+    DB: fakeDatabase,
+    MEDIA: fakeBucket,
+    LACE_AUTH_SECRET: secret,
+    LACE_PUBLIC_BASE_URL: `${origin}/`,
+  };
+  expect(createCloudflareWorker({ config }).runtime(env).trash.retentionDays).toBe(30);
+  for (const retentionDays of [7, null]) {
+    const alternate = await defineConfig({ content: [], trash: { retentionDays } });
+    expect(createCloudflareWorker({ config: alternate }).runtime(env).trash.retentionDays).toBe(
+      retentionDays,
+    );
+  }
+
+  const worker = createCloudflareWorker({
+    config,
+    clock: { now: () => unixMilliseconds(Date.parse("9999-12-31T23:59:59.999Z")) },
+  });
+  expect(() => worker.runtime(env)).toThrow("config.trash.retentionDays");
 });
 
 test("Worker loads the same safe current build-site identity", () => {

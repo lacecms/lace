@@ -2,7 +2,7 @@
 title: Synchronize configuration
 description: Review and apply changes to lace.config.ts against stored content, including renames, removals and block migrations.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 Editing `lace.config.ts` does not change stored models on startup.
@@ -51,6 +51,21 @@ pnpm exec lace content sync --target cloudflare-remote --operator-env .lace/clou
 
 Then deploy the Worker with the same configuration
 ([Cloudflare deployment](../../deployment/cloudflare/)).
+
+## Check drafts in Trash
+
+Review retained drafts before applying defaults, renaming models or fields,
+removing data with hints or migrating blocks. Sync updates those drafts and
+their media usage too. They remain in Trash with the original deletion time,
+actor and deadline. Restore returns the migrated values. A changed revision
+requires a new review. Rerun a stale plan after a move, restore or purge.
+
+If `REMOVAL_HAS_ENTRIES` reports retained entries for a collection whose
+active list is empty, check the retained count in the report. To keep them,
+keep or reinstate the compatible definition. To remove the collection,
+verify a backup and have an administrator [permanently delete the entries](../../editing-content/#move-and-restore-collection-entries)
+using the stored collection label in Trash. This still works if the incoming
+configuration omits the model. Review a fresh plan once the count reaches zero.
 
 ## Know which changes need a version
 

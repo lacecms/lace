@@ -3,6 +3,8 @@ import { registerDocsRoutes, registerOpenApiRoute } from "../routes/docs.js";
 import { createPublicRoutes } from "../routes/public.js";
 import { createReferenceRoutes } from "../routes/references.js";
 import { createContentRoutes } from "../routes/content.js";
+import { createTrashRoutes } from "../routes/trash.js";
+import { createTrashGroupRoutes } from "../routes/trash-groups.js";
 import { createMediaRoutes } from "../routes/media.js";
 import { registerProtocolRoutes } from "../routes/protocol.js";
 import { registerHealthRoutes } from "../routes/health.js";
@@ -103,6 +105,7 @@ export function createLaceApp(input: LaceAppInput) {
     } finally {
       context.res.headers.set("x-request-id", requestId);
       if (
+        context.get("lace.routePolicy")?.noStore === true ||
         context.req.path === API_V1 + v1Routes.backup.status.path ||
         context.req.path === API_V1 + v1Routes.backup.request.path
       )
@@ -281,6 +284,8 @@ export function createLaceApp(input: LaceAppInput) {
     .route("/", createAdminPreviewRoutes(routeContext, frameOrigin))
     .route("/", createMediaRoutes(routeContext))
     .route("/", createContentRoutes(routeContext))
+    .route("/", createTrashRoutes(routeContext))
+    .route("/", createTrashGroupRoutes(routeContext))
     .route("/", createReferenceRoutes(routeContext))
     .route("/", createPublicRoutes(routeContext));
   registerOpenApiRoute(v1, app, routeContext);

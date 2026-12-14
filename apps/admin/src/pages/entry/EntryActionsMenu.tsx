@@ -132,7 +132,7 @@ export function EntryActionsMenu({
               ) : undefined}
               <DropdownMenuItem onSelect={openAfterMenu("delete")} variant="destructive">
                 <Trash2Icon aria-hidden />
-                Delete
+                Move to trash
               </DropdownMenuItem>
             </>
           ) : undefined}
@@ -167,6 +167,7 @@ export function EntryActionsMenu({
           expectedRevision={entry.draft.revision}
           modelKey={model.key}
           onDeleted={onDeleted}
+          unsavedChanges={unsavedChanges}
           published={entry.published !== undefined}
           title={entry.draft.title}
         />

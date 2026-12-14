@@ -62,10 +62,29 @@ export const contentEntries = sqliteTable(
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at"),
     updatedAt: timestamp("updated_at"),
+    deletedAt: integer("deleted_at"),
+    deletedBy: text("deleted_by"),
+    purgeAt: integer("purge_at"),
+    trashSequence: integer("trash_sequence"),
   },
   (table) => [
     index("content_entries_model_idx").on(table.modelKey),
     index("content_entries_list_idx").on(table.modelKey, table.updatedAt, table.id),
+    index("content_entries_active_list_idx")
+      .on(table.modelKey, table.updatedAt, table.id)
+      .where(sql`${table.deletedAt} is null`),
+    index("content_entries_trash_list_idx")
+      .on(table.deletedAt, table.id)
+      .where(sql`${table.deletedAt} is not null`),
+    index("content_entries_trash_model_list_idx")
+      .on(table.modelKey, table.deletedAt, table.id)
+      .where(sql`${table.deletedAt} is not null`),
+    uniqueIndex("content_entries_trash_sequence_idx")
+      .on(table.trashSequence)
+      .where(sql`${table.trashSequence} is not null`),
+    index("content_entries_trash_due_idx")
+      .on(table.purgeAt, table.id)
+      .where(sql`${table.deletedAt} is not null and ${table.purgeAt} is not null`),
     index("content_entries_draft_snapshot_idx").on(table.draftSnapshotId),
     index("content_entries_published_snapshot_idx").on(table.publishedSnapshotId),
     uniqueIndex("content_entries_singleton_idx")
@@ -74,6 +93,14 @@ export const contentEntries = sqliteTable(
     check(
       "content_entries_singleton_key_check",
       sql`${table.singletonKey} is null or ${table.singletonKey} = 1`,
+    ),
+    check(
+      "content_entries_trash_state_check",
+      sql`(${table.deletedAt} is null and ${table.deletedBy} is null and ${table.purgeAt} is null and ${table.trashSequence} is null)
+        or (typeof(${table.deletedAt}) = 'integer' and ${table.deletedBy} is not null
+          and typeof(${table.trashSequence}) = 'integer' and ${table.trashSequence} between 1 and 9007199254740991
+          and ${table.draftSnapshotId} is not null and ${table.publishedSnapshotId} is null and ${table.singletonKey} is null
+          and (${table.purgeAt} is null or (typeof(${table.purgeAt}) = 'integer' and ${table.purgeAt} > ${table.deletedAt})))`,
     ),
   ],
 );

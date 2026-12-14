@@ -15,6 +15,7 @@ import { settingsClient } from "./admin-client/settings.js";
 import { mediaClient } from "./admin-client/media.js";
 import { publicationClient } from "./admin-client/publication.js";
 import { contentClient } from "./admin-client/content.js";
+import { trashClient } from "./admin-client/trash.js";
 import {
   type AdminClient,
   type EntryListQuery,
@@ -56,6 +57,10 @@ export const adminQueryKeys = Object.freeze({
   /** The signed-in user's own sessions on the account screen. */
   accountSessions: ["admin", "account", "sessions"] as const,
   entry: (entryId: string) => ["admin", "entry", entryId] as const,
+  trash: ["admin", "trash"] as const,
+  trashCount: (actor: string) => [...adminQueryKeys.trash, actor, "count"] as const,
+  trashList: (actor: string, q?: string, modelKey?: string) =>
+    [...adminQueryKeys.trash, actor, "list", { q, modelKey }] as const,
   references: ["admin", "references"] as const,
   referenceStatuses: ["admin", "references", "statuses"] as const,
   referenceTargets: ["admin", "references", "targets"] as const,
@@ -136,6 +141,7 @@ export function createAdminClient(injected?: Fetcher, uploader?: MediaUploader):
     ...settingsClient(fetcher),
     ...publicationClient(fetcher),
     ...contentClient(fetcher),
+    ...trashClient(fetcher),
     ...mediaClient(fetcher, upload),
   });
 }

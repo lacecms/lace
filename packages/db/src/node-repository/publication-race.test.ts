@@ -16,11 +16,11 @@ import { siteBuildEvent } from "@lacecms/application";
 test("publication admission diagnoses a stale candidate before invalid links", () => {
   const db = new Database(":memory:");
   try {
-    db.exec(`create table content_entries (id text, draft_snapshot_id text, published_snapshot_id text);
+    db.exec(`create table content_entries (id text, draft_snapshot_id text, published_snapshot_id text, deleted_at integer);
       create table content_snapshots (id text, revision integer);
       create table content_entry_link_references (snapshot_id text, source_key text, area text, field_path text, target_entry_id text, delivered integer, purpose text not null default 'url');
       create table published_routes (path text, entry_id text, snapshot_id text);
-      insert into content_entries values ('post','draft',null);
+      insert into content_entries (id, draft_snapshot_id, published_snapshot_id) values ('post','draft',null);
       insert into content_snapshots values ('draft',2);
       insert into content_entry_link_references (snapshot_id,source_key,area,field_path,target_entry_id,delivered) values ('draft','$fields','fields','/link','missing',1);`);
     const id = contentEntryId("post");

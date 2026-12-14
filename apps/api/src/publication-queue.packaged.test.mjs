@@ -13,7 +13,7 @@ import {
 import { buildWorkerBundle } from "./test-support/worker-bundle-harness.ts";
 
 test.each(["engine", "generated"])(
-  "%s Worker closes a group through its local Queue",
+  "%s Worker closes publication and Trash groups through its local Queue",
   async (kind) => {
     const cleanups = [];
     onTestFinished(async () => {
@@ -40,6 +40,7 @@ test.each(["engine", "generated"])(
     const built = await buildWorkerBundle({ workerDirectory });
     cleanups.push(built.dispose);
     const { producers, consumers } = built.config.queues;
+    expect(built.config.triggers.crons).toContain("*/3 * * * *");
     const [consumer] = consumers;
     expect(producers).toEqual([{ binding: "PUBLICATION_QUEUE", queue: consumer.queue }]);
     expect(consumer).toMatchObject({ max_batch_size: 1, max_concurrency: 1 });
@@ -116,6 +117,32 @@ test.each(["engine", "generated"])(
       ).response.status,
     ).toBe(200);
     await fixture.settle();
+    const queue = await fixture.local.getQueueProducer("PUBLICATION_QUEUE");
+    const { trashGroups } = fixture.worker.runtime({ ...fixture.env, PUBLICATION_QUEUE: queue });
+    const account = await fixture.local.database
+      .prepare("select id from user where email=?")
+      .bind("admin@lace.test")
+      .first();
+    const actor = { id: account.id, role: "admin" };
+    const review = await trashGroups.review(actor, {
+      action: "move",
+      modelKey: "posts",
+      selection: [{ entryId: standalone.body.id, expectedRevision: 1 }],
+    });
+    expect(review.status).toBe("reviewed");
+    const trash = await trashGroups.confirm(actor, {
+      reviewId: review.review.reviewId,
+      requestKey: "trash-queue-journey",
+      confirmed: true,
+    });
+    expect(trash.status).toBe("accepted");
+    await expect
+      .poll(async () => trashGroups.page(actor, trash.groupId, { limit: 1 }), { timeout: 20000 })
+      .toMatchObject({
+        closedAt: expect.any(Number),
+        counts: { moved: 1, failed: 0, pending: 0 },
+        build: { eventId: expect.any(String) },
+      });
   },
   90000,
 );

@@ -894,8 +894,8 @@ page through results, and select an existing draft-only or published entry.
 Search SHALL be debounced and obsolete results SHALL NOT replace those of a
 newer search. Opening or inspecting a control SHALL preserve form values and
 dirty state. The editor SHALL resolve distinct selected IDs in bounded batches.
-A deleted selection SHALL retain its ID, show a missing-entry label, and allow
-the writer to replace or clear it. A temporary lookup failure SHALL offer
+A removed selection SHALL retain its ID, show `In trash` for retained targets to writers and `Deleted entry` after purge, and allow
+the writer to replace or clear it. Readers without Trash access SHALL see an unavailable label only. Neither type of missing target SHALL appear in search. A temporary lookup failure SHALL offer
 retry and SHALL NOT label an existing selection as deleted.
 
 #### Scenario: Select a testimonial without a route
@@ -911,7 +911,11 @@ retry and SHALL NOT label an existing selection as deleted.
 #### Scenario: A previously selected target was deleted
 
 - **WHEN** a writer opens a draft after reviewed deletion of a selected testimonial
-- **THEN** the control identifies the missing entry, retains its field position on unrelated draft saves and lets the writer repair the selection
+- **THEN** the control shows In trash for the retained entry, retains its field position on unrelated draft saves and lets the writer repair the selection
+
+#### Scenario: A target is restored
+- **WHEN** the writer refreshes a source whose selected target was restored as a draft
+- **THEN** the existing selection resolves by ID and shows its draft status with no edit to the source
 
 ### Requirement: Lists of entry references preserve ordered occurrences
 

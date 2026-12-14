@@ -8,6 +8,7 @@ export const defaultRolePermissions: Readonly<Record<Role, readonly Permission[]
     "content:read",
     "content:write",
     "content:publish",
+    "content:purge",
     "media:write",
     "users:manage",
     "settings:manage",

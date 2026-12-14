@@ -15,10 +15,11 @@ import {
   type ContractRepository,
   type ContractSql,
   type RepositoryContractCase,
-  editor,
+  admin,
   resolveRoute,
   base64Url,
   seedModels,
+  seedSessionActor,
   seedMedia,
   entry,
   heroBlock,
@@ -235,6 +236,7 @@ contract(
       resolveModel: syncResolver([...models, notes]),
     });
     await applySync(repository, models, 1);
+    await seedSessionActor(sql, admin);
     await seedMedia(sql, "media-1");
     for (const id of ["a", "b", "c", "d", "e", "f"]) {
       await repository.create({
@@ -259,12 +261,12 @@ contract(
               siteBuildEvent({
                 reason: "publication",
                 requestedAt: 6,
-                requestedBy: editor.id,
+                requestedBy: admin.id,
                 publishedSnapshotId: "e-published",
               }),
             ],
             deletedAt: unixMilliseconds(6),
-            deletedBy: editor,
+            deletedBy: admin,
             entryId: contentEntryId("e"),
             expectedPublishedSnapshotId: contentSnapshotId("e-published"),
             expectedRevision: 1,

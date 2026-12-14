@@ -25,6 +25,7 @@ import {
   sequence,
   count,
   seedModels,
+  seedSessionActor,
   entry,
   publish,
   registerContract,
@@ -50,6 +51,8 @@ contract(
     });
     const { repository, sql } = await runtime.open({ resolveModel: resolveRoute });
     await seedModels(sql, "posts");
+    await seedSessionActor(sql, admin);
+    await seedSessionActor(sql, editor);
     const useCases = new ContentUseCases({
       listQueryLimits: runtime.listQueryLimits,
       config: config.runtime,

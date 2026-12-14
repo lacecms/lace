@@ -317,6 +317,7 @@ export class D1ConfigurationSync
       string,
       string | null,
       string | null,
+      number,
     ])[];
     const baselines = new Map(
       (
@@ -339,6 +340,7 @@ export class D1ConfigurationSync
         fingerprint,
         publicProjection,
         publicSource,
+        retained,
       ]) => ({
         draft_snapshot_count: drafts,
         entry_count: entries,
@@ -348,6 +350,7 @@ export class D1ConfigurationSync
         public_projection_hash: publicProjection,
         public_projection_source_hash: publicSource,
         published_snapshot_count: published,
+        retained_entry_count: retained,
         snapshot_fingerprint: fingerprint,
         structure_json: hasBaseline === 1 ? (baselines.get(key) ?? null) : null,
         structure_hash: structure,

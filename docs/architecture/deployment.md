@@ -182,11 +182,22 @@ Operationally important admin information: active engine version, database
 migration version, content-configuration hash/sync state, object-storage
 connectivity and latest site build status.
 
+Node polls durable Trash work. The Worker can accelerate progress through the
+existing queue and runs dedicated bounded scheduled passes even without queue
+delivery. Entry deadlines freeze at move time as UTC milliseconds, using
+24-hour days. A null policy pauses all automatic entry purges and assigns no
+deadline to moves made during the pause. Resuming uses the original dated
+deadlines, including overdue ones. Review and group result expiry progresses
+independently. Diagnostics expose sweep failures, oldest due deadline and
+correlation IDs and counts. Saved titles, draft values and confirmations stay
+out of logs.
+
 Coordinated data recovery pairs the database with its original media. The
 operator holds a maintenance window across both captures. The backup CLI
 restores into isolated empty stores on the same release and checks both before
 the operator starts the recovered installation. Retain matching project
-source, configuration and credentials separately.
+source, configuration and credentials separately. Database capture includes
+retained drafts and their media references.
 [Backup and restore](../../apps/docs/src/content/docs/en/latest/operations/index.md#back-up-and-restore)
 
 An operator can configure an independent runner for Admin-initiated backup
