@@ -43,10 +43,21 @@ async function open(options = {}) {
     )
     .run();
   const counting = countingD1(database);
+  // Entry hydration reads membership and snapshots in a separate, consistent batch.
+  const batches: ("read" | "write")[] = [];
+  const binding: D1Database = {
+    ...counting.binding,
+    async batch(statements) {
+      const results = await counting.binding.batch(statements);
+      batches.push(results.some(({ meta }) => meta.changes > 0) ? "write" : "read");
+      return results;
+    },
+  };
   return {
+    batches,
     counting,
     database,
-    repository: new D1ContentRepository(counting.binding, resolveModel, options),
+    repository: new D1ContentRepository(binding, resolveModel, options),
     scalar: async (sql: string, ...params: unknown[]) => {
       const row = await (
         params.length === 0 ? database.prepare(sql) : database.prepare(sql).bind(...params)
@@ -184,31 +195,31 @@ function publishInput(id: string, expectedRevision: number, at: number, snapshot
   };
 }
 
-test("saves a maximal draft in one batch within parameter and query budgets", async () => {
-  const { counting, database, repository, scalar } = await open();
+test("saves a maximal draft in one write batch within parameter and query budgets", async () => {
+  const { batches, counting, database, repository, scalar } = await open();
   await seedMedia(database, 200);
   const created = maximalDraft("created");
   counting.stats.queries = 0;
-  counting.stats.batches = 0;
+  batches.length = 0;
   await repository.create({
     entry: draft("post", { blocks: created.blocks }),
     mediaReferences: created.references,
     internalLinks: created.internalLinks,
   });
   expect(counting.stats.queries).toBeLessThanOrEqual(D1_QUERY_BUDGET);
-  expect(counting.stats.batches).toBe(1);
+  expect(batches).toEqual(["write", "read"]);
   expect(counting.stats.maxParameters).toBeLessThanOrEqual(D1_MAX_BOUND_PARAMETERS);
   expect(counting.stats.maxBatchStatements).toBeLessThanOrEqual(40);
   const saved = maximalDraft("saved");
   counting.stats.queries = 0;
-  counting.stats.batches = 0;
+  batches.length = 0;
   counting.stats.maxParameters = 0;
   const result = await repository.saveCompleteDraft({
     ...saveInput("post", 1, 2, saved.blocks, saved.references),
     internalLinks: saved.internalLinks,
   });
   expect(counting.stats.queries).toBeLessThanOrEqual(D1_QUERY_BUDGET);
-  expect(counting.stats.batches).toBe(1);
+  expect(batches).toEqual(["write", "read"]);
   expect(counting.stats.maxParameters).toBeLessThanOrEqual(D1_MAX_BOUND_PARAMETERS);
   expect(counting.stats.maxBatchStatements).toBeLessThanOrEqual(40);
   expect(await scalar("select count(*) from content_entry_link_references")).toBe(200);
@@ -228,10 +239,10 @@ test("saves a maximal draft in one batch within parameter and query budgets", as
     await scalar("select count(*) from content_media_references where source_key like 'saved-%'"),
   ).toBe(200);
   counting.stats.queries = 0;
-  counting.stats.batches = 0;
+  batches.length = 0;
   await repository.publish(publishInput("post", 2, 3, "post-published"));
   expect(counting.stats.queries).toBeLessThanOrEqual(D1_QUERY_BUDGET);
-  expect(counting.stats.batches).toBe(1);
+  expect(batches).toEqual(["read", "write"]);
   expect(await scalar("select count(*) from content_blocks")).toBe(400);
   expect(await scalar("select count(*) from content_entry_link_references")).toBe(400);
 });
@@ -404,7 +415,7 @@ test("the D1 adapter source imports no Node-only runtime module", async () => {
 });
 
 test("reads a full build-export page with two bounded batches", async () => {
-  const { counting, database, repository } = await open();
+  const { batches, counting, database, repository } = await open();
   await seedMedia(database, 200);
   await database.batch([
     database.prepare(
@@ -419,13 +430,15 @@ test("reads a full build-export page with two bounded batches", async () => {
       "update media set created_at = cast(substr(id, 7) as integer) + 1, created_by = 'author-' || (cast(substr(id, 7) as integer) % 101)",
     ),
   ]);
-  const reset = () =>
+  const reset = () => {
+    batches.length = 0;
     Object.assign(counting.stats, {
       batches: 0,
       queries: 0,
       maxParameters: 0,
       maxBatchStatements: 0,
     });
+  };
   // Two maximal entries (200 blocks and 200 references each) among 101 routed entries.
   for (let index = 0; index < 101; index += 1) {
     const id = `post-${String(index).padStart(3, "0")}`;
@@ -452,7 +465,7 @@ test("reads a full build-export page with two bounded batches", async () => {
       publishedBy: publisher,
     });
     expect(published.entry.published?.updatedBy).toEqual(publisher);
-    expect(counting.stats.batches).toBe(1);
+    expect(batches).toEqual(["read", "write"]);
     expect(counting.stats.queries).toBeLessThanOrEqual(D1_QUERY_BUDGET);
     expect(counting.stats.maxParameters).toBeLessThanOrEqual(D1_MAX_BOUND_PARAMETERS);
     expect(counting.stats.maxBatchStatements).toBeLessThanOrEqual(40);
@@ -638,20 +651,26 @@ test("final removal guard rejects a source published after impact preflight", as
       { sourceKey: "$fields", area: "fields", pointer: "/url", targetId: "post", delivered: true },
     ],
   });
-  let interleave = true;
-  const raced = new D1ContentRepository(
-    {
-      ...counting.binding,
-      batch: async (statements) => {
-        if (interleave) {
-          interleave = false;
-          await repository.publish(publishInput("source", 1, 3, "source-published"));
-        }
-        return counting.binding.batch(statements);
+  // Publish once after the target read, before the guarded unpublication write.
+  function publishAfterRead(input: ReturnType<typeof publishInput>) {
+    let pending = true;
+    return new D1ContentRepository(
+      {
+        ...counting.binding,
+        async batch(statements) {
+          const results = await counting.binding.batch(statements);
+          if (pending) {
+            pending = false;
+            expect(results.every(({ meta }) => meta.changes === 0)).toBe(true);
+            await repository.publish(input);
+          }
+          return results;
+        },
       },
-    },
-    resolveModel,
-  );
+      resolveModel,
+    );
+  }
+  const raced = publishAfterRead(publishInput("source", 1, 3, "source-published"));
   await expect(
     raced.unpublish({
       events: [
@@ -689,15 +708,8 @@ test("final removal guard rejects a source published after impact preflight", as
     actorId: editor.id,
     limit: 20,
   });
-  const confirmed = new D1ContentRepository(
-    {
-      ...counting.binding,
-      batch: async (statements) => {
-        await repository.publish(publishInput("another-source", 1, 5, "another-source-published"));
-        return counting.binding.batch(statements);
-      },
-    },
-    resolveModel,
+  const confirmed = publishAfterRead(
+    publishInput("another-source", 1, 5, "another-source-published"),
   );
   await expect(
     confirmed.unpublish({

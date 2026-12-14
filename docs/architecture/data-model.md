@@ -448,6 +448,34 @@ erDiagram
     text group_id PK, FK
     text entry_id PK
   }
+  %% entry-trash.ts
+  entry_trash_state {
+    integer singleton_key PK
+  }
+  %% entry-trash-reviews.ts
+  entry_trash_reviews {
+    text id PK
+  }
+  entry_trash_review_items {
+    text review_id PK, FK
+    text entry_id PK
+  }
+  entry_trash_review_sources {
+    text review_id PK, FK
+    text target_entry_id PK, FK
+    text kind PK
+    text source_entry_id PK
+    text phase PK
+  }
+  %% entry-trash-groups.ts
+  entry_trash_groups {
+    text id PK
+    text review_id FK
+  }
+  entry_trash_group_items {
+    text group_id PK, FK
+    text entry_id PK
+  }
   %% operations.ts
   mutation_guards {
     text token PK
@@ -600,6 +628,10 @@ erDiagram
   content_entry_link_references }o--|| content_snapshots : "snapshot_id"
   site_builds }o--o| content_snapshots : "published_snapshot_id"
   publication_group_items }o--|| publication_groups : "group_id"
+  entry_trash_review_items }o--|| entry_trash_reviews : "review_id"
+  entry_trash_review_sources }o--|| entry_trash_review_items : "review_id, target_entry_id"
+  entry_trash_groups }o--o| entry_trash_reviews : "review_id"
+  entry_trash_group_items }o--|| entry_trash_groups : "group_id"
   password_reset_tokens }o--|| user : "user_id"
   session }o--|| user : "user_id"
   account }o--|| user : "user_id"

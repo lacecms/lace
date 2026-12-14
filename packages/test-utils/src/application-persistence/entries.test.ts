@@ -428,7 +428,7 @@ test("runs the authorized SQLite content lifecycle with validation and isolated 
   expect(await useCases.loadPublished({ actor: admin, entryId: conflictingPost.id })).toBeNull();
   await expect(
     useCases.delete({ actor: admin, entryId: firstPost.id, expectedRevision: 1 }),
-  ).resolves.toBeUndefined();
+  ).resolves.toBe(2);
   expect(await useCases.load({ actor: admin, entryId: firstPost.id })).toBeNull();
 
   const racedPost = await useCases.create({
