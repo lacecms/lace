@@ -1,4 +1,4 @@
-import { Extension, mergeAttributes, type JSONContent, type Extensions } from "@tiptap/core";
+import { Extension, mergeAttributes, type Extensions } from "@tiptap/core";
 import Blockquote from "@tiptap/extension-blockquote";
 import Bold from "@tiptap/extension-bold";
 import BulletList from "@tiptap/extension-bullet-list";
@@ -17,6 +17,10 @@ import Strike from "@tiptap/extension-strike";
 import Text from "@tiptap/extension-text";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { isSafeUrl } from "@lacecms/content";
+import { documentPaste } from "./document-paste.js";
+import type { PasteNotice } from "./paste-source.js";
+
+export { richTextDocument } from "./rich-text-document.js";
 
 /** The placeholder of an empty paragraph, also exposed as `aria-placeholder`. */
 export const RICH_TEXT_PLACEHOLDER = "Write something…";
@@ -53,29 +57,6 @@ const SafeLink = Link.extend({
   protocols: ["http", "https", "mailto", "tel"],
 });
 
-/** Strip only editor-default absent attributes, never unsupported present values. */
-export function richTextDocument(node: JSONContent): JSONContent {
-  return {
-    ...node,
-    ...(node.content ? { content: node.content.map(richTextDocument) } : {}),
-    ...(node.marks
-      ? {
-          marks: node.marks.map((mark) => {
-            if (mark.type !== "link" || !mark.attrs) return mark;
-            return {
-              ...mark,
-              attrs: Object.fromEntries(
-                Object.entries(mark.attrs).filter(
-                  ([key, value]) => !((key === "target" || key === "rel") && value == null),
-                ),
-              ),
-            };
-          }),
-        }
-      : {}),
-  };
-}
-
 const SafeCodeBlock = CodeBlock.extend({
   addAttributes() {
     return {};
@@ -94,6 +75,7 @@ const SafeOrderedList = OrderedList.extend({
 
 /** Callbacks for editor shortcuts that open React-owned controls. */
 export interface RichTextShortcutHandlers {
+  readonly pasteNotice?: (notices: PasteNotice[]) => void;
   readonly focusToolbar: () => void;
   readonly openLink: () => void;
 }
@@ -145,6 +127,7 @@ export function richTextExtensions(
     Code,
     SafeLink,
     UndoRedo,
+    documentPaste((notices) => handlers.current.pasteNotice?.(notices)),
     Placeholder.configure({
       placeholder: ({ node }) =>
         placeholder?.current ??

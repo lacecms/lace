@@ -151,3 +151,52 @@ test("changing a prompt updates decoration and aria without content edits or his
   await waitFor(() => expect(textbox).not.toHaveAttribute("aria-placeholder"));
   expect(textbox.querySelector("[data-placeholder]")).toBeNull();
 });
+
+test("paste notices belong to one field and leave focus and errors intact", async () => {
+  const change = vi.fn();
+  const props = {
+    value: undefined,
+    onBlur: vi.fn(),
+    linkUrlMessage: LINK_URL_MESSAGE,
+    onChange: change,
+  };
+  render(
+    <>
+      <RichTextEditor {...props} id="first" invalid describedBy="error" label="First" />
+      <RichTextEditor {...props} id="second" label="Second" />
+      <RichTextEditor {...props} id="locked" label="Locked" readOnly />
+    </>,
+  );
+  const first = await screen.findByRole("textbox", { name: "First" });
+  const status = screen.getByRole("status", { name: "First paste" });
+  const mixed = '<p class="MsoNormal">Before<img src="x"></p><table><tr><td>Cell</td></tr></table>';
+  function paste(box: HTMLElement, html: string, text = "") {
+    fireEvent.paste(box, {
+      clipboardData: {
+        getData: (type: string) => (type === "text/html" ? html : text),
+        files: [],
+        types: ["text/html", "text/plain"],
+      },
+    });
+  }
+  first.focus();
+  paste(first, mixed);
+  expect(status).toHaveTextContent(
+    "Images or embedded objects were skipped. Tables were converted to text.",
+  );
+  expect(first).toHaveFocus();
+  expect(first).toHaveAttribute("aria-invalid", "true");
+  expect(first).toHaveAttribute("aria-describedby", "error");
+  expect(screen.getByRole("status", { name: "Second paste" })).toBeEmptyDOMElement();
+  paste(screen.getByRole("textbox", { name: "Locked" }), mixed);
+  expect(screen.queryByRole("status", { name: "Locked paste" })).toBeNull();
+  expect(change).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(first, { key: "Enter", keyCode: 13 });
+  expect(status).toBeEmptyDOMElement();
+  paste(first, '<p class="MsoNormal"><img src=x></p>');
+  expect(status).toHaveTextContent("Nothing could be pasted.");
+  paste(first, '<p class="MsoNormal"></p>', "Notes");
+  expect(status).toHaveTextContent("Pasted as plain text.");
+  paste(first, '<p class="MsoNormal" style="color:red">Clean</p>');
+  expect(status).toBeEmptyDOMElement();
+});

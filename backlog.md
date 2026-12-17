@@ -48,12 +48,6 @@ See [owner decisions](docs/archive/extensibility-roadmap.md#5-owner-decisions-20
   Storage, range delivery, upload limits and device testing for uploaded
   files remain open design questions.
 
-- **Word/Google Docs paste cleanup (deferred from CE8/B1):** normalize source
-  markup into supported rich text, preserve meaningful text/lists/links and
-  remove unsupported styling and unsafe attributes. Define loss handling and
-  test representative clipboard samples. Document-file import, tables and
-  image import are separate scope decisions, not implied by this item.
-
 - **Conditional logic beyond siblings.** [Conditional fields](openspec/specs/conditional-fields/spec.md)
   already support sibling select and boolean controllers in models, groups,
   grouped list items and block data. Hidden values retain draft validation

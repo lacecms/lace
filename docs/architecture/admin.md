@@ -144,8 +144,9 @@ fields, media lists and blocks have their own `admin-draft-editor-*` capabilitie
   materializes absent values or blocks an otherwise valid draft save.
 - The Tiptap schema declares only allowlisted attributes, so every document
   the editor produces passes the shared validator; rendering derives
-  `noopener noreferrer` instead of storing it. Paste follows the shared safe
-  document rules, with no dedicated Word or Google Docs cleanup
+  `noopener noreferrer` instead of storing it. Every editable rich-text field
+  uses the same paste cleanup for recognized Word and Google Docs HTML.
+  All paste follows the [§11 document and URL rules](rendering.md#rich-text)
   ([ADR 0014](../adr/0014-expanded-rich-text-format.md)).
 - A focused summary links every validation problem to its control; server
   JSON Pointers, including deep rich-text paths, map to the same locations,

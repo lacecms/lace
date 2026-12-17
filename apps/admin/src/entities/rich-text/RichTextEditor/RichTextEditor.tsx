@@ -2,12 +2,20 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { RichTextBubbleMenu } from "../RichTextBubbleMenu/index.js";
 import { RichTextToolbar } from "../RichTextToolbar/index.js";
+import type { PasteNotice } from "../paste-source.js";
 import {
   RICH_TEXT_PLACEHOLDER,
   richTextExtensions,
   richTextDocument,
   type RichTextShortcutHandlers,
 } from "../rich-text-extensions.js";
+
+const pasteMessages: Record<PasteNotice, string> = {
+  table: "Tables were converted to text.",
+  object: "Images or embedded objects were skipped.",
+  plain: "Pasted as plain text.",
+  rejected: "Nothing could be pasted.",
+};
 
 const surfaceClass =
   "grid gap-2 rounded-lg border border-input bg-background p-2 has-[[aria-invalid=true]]:border-destructive";
@@ -71,10 +79,13 @@ export function RichTextEditor({
   readonly value: unknown;
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
+  const [pasteStatus, setPasteStatus] = useState("");
   const focusToolbar = useRef<(() => void) | undefined>(undefined);
   const handlers = useRef<RichTextShortcutHandlers>({
     focusToolbar: () => focusToolbar.current?.(),
     openLink: () => setLinkOpen(true),
+    pasteNotice: (notices) =>
+      setPasteStatus(notices.map((reason) => pasteMessages[reason]).join(" ")),
   });
   const prompt = useRef(placeholder);
   prompt.current = placeholder;
@@ -87,7 +98,10 @@ export function RichTextEditor({
     extensions,
     immediatelyRender: false,
     onBlur,
-    onUpdate: ({ editor: updated }) => onChange(richTextDocument(updated.getJSON())),
+    onUpdate: ({ editor: updated }) => {
+      setPasteStatus("");
+      onChange(richTextDocument(updated.getJSON()));
+    },
   });
   useEffect(() => {
     if (editor && !editor.isDestroyed)
@@ -124,6 +138,15 @@ export function RichTextEditor({
         </>
       )}
       <EditorContent editor={editor} />
+      {!readOnly && (
+        <div
+          role="status"
+          aria-label={`${label} paste`}
+          className="text-sm text-muted-foreground empty:sr-only"
+        >
+          {pasteStatus}
+        </div>
+      )}
     </div>
   );
 }
