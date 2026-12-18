@@ -6,10 +6,11 @@ import {
   registerContract,
   resolveRoute,
   seedModels,
+  seedUser,
   type RepositoryContractCase,
   type RepositoryContractRuntime,
 } from "../shared.js";
-import { unixMilliseconds } from "@lacecms/domain";
+import { actorId, unixMilliseconds } from "@lacecms/domain";
 import { beginPreview, openPreview, previewOutput } from "../preview/fixtures.js";
 import { lifecycleState } from "./fixtures.js";
 import { retain } from "./trash-fixture.js";
@@ -364,9 +365,24 @@ contract(
     expect(await reopen().publicationSchedules.load(target.id)).toEqual(pending);
     expect(await repository.loadPublic("/")).toEqual(before.public);
     expect(await repository.exportBuildContentPage({ limit: 10 })).toEqual(before.build);
-    await repository.publish(publish(target.id, 2, 205));
-    await sql.run(`update entry_publication_schedules set state='published', process_at=null, notify_at=null,
-    completed_at=205,updated_at=205,revision=2,target_version=2`);
+    await seedUser(sql, "admin-second", "Scheduler", "scheduler@lace.test", "admin");
+    const lease = (await schedules.claim("second", 205))!;
+    const saved = (await repository.load({ entryId: target.id }))!;
+    expect(
+      await schedules.publish(
+        lease,
+        {
+          entry: saved,
+          command: {
+            ...publish(target.id, 2, 205),
+            publishedBy: { id: actorId("admin-second"), role: "admin" },
+          },
+          structureHash: "structure",
+          projectionHash: "projection",
+        },
+        { now: () => unixMilliseconds(205) },
+      ),
+    ).toBe("published");
     const receipt = await schedules.load(target.id);
     await repository.saveCompleteDraft(save(target.id, 2, 210));
     await repository.publish(publish(target.id, 3, 220));

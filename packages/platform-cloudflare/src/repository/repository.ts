@@ -182,7 +182,15 @@ export class D1ContentRepository
       resolveModel,
       options.resolveTrashModel,
     );
-    this.publicationSchedules = new SqlPublicationSchedules(sql.all);
+    this.publicationSchedules = new SqlPublicationSchedules(
+      sql.all,
+      async (plan, now) => {
+        const result = await executeWritePlan(database, plan, now, options.beforeMutation);
+        if (result.committedOutboxWork) options.onOutboxWork?.();
+        return result;
+      },
+      options.nextId ?? (() => crypto.randomUUID()),
+    );
     this.publicationGroups = new SqlPublicationGroups(
       sql,
       async (plan, now) => {

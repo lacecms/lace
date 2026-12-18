@@ -1,3 +1,4 @@
+import { cancelPendingSchedule } from "./schedule-cancellation.js";
 import { invalidatePreviews } from "../write-plan/preview-invalidation.js";
 import { withPublishedProjection } from "@lacecms/application";
 import type { PublishContentEntryCommand } from "@lacecms/application";
@@ -84,6 +85,17 @@ export function publishWritePlan(
   entry: ContentEntry,
   committed: ContentEntry,
   eventIds: readonly string[],
+) {
+  return publicationPlan(input, entry, committed, eventIds, "immediate");
+}
+
+/** Only the scheduled wrapper may substitute an atomic appointment receipt. */
+export function publicationPlan(
+  input: PublishContentEntryCommand,
+  entry: ContentEntry,
+  committed: ContentEntry,
+  eventIds: readonly string[],
+  origin: "scheduled" | "immediate",
 ): WritePlan<PublicationGuardMiss> {
   const observed = entry.draft.revision === input.expectedRevision;
   const path = observed ? contentPublicPath(entry.model, entry.draft.slug) : undefined;
@@ -250,7 +262,7 @@ export function publishWritePlan(
       s.push(
         invalidatePreviews("entry", input.entryId, input.publishedAt, condition),
         publicStateIncrementStatement(condition, input.publishedAt),
-        ...publicationBuildStatements(input.events, eventIds, condition),
+        ...publicationBuildStatements(input.events, eventIds, condition, origin === "scheduled"),
       );
       if (idem !== undefined) {
         const expired = deleteExpiredIdempotencyRecordStatement(
@@ -275,6 +287,8 @@ export function publishWritePlan(
           },
         );
       }
+      if (origin === "immediate")
+        s.push(cancelPendingSchedule(entry.id, "published", input.publishedAt, condition));
       const superseded = deleteSupersededSnapshotsStatement(
         entry.id,
         entry.draft.id,

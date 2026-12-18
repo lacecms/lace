@@ -12,7 +12,7 @@ narrow, and use cases depend only on the capabilities they call.
 | --- | --- |
 | `infrastructure` | `ObjectStorage` (put, get as `AsyncIterable<Uint8Array>`, delete, read URL), `Cache`, `Clock`, `IdGenerator`, `OperationalLogger` |
 | `content` | `ContentEntryReadPort`, `ContentEntryCommandPort`, `PublicContentReadPort` (public reads and paged build export) |
-| `publication-schedules` | Active-entry lookup, guarded pending writes and bounded read-only discovery. Intake and execution remain disabled in the storage phase. |
+| `publication-schedules`, `schedule-commands` | Private metadata, bounded discovery, session management and leased processing of one appointment. Production intake and automatic execution remain disabled. |
 | Trash ports | Retained reads and guarded moves, restores, purges, reviews, group admission and leased progress |
 | `links` | `ContentLinkReadPort` (URL link targets, usage and impact) |
 | `references` | `ContentReferenceReadPort` (route-independent target discovery and direct impact) |
@@ -163,7 +163,11 @@ never on the critical path to the first production deployment.
 ## 16. Database portability and D1 constraints
 
 Both stores guard schedule writes by active membership and observed version
-or absence in one statement. Separate indexes order pending processing,
+or absence in the admission statement. A claim increments the attempt and
+lease generation together. Settlement checks the live generation and the
+scheduler's current account. A SQLite transaction or D1 batch includes the
+public mutation and the required receipt write. Lost acknowledgements require
+a durable state check before retrying. Separate indexes order pending processing,
 notification and requested times and completed results, each with appointment
 ID as a tie-breaker. Discovery checks lease expiry without claiming work.
 

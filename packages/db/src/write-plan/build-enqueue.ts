@@ -20,8 +20,9 @@ export function publicationBuildStatements(
   events: readonly OutboxEventRequest[],
   eventIds: readonly string[],
   guard: WritePlanGuard,
+  requireEnqueue = false,
 ): readonly WritePlanStatement[] {
-  const statements = enqueueRequests(events, eventIds, guard);
+  const statements = enqueueRequests(events, eventIds, guard, requireEnqueue);
   return statements.some((statement) => statement.slot === "queue")
     ? statements
     : [

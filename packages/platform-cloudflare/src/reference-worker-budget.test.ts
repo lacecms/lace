@@ -9,6 +9,7 @@ import {
   D1_QUERY_BUDGET,
 } from "./d1/database.js";
 import type { D1Database } from "./d1/database.js";
+import { measureScheduledPublication } from "./test-support/schedule-budget.js";
 import { measurePublicationGroup } from "./test-support/publication-budget.js";
 import { countingD1 } from "./test-support/d1-test-harness.js";
 import { createWorkerFixture, origin } from "./test-support/worker-harness.js";
@@ -93,8 +94,9 @@ test("complete Worker reference invocations stay inside the D1 statement and bin
   onTestFinished(async () => {
     for (const cleanup of cleanups.reverse()) await cleanup();
   });
+  const config = await makeConfig();
   const fixture = await createWorkerFixture(createCloudflareWorker, cleanups, {
-    config: await makeConfig(),
+    config,
   });
   await fixture.signIn();
   const db = fixture.local.database;
@@ -355,6 +357,14 @@ test("complete Worker reference invocations stay inside the D1 statement and bin
     201,
   );
   await measurePublicationGroup(fixture, string(bulk.id));
+  const scheduled = await invoke(
+    "mixed-schedule-setup",
+    create,
+    "POST",
+    { ...mixed, slug: "schedule-mixed" },
+    201,
+  );
+  await measureScheduledPublication(db, config.runtime, string(scheduled.id));
   const plans = new Set<string>();
   for (const [sql, params] of samples) {
     const explained = await db

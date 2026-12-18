@@ -138,7 +138,11 @@ function harness(
   });
   const publish = (expectedRevision = 3) =>
     cases.publish({ actor, entryId: contentEntryId("entry-1"), expectedRevision });
-  return { commands, publish };
+  return {
+    commands,
+    publish,
+    schedule: (revision?: number) => cases.prepareScheduledPublication(actor, entry.id, revision),
+  };
 }
 
 function issueOf(error: unknown) {
@@ -194,6 +198,34 @@ const galleryDraft = () =>
   });
 
 describe("conditional publication", () => {
+  it.each(["notes", "works"])("observes the saved revision before preparing %s", async (key) => {
+    const { schedule, commands } = harness(
+      draftOf({ fields: key === "works" ? { hasCta: false } : {} }),
+      key,
+    );
+    expect(await schedule(2)).toMatchObject({ kind: "conflict", observed: { revision: 3 } });
+    const result = await schedule(3);
+    expect(result).toMatchObject({
+      kind: "ready",
+      observed: {
+        revision: 3,
+        draftId: "draft-1",
+        modelKey: key,
+        structureHash: expect.any(String),
+        projectionHash: expect.any(String),
+      },
+    });
+    if (result.kind === "ready")
+      expect(Boolean(result.prepared.command.projection)).toBe(key === "works");
+    expect(commands).toEqual([]);
+  });
+  it("retains validation evidence for an invalid saved draft", async () => {
+    expect(await harness(draftOf({ fields: { hasCta: true } })).schedule()).toMatchObject({
+      kind: "invalid",
+      reason: "invalid_draft",
+      observed: { draftId: "draft-1", revision: 3 },
+    });
+  });
   it("publishes the projection of fields, every block and their references", async () => {
     const draft = galleryDraft();
     const { commands, publish } = harness(draft, "works", {

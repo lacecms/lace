@@ -12,7 +12,7 @@ publication of the latest saved draft.
 | Session | OpenSpec change | Depends on | Status | Exit criterion |
 | --- | --- | --- | --- | --- |
 | [SP1](#sp1) | [add-scheduled-publication](../openspec/changes/archive/2026-12-18-add-scheduled-publication/proposal.md) | — | Archived | Both stores persist and retrieve schedule metadata without public effects. |
-| [SP2](#sp2) | `add-scheduled-publication-use-cases` | SP1 | Planned | A controlled clock and competing writers demonstrate one safe publication. |
+| [SP2](#sp2) | [add-scheduled-publication-use-cases](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/proposal.md) | SP1 | Archived | A controlled clock and competing writers demonstrate one safe publication. |
 | [SP3](#sp3) | `add-publication-schedule-api` | SP2 | Planned | Session clients can manage and list schedules against both stores. |
 | [SP4](#sp4) | `add-scheduled-publication-runtime` | SP2 | Planned | Both deployments run due work without a client and recover after interruption. |
 | [SP5](#sp5) | `add-publication-schedule-editor` | SP3 | Planned | Readers see the appointment and publishers can manage it in the editor. |
@@ -24,7 +24,7 @@ verifies the integrated feature. Leave production scheduling intake unavailable
 until the corresponding executor is configured and the deployment is ready.
 
 Use one just-in-time proposal per session under [AGENTS.md](../AGENTS.md).
-SP1 is archived. Suggested future names reserve no change directories.
+SP1 and SP2 are archived. Suggested future names reserve no change directories.
 Update each row and its link on proposal and archive. Apply and archive require separate explicit requests. Each session
 includes focused tests, documentation for the behavior it introduces, root
 typecheck, Oxlint and Oxfmt checks and strict validation of that change. Record
@@ -72,8 +72,7 @@ SQLite and local D1 advanced to [0009](database-migrations.md#scheduled-publicat
 and retained seeded work on repeat. Shared contracts covered active membership,
 competing writers, detached reads, four indexed orders, rollback, physical
 deletion and preservation of public and preview data. No intake or executor
-is enabled. Next propose SP2 separately for admission, lifecycle guards and
-atomic publication.
+is enabled in SP1.
 
 ## SP2
 
@@ -119,6 +118,12 @@ draft-only and grouped Trash and failures at the last statement.
 | Duplicate delivery after success | the processor stops after committing a routed or route-less publication and delivery repeats | the stored result remains stable with one public version increment and one logical build request |
 | Trash rollback | a move fails after schedule cancellation inside the write | both entry membership and the pending appointment retain their original values |
 | Build fails after publication | the deployment fails after a successful publication | the schedule remains published with its original receipt and no repeat publication occurs |
+
+**[SP2 verification](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/verification.md).**
+Application commands and the single-appointment processor passed local SQLite
+and D1 contracts. Production intake and automatic processing remain disabled.
+The Trash retry and purge fixture reached 50 D1 statements. SP4 must account
+for this path when adding discovery.
 
 ## SP3
 

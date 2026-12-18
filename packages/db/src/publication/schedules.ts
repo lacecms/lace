@@ -1,6 +1,6 @@
 import {
-  isPublicationSchedule,
   scheduleCandidateLimit,
+  type Clock,
   type PublicationScheduleDiscoveryPort,
   newPublicationSchedule,
   type PublicationSchedule,
@@ -9,40 +9,25 @@ import {
   type ScheduleWriteResult,
   type StorePublicationSchedule,
 } from "@lacecms/application";
+import { ownedSchedule, settleCandidate, exhaustSchedule } from "./schedule-settlement.js";
+import { scheduledPlan } from "./schedule-publication.js";
+import type {
+  ScheduleProcessingPort,
+  ScheduleObservation,
+  ScheduleProgress,
+  ScheduleCandidateFailure,
+  ScheduleLease,
+  ScheduleManagementPort,
+  ScheduleDecision,
+  CancelAppointment,
+  PreparedPublication,
+} from "@lacecms/application";
+import { inspection, inspected, managementPlan } from "./schedule-management.js";
+import type { ExecuteWritePlan } from "../write-plan/plan.js";
 import type { ContentReadSql } from "../reads/content-reader.js";
 import { activeEntrySql } from "../shared/entry-membership.js";
-import { failure } from "../shared/failures.js";
+import { scheduleValue } from "./schedule-row.js";
 import { sqliteWriteError } from "../shared/write-errors.js";
-
-function scheduleValue(row: Record<string, unknown>): PublicationSchedule {
-  const value = {
-    entryId: row.entry_id,
-    scheduleId: row.schedule_id,
-    version: row.version,
-    schedulerId: row.scheduler_id,
-    requestedAt: row.requested_at,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    command: {
-      operation: row.operation,
-      actorId: row.actor_id,
-      requestKey: row.request_key,
-      inputDigest: row.input_digest,
-    },
-    state: row.state,
-    processAt: row.process_at,
-    notifyAt: row.notify_at,
-    attempts: row.attempts,
-    leaseGeneration: row.lease_generation,
-    leaseUntil: row.lease_until,
-    completedAt: row.completed_at,
-    revision: row.revision,
-    targetVersion: row.target_version,
-    reason: row.reason,
-  };
-  if (!isPublicationSchedule(value)) failure("Invalid stored publication schedule.");
-  return value;
-}
 
 const create = `insert into entry_publication_schedules
   (schedule_id, version, scheduler_id, requested_at, created_at, updated_at, operation, actor_id,
@@ -66,9 +51,140 @@ export class SqlPublicationSchedules
   implements
     PublicationScheduleReadPort,
     PublicationScheduleWritePort,
+    ScheduleManagementPort,
+    ScheduleProcessingPort,
     PublicationScheduleDiscoveryPort
 {
-  public constructor(private readonly query: ContentReadSql["all"]) {}
+  public constructor(
+    private readonly query: ContentReadSql["all"],
+    private readonly execute: ExecuteWritePlan,
+    private readonly nextId: () => string,
+  ) {}
+
+  public async claim(scheduleId: string, now: number): Promise<ScheduleLease | null> {
+    const [row] = await this.query<Record<string, unknown>>(
+      `update entry_publication_schedules set attempts=attempts+1,lease_generation=lease_generation+1,lease_until=?,updated_at=?
+       where schedule_id=? and state='pending' and attempts<5 and requested_at<=? and process_at<=?
+       and (lease_until is null or lease_until<=?) and exists(select 1 from content_entries e where e.id=entry_id and ${activeEntrySql("e")})
+       returning *`,
+      now + 60_000,
+      now,
+      scheduleId,
+      now,
+      now,
+      now,
+    );
+    if (!row) return null;
+    const claim = scheduleValue(row);
+    if (claim.state !== "pending" || claim.leaseUntil === null)
+      throw Error("Invalid schedule lease");
+    return { ...claim, leaseUntil: claim.leaseUntil };
+  }
+
+  private async transition(
+    statement: import("../write-plan/plan.js").WritePlanSql,
+  ): Promise<ScheduleProgress> {
+    const [row] = await this.query<{ state: PublicationSchedule["state"] }>(
+      statement.sql,
+      ...statement.params,
+    );
+    return row?.state ?? "skipped";
+  }
+
+  public recover(scheduleId: string, now: number) {
+    return this.transition(
+      exhaustSchedule(now, this.nextId(), {
+        sql: `schedule_id=? and state='pending' and (lease_until is null or lease_until<=?) and process_at<=? and requested_at<=?
+      and exists(select 1 from content_entries e where e.id=entry_id and ${activeEntrySql("e")})`,
+        params: [scheduleId, now, now, now],
+      }),
+    );
+  }
+
+  public retry(lease: ScheduleLease, now: number) {
+    const guard = ownedSchedule(lease, now);
+    if (lease.attempts >= 5) return this.transition(exhaustSchedule(now, this.nextId(), guard));
+    return this.transition({
+      sql: `update entry_publication_schedules set process_at=?+60000*(1 << (attempts-1)),updated_at=?,lease_until=null
+      where attempts<5 and ${guard.sql} returning state`,
+      params: [now, now, ...guard.params],
+    });
+  }
+
+  public async settle(
+    lease: ScheduleLease,
+    observed: ScheduleObservation,
+    reason: ScheduleCandidateFailure | null,
+    clock: Clock,
+  ) {
+    const state = await this.transition(
+      settleCandidate(lease, observed, reason, clock.now(), this.nextId()),
+    );
+    return state === "skipped" ? this.retry(lease, clock.now()) : state;
+  }
+
+  public async publish(
+    lease: ScheduleLease,
+    prepared: PreparedPublication,
+    clock: Clock,
+  ): Promise<ScheduleProgress> {
+    const now = clock.now();
+    const result = await this.execute(
+      scheduledPlan(lease, prepared, now, this.nextId(), this.nextId()),
+      now,
+    );
+    if (result.kind === "committed") return "published";
+    const { entry, structureHash, projectionHash } = prepared;
+    return this.settle(
+      lease,
+      {
+        draftId: entry.draft.id,
+        revision: entry.draft.revision,
+        modelKey: entry.model.key,
+        structureHash,
+        projectionHash,
+      },
+      result.reason,
+      clock,
+    );
+  }
+
+  public async inspect(entryId: string, actorId: string) {
+    const read = inspection(entryId, actorId);
+    const [row] = await this.query<Record<string, unknown>>(read.sql, ...read.params);
+    return inspected(row!);
+  }
+  public async admit(
+    input: StorePublicationSchedule,
+    prepared: PreparedPublication,
+  ): Promise<ScheduleDecision> {
+    const { entry, command } = prepared;
+    if (
+      input.requestedAt <= input.now ||
+      input.entryId !== entry.id ||
+      command.entryId !== entry.id ||
+      command.publishedBy.id !== input.command.actorId ||
+      command.idempotency
+    )
+      return { kind: "invalid", reason: "input" };
+    return this.manage(input, prepared);
+  }
+  public async cancel(input: CancelAppointment): Promise<ScheduleDecision> {
+    if (!input.expectedVersion || !input.version || input.version === input.expectedVersion)
+      return { kind: "conflict" };
+    return this.manage(input);
+  }
+  private async manage(
+    input: StorePublicationSchedule | CancelAppointment,
+    prepared?: PreparedPublication,
+  ): Promise<ScheduleDecision> {
+    const result = await this.execute(managementPlan(input, prepared), input.now);
+    if (result.kind === "rejected") return result.reason;
+    return {
+      kind: "accepted",
+      schedule: scheduleValue(result.slots.schedule![0] as Record<string, unknown>),
+    };
+  }
 
   public async load(entryId: string): Promise<PublicationSchedule | null> {
     const [row] = await this.query<Record<string, unknown>>(

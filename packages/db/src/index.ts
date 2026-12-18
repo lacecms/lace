@@ -107,7 +107,12 @@ export { referenceTargetsQuery } from "./links/reference-targets.js";
 export type { InvalidReferenceRow } from "./links/reference-targets.js";
 export * from "./publication/projection.js";
 export * from "./publication/idempotency.js";
-export * from "./publication/write-plan.js";
+export {
+  publicationGuardResult,
+  publicationResultEntry,
+  publishWritePlan,
+  type PublicationGuardMiss,
+} from "./publication/write-plan.js";
 export {
   deleteEntryWritePlan,
   removalGuardResult,

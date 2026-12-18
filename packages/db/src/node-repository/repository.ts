@@ -170,7 +170,11 @@ export class NodeContentRepository
       resolveModel,
       options.resolveTrashModel,
     );
-    this.publicationSchedules = new SqlPublicationSchedules(sql.all);
+    this.publicationSchedules = new SqlPublicationSchedules(
+      sql.all,
+      async (plan) => executeWritePlan(connection, plan, options.beforeMutation),
+      options.nextId ?? randomUUID,
+    );
     this.publicationGroups = new SqlPublicationGroups(
       sql,
       async (plan) => executeWritePlan(connection, plan, options.beforeMutation),
