@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import { field } from "@lacecms/content";
+import { expect, test, type Page, type Locator } from "@playwright/test";
+import { field, validateRichTextDocument } from "@lacecms/content";
+import { docsSample, tableSample, wordSample } from "../src/entities/rich-text/paste-samples.js";
 import { itemAction, openAllItems } from "./support/list-items.js";
 import { sessionPath, sessionSummary } from "./support/session.js";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -22,7 +23,7 @@ const expanded: import("@tiptap/core").JSONContent = {
     },
   ],
 };
-async function mock(page: Page, role: "admin" | "viewer" = "admin") {
+async function mock(page: Page, role: "admin" | "viewer" = "admin", includeIntro = false) {
   const list = field.list({
     label: "Sections",
     item: field.group({ fields: { body: field.richText({ label: "Body" }) } }),
@@ -32,7 +33,10 @@ async function mock(page: Page, role: "admin" | "viewer" = "admin") {
     kind: "collection",
     route: "/posts/:slug",
     version: 1,
-    fields: { sections: list },
+    fields: {
+      sections: list,
+      ...(includeIntro ? { intro: field.richText({ label: "Intro" }) } : {}),
+    },
     blocks: ["richText"],
     blockDefinitions: [
       { type: "richText", label: "Rich text", version: 1, fields: { sections: list } },
@@ -53,6 +57,7 @@ async function mock(page: Page, role: "admin" | "viewer" = "admin") {
       updatedAt: "2026-10-13T00:00:00.000Z",
       updatedBy: { id: "admin-1", role: "admin" },
       fields: {
+        ...(includeIntro ? { intro: expanded } : {}),
         sections: [
           { body: expanded },
           {
@@ -211,6 +216,8 @@ test("viewers preserve expanded content and cannot open formatting controls", as
   await openAllItems(page);
   const body = page.locator('[id^="field-fields-"][role="textbox"]').first();
   await expect(body).toHaveAttribute("contenteditable", "false");
+  await paste(body, wordSample);
+  await expect(body.locator("ol")).toHaveCount(0);
   await expect(body.locator("h4")).toHaveText("Fourth heading");
   await body.focus();
   await page.keyboard.press("ControlOrMeta+k");
@@ -308,4 +315,117 @@ test("revision conflicts retain expanded local content until explicit reload", a
   await page.getByRole("button", { name: "Reload server draft" }).click();
   await expect(body).not.toContainText(" local");
   await expect(body.locator("h4")).toHaveText("Fourth heading");
+});
+
+async function paste(target: Locator, sample: { html: string; text: string }) {
+  await target.evaluate((element, { html, text }) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/html", html);
+    if (text) clipboardData.setData("text/plain", text);
+    element.dispatchEvent(
+      new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData }),
+    );
+  }, sample);
+}
+
+test("Docs paste in model, nested and block fields saves identical structured results", async ({
+  page,
+}) => {
+  const state = await mock(page, "admin", true);
+  await page.goto("/admin/content/posts/entry-1");
+  await openAllItems(page);
+  const fields = [
+    page.getByRole("textbox", { name: "Intro", exact: true }),
+    page.locator('[id^="field-fields-"][role="textbox"][aria-label="Body"]').first(),
+    page.getByRole("article").getByRole("textbox", { name: "Body" }),
+  ];
+  for (const field of fields) {
+    await field.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await paste(field, docsSample);
+    await expect(field.locator("ol > li > ul > li")).toHaveText("Child");
+    await expect(field.locator("strong")).toHaveText("world");
+    await expect(field.locator("a")).toHaveAttribute("href", "/guide");
+  }
+  expect(state.saves).toHaveLength(0);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Saved revision 2")).toBeVisible();
+  expect(state.saves).toHaveLength(1);
+  const draft = state.current().draft;
+  for (const value of [
+    draft.fields.intro,
+    draft.fields.sections[0]!.body,
+    draft.blocks[0]!.data.sections[0]!.body,
+  ]) {
+    expect(validateRichTextDocument(value)).toEqual(docsSample.expected);
+  }
+  await page.reload();
+  await openAllItems(page);
+  for (const field of fields) await expect(field.locator("h2")).toHaveText("Notes");
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+});
+
+test("Word paste is isolated in history and survives a save conflict", async ({ page }) => {
+  const state = await mock(page);
+  await page.goto("/admin/content/posts/entry-1");
+  await openAllItems(page);
+  const body = page.locator('[id^="field-fields-"][role="textbox"]').nth(1);
+  await body.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" typed");
+  await page.keyboard.press("ControlOrMeta+a");
+  await paste(body, wordSample);
+  await expect(body.locator("ol > li")).toHaveCount(2);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(body).toHaveText("Second typed");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(body.locator("ol > li > ul > li")).toHaveText("Child");
+  expect(state.saves).toHaveLength(0);
+  state.reject();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("alert")).toContainText("Draft changed elsewhere");
+  await expect(body.locator("h2")).toHaveText("Notes");
+  expect(state.saves[0]).toMatchObject({
+    expectedRevision: 1,
+    fields: { sections: [{}, { body: wordSample.expected }] },
+  });
+  expect(state.current().draft.revision).toBe(1);
+});
+
+test("loss feedback keeps focus and unusable input keeps the selection without loading resources", async ({
+  page,
+}) => {
+  const state = await mock(page, "admin", true);
+  const requests: string[] = [];
+  await page.route("https://invalid.example/**", (route) => {
+    requests.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto("/admin/content/posts/entry-1");
+  const intro = page.getByRole("textbox", { name: "Intro", exact: true });
+  const status = page.getByRole("status", { name: "Intro paste" });
+  await intro.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  const selected = () => page.evaluate(() => window.getSelection()?.toString());
+  const before = await selected();
+  expect(before).toContain("Fourth heading");
+  const html =
+    '<p class="MsoNormal"><img src="https://invalid.example/x"><iframe src="https://invalid.example/frame"></iframe></p>';
+  await paste(intro, { html, text: "" });
+  await expect(status).toContainText("Nothing could be pasted");
+  expect(await selected()).toEqual(before);
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
+  await paste(intro, { html, text: "<b>Notes</b>" });
+  await expect(intro).toHaveText("<b>Notes</b>");
+  await expect(status).toContainText("Pasted as plain text");
+  await page.keyboard.press("ControlOrMeta+a");
+  await paste(intro, tableSample);
+  await expect(status).toContainText(
+    "Tables were converted to text. Images or embedded objects were skipped.",
+  );
+  await expect(intro).toBeFocused();
+  await expect(intro.locator("table,img,object,iframe")).toHaveCount(0);
+  await expect(intro.locator("p")).toHaveText(["Before", "AB", "CD", "After"]);
+  expect(requests).toEqual([]);
+  expect(state.saves).toEqual([]);
 });

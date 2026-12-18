@@ -56,9 +56,23 @@ an error and changes nothing. Rich-text links are typed URLs; to link to
 another entry so the link follows its slug, use a URL field with
 [CMS entry](../../content-modeling/links/).
 
-Pasted content is converted to the supported structure. Formatting, tables and
-HTML the editor does not support are dropped, so expect to tidy text pasted
-from Word or Google Docs.
+### Paste from Word or Google Docs
+
+Copy the passage and paste it into any editable rich-text field. When Lace
+recognizes the source, it keeps supported headings, paragraphs, lists,
+emphasis and safe links. Fonts, colors and page layout are removed. Check
+numbering after pasting. If Lace cannot identify a list marker reliably,
+it keeps the paragraph text. If the clipboard lacks source information,
+ordinary rich-text paste applies.
+
+Table rows become paragraphs with a line break between cells. Lace skips
+images and embedded objects. A message next to the field explains these
+changes. Add images separately through the media library.
+
+If the formatted content cannot be inserted, Lace tries plain text and tells
+you when it does. If neither works, your selection stays intact. Use **Undo**
+once to reverse a paste. You can also paste without formatting, or paste
+plain text into a code block. Save the draft when you are ready.
 
 ## Upload and describe media
 
