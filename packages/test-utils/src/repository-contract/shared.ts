@@ -6,6 +6,9 @@ import {
   siteBuildEvent,
 } from "@lacecms/application";
 import type {
+  PublicationScheduleDiscoveryPort,
+  PublicationScheduleReadPort,
+  PublicationScheduleWritePort,
   ListQueryLimits,
   PreviewReadPort,
   PreviewCommandPort,
@@ -74,6 +77,9 @@ export type ContractRepository = ContentLinkReadPort &
   SiteBuildCommandPort &
   SiteBuildDispatchPort &
   SiteBuildReadPort & {
+    readonly publicationSchedules: PublicationScheduleReadPort &
+      PublicationScheduleWritePort &
+      PublicationScheduleDiscoveryPort;
     readonly publicationGroups: import("@lacecms/application").PublicationGroupPort;
     readonly trashGroups: TrashReviewPort &
       TrashGroupReadPort & {

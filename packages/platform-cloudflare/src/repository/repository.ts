@@ -1,4 +1,4 @@
-import { SqlPublicationGroups, SqlTrashGroups } from "@lacecms/db";
+import { SqlPublicationSchedules, SqlPublicationGroups, SqlTrashGroups } from "@lacecms/db";
 declare const crypto: { randomUUID(): string };
 import { SqlPreviewRepository } from "@lacecms/db";
 import { executeWritePlan } from "./write-plan.js";
@@ -158,6 +158,7 @@ export class D1ContentRepository
   private readonly siteBuilds: D1SiteBuilds;
 
   private readonly reader: SqlContentReader;
+  public readonly publicationSchedules: SqlPublicationSchedules;
   public readonly publicationGroups: SqlPublicationGroups;
   public readonly trashGroups: SqlTrashGroups;
   public readonly preview: SqlPreviewRepository;
@@ -181,6 +182,7 @@ export class D1ContentRepository
       resolveModel,
       options.resolveTrashModel,
     );
+    this.publicationSchedules = new SqlPublicationSchedules(sql.all);
     this.publicationGroups = new SqlPublicationGroups(
       sql,
       async (plan, now) => {

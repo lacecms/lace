@@ -19,6 +19,7 @@ export * from "./schema/ledger.js";
 export * from "./schema/content.js";
 export * from "./schema/publication.js";
 export * from "./schema/publication-groups.js";
+export * from "./schema/publication-schedules.js";
 export * from "./schema/entry-trash.js";
 export * from "./schema/entry-trash-reviews.js";
 export * from "./schema/entry-trash-groups.js";
@@ -139,4 +140,5 @@ export type {
   WritePlanStatement,
 } from "./write-plan/plan.js";
 
+export { SqlPublicationSchedules } from "./publication/schedules.js";
 export { SqlPublicationGroups } from "./publication/group-repository.js";

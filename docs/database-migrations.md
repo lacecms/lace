@@ -85,6 +85,32 @@ for coordinated deployment and recovery. Old readers can expose retained
 entries. Keep matching consumers and maintenance during drain, prefer a
 forward fix and never run an old binary against a live Trash store.
 
+## Scheduled publication metadata
+
+For builds that include `0009_publication_schedules.sql`, the shared chain
+adds one step after 0008. It creates `entry_publication_schedules`, a unique
+appointment ID and four indexes for processing, notification and list order.
+The table starts empty. No draft, publication, preview, route or work item
+needs backfill. This storage phase enables neither intake nor execution
+([ADR 0037](adr/0037-scheduled-publication.md)).
+
+1. Pause writes, drain the API, consumers, maintenance and dispatchers, then
+   take a coordinated, verified backup of the database and original objects.
+   Retain the matching release and configuration.
+2. Apply the forward chain with the matching migration tool. On a populated
+   0008 database expect one new Node ledger timestamp (`1797612650421`) or
+   D1 migration name (`0009_publication_schedules.sql`). A repeat adds zero.
+   Verify foreign keys, existing content, public version and outstanding work.
+3. Deploy matching API, Admin and consumers before resuming writers. Keep
+   scheduling disabled. Existing immediate publication and build dispatch
+   continue unchanged.
+4. On failure keep writers drained. Prefer a reviewed forward repair. If
+   restoration is required, restore the compatible database, original objects,
+   binaries and configuration together, reconcile intervening writes and
+   rebuild the site. Never delete ledger rows or run old binaries against
+   the advanced ledger. Keep any restored appointments paused for review
+   before enabling a future executor.
+
 ## Cloudflare D1
 
 The D1 content repository (`@lacecms/platform-cloudflare`) uses the same

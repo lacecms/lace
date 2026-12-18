@@ -1,6 +1,7 @@
 # Lace backlog
 
-No roadmap is active. Choose future work here and prepare a just-in-time
+The [scheduled publication roadmap](docs/scheduled-publication-roadmap.md)
+owns SP1–SP6. Choose other future work here and prepare a just-in-time
 OpenSpec proposal before requesting explicit apply. The
 [completed extensibility roadmap](docs/archive/extensibility-roadmap.md),
 [documentation archive](docs/README.md#docsarchive) and
@@ -59,6 +60,6 @@ See [owner decisions](docs/archive/extensibility-roadmap.md#5-owner-decisions-20
 - **Preview extensions (deferred from PV1):** live editing and guest preview links
   need separate proposals. See the [draft preview decision](docs/adr/0033-protected-static-draft-preview.md).
 
-- **Other candidates (unordered):** scheduled publication, bulk list actions beyond
+- **Other candidates (unordered):** bulk list actions beyond
   collection publication and [entry Trash](docs/architecture/publication.md#trash-globals-and-lifecycle-commands), media folders and content
   localization. Decide localization scope before planning changes to snapshots or routes.

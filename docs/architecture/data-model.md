@@ -65,6 +65,13 @@ moves even when the timestamps match. A site-wide membership counter advances
 on each move, restore or purge. Each move records its new counter value as
 the sequence for bounded enumeration of a reviewed Empty trash selection.
 
+Each entry may own one private `entry_publication_schedules` row, removed
+by cascade on physical deletion. It records a unique appointment, independent
+version, scheduler ID, requested time and latest command identity. Pending
+work holds eligibility times and lease counters. Completion keeps the actual
+time and outcome, including revision and public version where applicable.
+No foreign key ties attribution or receipts to disposable accounts or snapshots.
+
 ### 9.3 Content snapshots
 
 `content_snapshots` holds an entry's draft and published versions. System
@@ -357,7 +364,7 @@ retry each insert a distinct event available at the request time.
 
 - Physical purge of a collection entry is restricted to the exact retained
   revision after guarded manual confirmation or a due cleanup check. It
-  cascades to the draft and owned projections and preserves incoming entry
+  cascades to the draft, schedule and owned projections and preserves incoming entry
   IDs, media objects and durable group results.
 - Deleting a snapshot cascades to its blocks and media-reference rows.
 - Entry snapshot pointers use `ON DELETE SET NULL` to avoid a deletion cycle;
@@ -397,6 +404,10 @@ erDiagram
   content_blocks {
     text snapshot_id PK, FK
     text block_key PK
+  }
+  %% publication-schedules.ts
+  entry_publication_schedules {
+    text entry_id PK, FK
   }
   %% publication.ts
   published_routes {
@@ -620,6 +631,7 @@ erDiagram
   content_entries }o--o| content_snapshots : "published_snapshot_id"
   content_snapshots }o--|| content_entries : "entry_id"
   content_blocks }o--|| content_snapshots : "snapshot_id"
+  entry_publication_schedules |o--|| content_entries : "entry_id"
   published_routes }o--|| content_entries : "entry_id"
   published_routes }o--|| content_snapshots : "snapshot_id"
   media_tags }o--|| media : "media_id"

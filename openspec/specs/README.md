@@ -47,7 +47,8 @@ and in-memory behavior → `application-ports-and-commands`; behavior every
 repository must pass → `content-repository-contracts`, with runtime-specific
 behavior in `node-content-repositories` and `d1-content-repositories`;
 relational schema and migrations → `sqlite-schema-and-migrations`; grouped
-collection publication → `collection-bulk-publication`; durable background
+collection publication → `collection-bulk-publication`. One-time appointments
+and their outcomes belong to `scheduled-publication`. Durable background
 work → `outbox-dispatch`.
 
 - [content-domain-rules](content-domain-rules/spec.md)
@@ -61,6 +62,7 @@ work → `outbox-dispatch`.
 - [d1-content-repositories](d1-content-repositories/spec.md)
 - [sqlite-schema-and-migrations](sqlite-schema-and-migrations/spec.md)
 - [collection-bulk-publication](collection-bulk-publication/spec.md)
+- [scheduled-publication](scheduled-publication/spec.md)
 - [outbox-dispatch](outbox-dispatch/spec.md)
 
 ## Blocks

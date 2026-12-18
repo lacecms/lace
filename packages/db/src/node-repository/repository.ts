@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { SqlPublicationSchedules } from "../publication/schedules.js";
 import { SqlPublicationGroups } from "../publication/group-repository.js";
 import { SqlTrashGroups } from "../trash-groups/repository.js";
 import { SqlPreviewRepository } from "../preview/repository.js";
@@ -145,6 +146,7 @@ export class NodeContentRepository
 
   private readonly reader: SqlContentReader;
   private readonly trash: SqlEntryTrash;
+  public readonly publicationSchedules: SqlPublicationSchedules;
   public readonly publicationGroups: SqlPublicationGroups;
   public readonly trashGroups: SqlTrashGroups;
   public readonly preview: SqlPreviewRepository;
@@ -168,6 +170,7 @@ export class NodeContentRepository
       resolveModel,
       options.resolveTrashModel,
     );
+    this.publicationSchedules = new SqlPublicationSchedules(sql.all);
     this.publicationGroups = new SqlPublicationGroups(
       sql,
       async (plan) => executeWritePlan(connection, plan, options.beforeMutation),

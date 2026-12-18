@@ -83,6 +83,16 @@ or transport (REST or MCP); scheduled dispatch remains the recovery path
 Publication success and deployment success are distinct states; the admin can
 show "published, build pending" or "published, build failed".
 
+### One-time scheduled publication
+
+[ADR 0037](../adr/0037-scheduled-publication.md) allows a browser publisher
+to authorize the latest saved draft, including subsequent authorized edits.
+The executor must wait until the requested instant, catch up after downtime
+and recheck the last scheduler's `content:publish` authority and the current
+draft at commit. Metadata alone changes no content, preview, route, export,
+public version or build work. The initial storage phase enables no commands
+or execution. See the [activation sequence](../scheduled-publication-roadmap.md).
+
 ### Trash, globals and lifecycle commands
 
 - Moving a collection entry to Trash requires `content:write` and, for a

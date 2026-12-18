@@ -44,9 +44,10 @@ domain behavior on Cloudflare (Workers, D1, R2, optionally KV) or a VPS (Docker
 Compose, Node.js, SQLite, and private S3 storage bundled as SILO). Authority
 order, highest first: this directory, `openspec/specs/**` (accepted behavior), the active OpenSpec change
 (proposed delta), then a roadmap when selected, [backlog.md](../../backlog.md)
-(future work) and `docs/archive/` (completed roadmaps). With the
-[extensibility roadmap](../archive/extensibility-roadmap.md) complete, select
-work from the backlog through a just-in-time OpenSpec proposal. A lower level may add detail but
+(future work) and `docs/archive/` (completed roadmaps). The active
+[scheduled publication roadmap](../scheduled-publication-roadmap.md)
+defines SP1–SP6. Select other work from the backlog through a just-in-time
+OpenSpec proposal. A lower level may add detail but
 never silently contradicts a higher one.
 
 ### Maintaining the architecture
@@ -90,14 +91,16 @@ and creates or saves drafts, publishing only under the separate
 `content:publish` scope with explicit administrator consent and never
 unpublishing or deleting ([ADR 0015](../adr/0015-mcp-publication-scope.md));
 email through the `EmailSender` port (SMTP on Node, Resend on both runtimes,
-the Cloudflare Email Service binding on the Worker).
+the Cloudflare Email Service binding on the Worker). One-time scheduled
+publication of the latest saved draft is in scope under
+[ADR 0037](../adr/0037-scheduled-publication.md), starting with private storage.
 
 Excluded unless a later architectural decision changes it: several sites or
 tenants; another database dialect; unlimited revision history; a
 `previousPublished` snapshot; real-time collaboration or CRDTs; arbitrarily
 nested layout blocks; models created in the admin UI; per-entry or
-per-collection ACLs; internationalization and localized snapshots; scheduled
-publication; live preview with in-page editing; a built-in AI chat or LLM provider;
+per-collection ACLs; internationalization and localized snapshots; recurring
+publication and automatic unpublication; live preview with in-page editing; a built-in AI chat or LLM provider;
 a plugin marketplace.
 
 ## 4. Architectural principles
@@ -128,6 +131,10 @@ values live in the CMS, whose admin renders forms but never defines models.
 
 An entry has one mutable draft and zero or one immutable published snapshot,
 replaced on publication; no revision history is kept ([ADR 0026](../adr/0026-code-defined-models-two-snapshots.md)).
+
+An appointment belongs to the entry. It stores neither a pinned draft
+revision nor a copy of the content. Outcome identifiers survive later
+snapshot replacement without retaining the snapshot.
 
 ### 4.5 Portable capabilities, explicit adapters
 
