@@ -26,6 +26,8 @@ import { inspection, inspected, managementPlan } from "./schedule-management.js"
 import type { ExecuteWritePlan } from "../write-plan/plan.js";
 import type { ContentReadSql } from "../reads/content-reader.js";
 import { activeEntrySql } from "../shared/entry-membership.js";
+import { readSchedule, listSchedules } from "./schedule-reads.js";
+import type { ScheduleReaderPort, ScheduleListQuery } from "@lacecms/application";
 import { scheduleValue } from "./schedule-row.js";
 import { sqliteWriteError } from "../shared/write-errors.js";
 
@@ -49,6 +51,7 @@ const replace = `update entry_publication_schedules set
 /** Single-statement guards and RETURNING work identically on SQLite and D1. */
 export class SqlPublicationSchedules
   implements
+    ScheduleReaderPort,
     PublicationScheduleReadPort,
     PublicationScheduleWritePort,
     ScheduleManagementPort,
@@ -184,6 +187,14 @@ export class SqlPublicationSchedules
       kind: "accepted",
       schedule: scheduleValue(result.slots.schedule![0] as Record<string, unknown>),
     };
+  }
+
+  public readEntry(entryId: string) {
+    return readSchedule(this.query, entryId);
+  }
+
+  public list(query: ScheduleListQuery) {
+    return listSchedules(this.query, query);
   }
 
   public async load(entryId: string): Promise<PublicationSchedule | null> {

@@ -17,6 +17,11 @@ export {
   assertReferenceLifecycleRest,
   referenceLifecycleConfig,
 } from "./delivery/reference-lifecycle.js";
+export {
+  assertScheduleRest,
+  assertScheduleOpenApi,
+  scheduleRestConfig,
+} from "./delivery/schedule-rest.js";
 export { assertEntryTrashRest, trashRestConfig } from "./delivery/entry-trash.js";
 export { assertTrashGroupsRest, trashGroupRestConfig } from "./delivery/trash-groups.js";
 export { readAllBuildContentPages, readCompleteBuildExport } from "./delivery/build-export.js";

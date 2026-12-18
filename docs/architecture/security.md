@@ -45,6 +45,14 @@ authorizes settings, build and import token administration, and manual build
 requests and retries. A signed-in user with `content:read` can read the
 configured build site and build history.
 
+Publication schedules require a current browser session. `content:read`
+allows entry and site-wide reads. `content:publish` allows scheduling,
+replacement and cancellation regardless of the previous scheduler. Writes
+retain browser origin and CSRF checks. Check current authority before
+replay. Import, build and MCP credentials grant no schedule access, even
+when accompanied by a session cookie. Execution separately rechecks the
+last scheduler's account under [§10](publication.md#one-time-scheduled-publication).
+
 All user-initiated Trash operations require a browser session. `content:write`
 allows writers to see Trash, move active collection drafts and restore any
 retained draft. Moving a publication also requires `content:publish`.

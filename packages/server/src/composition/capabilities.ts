@@ -174,6 +174,10 @@ export function createCapabilities(input: LaceAppInput) {
       readBuildSite(actor, input.buildSite ?? null),
     config: input.config,
     content: input.content,
+    schedules: () => {
+      if (!input.schedules) throw new InvariantError("Schedule capability is unavailable.");
+      return input.schedules;
+    },
     trash: () => {
       if (input.trash === undefined) throw new InvariantError("Trash capability is unavailable.");
       return input.trash;

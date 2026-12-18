@@ -34,6 +34,8 @@ export * from "./content/reference-reads.js";
 export * from "./ports/content.js";
 export * from "./ports/publication-schedules.js";
 export type * from "./ports/schedule-commands.js";
+export type * from "./ports/schedule-reads.js";
+export { PublicationScheduleReads } from "./content/schedule-reads.js";
 export type * from "./ports/entry-trash.js";
 export type * from "./ports/entry-trash-reviews.js";
 export type * from "./ports/entry-trash-groups.js";

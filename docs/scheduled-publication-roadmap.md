@@ -13,7 +13,7 @@ publication of the latest saved draft.
 | --- | --- | --- | --- | --- |
 | [SP1](#sp1) | [add-scheduled-publication](../openspec/changes/archive/2026-12-18-add-scheduled-publication/proposal.md) | — | Archived | Both stores persist and retrieve schedule metadata without public effects. |
 | [SP2](#sp2) | [add-scheduled-publication-use-cases](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/proposal.md) | SP1 | Archived | A controlled clock and competing writers demonstrate one safe publication. |
-| [SP3](#sp3) | `add-publication-schedule-api` | SP2 | Planned | Session clients can manage and list schedules against both stores. |
+| [SP3](#sp3) | [add-publication-schedule-api](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/proposal.md) | SP2 | Archived | Session clients can manage and list schedules against both stores. |
 | [SP4](#sp4) | `add-scheduled-publication-runtime` | SP2 | Planned | Both deployments run due work without a client and recover after interruption. |
 | [SP5](#sp5) | `add-publication-schedule-editor` | SP3 | Planned | Readers see the appointment and publishers can manage it in the editor. |
 | [SP6](#sp6) | `add-publication-schedule-overview` | SP4, SP5 | Planned | Library views, real browser journeys and operator guidance pass on both runtimes. |
@@ -24,7 +24,7 @@ verifies the integrated feature. Leave production scheduling intake unavailable
 until the corresponding executor is configured and the deployment is ready.
 
 Use one just-in-time proposal per session under [AGENTS.md](../AGENTS.md).
-SP1 and SP2 are archived. Suggested future names reserve no change directories.
+SP1–SP3 are archived. Suggested future names reserve no change directories.
 Update each row and its link on proposal and archive. Apply and archive require separate explicit requests. Each session
 includes focused tests, documentation for the behavior it introduces, root
 typecheck, Oxlint and Oxfmt checks and strict validation of that change. Record
@@ -164,6 +164,11 @@ with the controlled SP2 processor while production intake remains unavailable.
 | Two tabs race | administrators move the same appointment to different times using the same observed version | only one succeeds and the other receives 409 and can reload the winning appointment |
 | The original acknowledgement was lost | an accepted PUT is retried after execution or a newer cancellation | it returns the current result or a stale conflict and never recreates the appointment |
 | Cancellation loses the race | the scheduled publication commits before a cancellation | cancellation returns 409 and the result identifies the completed publication without unpublishing it |
+
+**[SP3 verification](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/verification.md).**
+Session-based schedule management and listing passed on Node SQLite and local D1.
+Authenticated D1 list reads used three statements per page, including continuations.
+Production intake remains paused pending SP4.
 
 ## SP4
 

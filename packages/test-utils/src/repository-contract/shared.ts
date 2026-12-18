@@ -78,6 +78,7 @@ export type ContractRepository = ContentLinkReadPort &
   SiteBuildDispatchPort &
   SiteBuildReadPort & {
     readonly publicationSchedules: PublicationScheduleReadPort &
+      import("@lacecms/application").ScheduleReaderPort &
       PublicationScheduleWritePort &
       PublicationScheduleDiscoveryPort &
       import("@lacecms/application").ScheduleManagementPort &
