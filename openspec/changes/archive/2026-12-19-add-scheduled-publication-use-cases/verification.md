@@ -4,7 +4,7 @@ The shared [schedule cases](../../../../packages/test-utils/src/repository-contr
 
 ## Roadmap evidence
 
-| [SP2 scenario](../../../../docs/scheduled-publication-roadmap.md#sp2) | Observed result |
+| [SP2 scenario](../../../../docs/archive/scheduled-publication-roadmap.md#sp2) | Observed result |
 | --- | --- |
 | Different writers finish a draft | Revision 4 was scheduled, a replacement transferred authority, an editor saved 5 and a delegated writer saved 6 after the deadline. The receipt and public snapshot identify 6, with separate draft and publisher IDs. Only persisted input reached the processor. |
 | An administrator loses permission | Removal, disable and demotion during preparation each produced `authority_lost`. Account recovery did not retry. |

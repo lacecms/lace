@@ -44,7 +44,7 @@ Path-bearing errors use validated JSON in `site_builds.error`; legacy reason
 strings remain readable. Writes use the existing lease-guarded atomic operation;
 outbox errors and operational logs remain code-only. No SQL migration or build
 status change is introduced. Coherent upgrade and downgrade instructions are in
-the [builder guide](../../apps/builder/README.md#source-failures-33c).
+the [builder guide](../../apps/builder/README.md#source-failures).
 
 Following in-root links and silently excluding all links were rejected: the
 former changes the executable input boundary and the latter can build an

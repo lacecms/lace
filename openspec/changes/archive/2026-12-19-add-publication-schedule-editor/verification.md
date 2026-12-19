@@ -1,10 +1,10 @@
 # SP5 editor verification
 
-The Admin tests mount the entry route in jsdom with controlled client responses. Transport tests use the shared contract parser and a fetch stub. Clock tests control the viewing zone, server sample and elapsed time. The checks cover the editor on the shared session API. Real Node and Cloudflare browser journeys, the Library overview and served Astro delivery remain in [SP6](../../../../docs/scheduled-publication-roadmap.md#sp6).
+The Admin tests mount the entry route in jsdom with controlled client responses. Transport tests use the shared contract parser and a fetch stub. Clock tests control the viewing zone, server sample and elapsed time. The checks cover the editor on the shared session API. Real Node and Cloudflare browser journeys, the Library overview and served Astro delivery remain in [SP6](../../../../docs/archive/scheduled-publication-roadmap.md#sp6).
 
 ## Roadmap cases
 
-| [SP5 case](../../../../docs/scheduled-publication-roadmap.md#sp5) | Evidence |
+| [SP5 case](../../../../docs/archive/scheduled-publication-roadmap.md#sp5) | Evidence |
 | --- | --- |
 | Local clocks change | `schedule-time`, `ReleaseMinute` and `EntryScheduleReview` reject New York’s 14 March 2027 gap and offer both 7 November offsets without a default. `EntryScheduleCommands` sends 06:30 UTC for the second 01:30. Changing the selection, zone, revision or version clears consent. |
 | Unsaved changes | `EntryScheduleReview` verifies separate Save and review of revision 3, dismissal without a write, and immediate Save and publish on reopen. |

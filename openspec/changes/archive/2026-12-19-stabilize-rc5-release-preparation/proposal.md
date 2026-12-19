@@ -21,6 +21,6 @@ None.
 
 ## Impact
 
-This is an RC5 release correction outside the extensibility roadmap session units. [Architecture §§19 and 25](../../../docs/architecture/README.md), [alpha-release-artifacts](../../specs/alpha-release-artifacts/spec.md), [generated-project-acceptance](../../specs/generated-project-acceptance/spec.md) and [runtime-tooling-minimum-policy](../../specs/runtime-tooling-minimum-policy/spec.md) govern it.
+This is an RC5 release correction outside the extensibility roadmap session units. [Architecture §§19 and 25](../../../../docs/architecture/README.md), [alpha-release-artifacts](../../../specs/alpha-release-artifacts/spec.md), [generated-project-acceptance](../../../specs/generated-project-acceptance/spec.md) and [runtime-tooling-minimum-policy](../../../specs/runtime-tooling-minimum-policy/spec.md) govern it.
 
 The scope covers the API and builder Dockerfiles, release-model checks, frozen installs in release preparation and its acceptance journeys, acceptance toolchain resolution, and the internal release guide. Keep the selected RC5 coordinates, the checked-in dependency graph and consumer engine minimums. Release verification requires public npm and Docker access and an owner-reviewed source commit. Registry publication remains an owner operation.

@@ -32,5 +32,5 @@ The native Miniflare listener path remains unverified here. Remote D1,
 deployment and live execution were outside SP1.
 
 No production caller registers intake, publication processing, HTTP or Admin
-actions. The [next session](../../../../docs/scheduled-publication-roadmap.md#sp2)
+actions. The [next session](../../../../docs/archive/scheduled-publication-roadmap.md#sp2)
 owns management commands and atomic publication.

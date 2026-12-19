@@ -214,7 +214,7 @@ Run it from this project root, where `lace.config.ts` lives, after `pnpm content
 For the local Worker start `pnpm cf:dev` and use `http://127.0.0.1:8787` instead.
 <!-- lace-cloudflare: end -->
 
-In Admin open **Settings → Import tokens** and create a token for 1 to 7 days; allow publishing only when you will use `--publish`. Keep the token in your shell session only, never in `.env` or source control:
+In Admin open **Settings → Import tokens** and create a token for 1, 3 or 7 days; allow publishing only when you will use `--publish`. Keep the token in your shell session only, never in `.env` or source control:
 
 ```sh
 read -rs LACE_IMPORT_TOKEN && export LACE_IMPORT_TOKEN
@@ -223,15 +223,17 @@ pnpm exec lace import ./import --url http://127.0.0.1:3000 --publish --dry-run
 pnpm exec lace import ./import --url http://127.0.0.1:3000 --publish
 ```
 
-`--validate-only` checks the package offline; `--dry-run` prints the plan without writing. A rerun of the same package changes nothing, and an interrupted run continues when rerun. Drafts edited in Admin after the last import are reported as conflicts and left untouched until you rerun with `--overwrite`. The command keeps `lace-import.state.json` in the package directory; keep it out of source control. Revoke the token in Settings when you are done.
+`--validate-only` checks the package offline. Use `--dry-run` to review the plan before writing. Keep `lace-import.state.json` in the package directory and out of source control. Reuse it with the same package keys to resume an interrupted import. Without it, a rerun can duplicate entries in collections without routes and miss edits to other drafts. Review conflicts in Admin before using `--overwrite`. Revoke the token in Settings when you are done.
 
 ## Full Compose build and persistence
 
 <!-- lace-site: starter existing -->
 
-Once the real build token is configured, run `pnpm prod:start`. It starts API/admin, SILO, explicit migration, dispatcher, fixed-command builder and web proxy. The builder reads generated source read-only and publishes successful static releases atomically. Visit `http://127.0.0.1:8080/` after a successful build. Publication queues a build; Settings also offers an explicit build request. If earlier publications were already built, request a fresh build in Settings. Failed builds retain the last successful release; inspect build history and request retry after correcting the cause. Rendered images use the host API URL, not `http://api:3000/`.
+Once the real build token is configured, run `pnpm prod:start`. It starts API/admin, SILO, explicit migration, dispatcher, fixed-command builder and web proxy. The builder reads generated source read-only and publishes successful static releases atomically. Visit `http://127.0.0.1:8080/` after a successful build. Publication queues a build. To rebuild an existing publication, select **Request build** in **Builds**. Failed builds retain the last successful release; inspect build history and request retry after correcting the cause. Rendered images use the host API URL, not `http://api:3000/`.
 
-The web proxy serves the content-hashed files under `/_astro/` with `Cache-Control: public, max-age=2592000, immutable` (30 days) and every other site response with `Cache-Control: no-cache`; it answers `404` for `/_headers`, the Cloudflare Pages rules file that Astro copies from `public/`. The builder keeps the pnpm package store and the site's Astro cache (`node_modules/.astro`: image variants and placeholders) in the `builder-cache` volume at `/cache`. It clears that volume before a build when it holds more than 2 GiB, drops the Astro cache after a failed build, and builds uncached when the volume is unusable; the cache never enters a release. To reset it, run `docker compose rm --stop --force builder`, `docker volume rm <project>_builder-cache` and start the builder again.
+The web proxy serves the content-hashed files under `/_astro/` with `Cache-Control: public, max-age=2592000, immutable` (30 days) and every other site response with `Cache-Control: no-cache`; it answers `404` for `/_headers`, the Cloudflare Pages rules file that Astro copies from `public/`.
+
+The publication executor keeps its pnpm store and Astro image cache in the disposable `builder-cache` volume. See [Reset the build cache](lace-compose-production.md#recovery) for the reset procedure.
 
 <!-- lace-site: end -->
 <!-- lace-site: none -->
@@ -648,7 +650,7 @@ Deploy the API and admin artifacts together. Direct creation uses the existing a
 
 ## Configuration, routes, renderers and styling
 
-`lace.config.ts` defines models. `pnpm content:sync --check` reports pending/incompatible changes without writing (pending changes exit with code 2). Normal sync applies valid plans atomically and refuses incompatible changes without partial application. Every structural change needs a model version increment. On populated models sync adds fields, backfills defaults and relaxes or checks tightened constraints itself; renaming or removing populated fields or block types needs a temporary `renamedFrom`, `removedFields` or `removedBlocks` hint, and kind, field-type and published-route changes are refused. Stop `api` and `dispatcher` before syncing (see host database commands above) and start them again afterwards; the restart also reloads the mounted configuration.
+`lace.config.ts` defines models. `pnpm content:sync --check` reports pending/incompatible changes without writing (pending changes exit with code 2). Sync rejects incompatible plans before writing. It runs resumable block migrations first, then commits the final model changes atomically. Every structural change needs a model version increment. On populated models sync adds fields, backfills defaults and relaxes or checks tightened constraints itself; renaming or removing populated fields or block types needs a temporary `renamedFrom`, `removedFields` or `removedBlocks` hint, and kind, field-type and published-route changes are refused. Stop `api` and `dispatcher` before syncing (see host database commands above) and start them again afterwards; the restart also reloads the mounted configuration.
 
 To change a block that stored content already uses, increase the block's `version` and declare `migrations` keyed by each target version, then bump the version of every model that allows the block:
 
@@ -662,7 +664,7 @@ const quote = defineBlock({
 });
 ```
 
-`pnpm content:sync --check` runs every migration in memory and refuses a missing step, a throwing migration or a result the new definition rejects (published blocks in publish mode). Sync then rewrites the stored blocks, gives migrated drafts a new revision (an editor with the entry open gets a conflict and reloads), and requests one site build. If it stops, run it again; it continues with the blocks still on the old version. Update the block's site component in the same change, and keep migrations while any environment may still hold older blocks.
+`pnpm content:sync --check` runs every migration in memory and refuses a missing step, a throwing migration or a result the new definition rejects (published blocks in publish mode). Sync then rewrites the stored blocks, gives migrated drafts a new revision (an editor with the entry open gets a conflict and reloads), and requests one site build. If sync stops during migration, completed writes remain. Review the remaining work with `pnpm content:sync --check` and run `pnpm content:sync` again to finish. Update the block's site component in the same change, and keep migrations while any environment may still hold older blocks.
 
 <!-- lace-site: starter -->
 

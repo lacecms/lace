@@ -1,6 +1,6 @@
 ## Context
 
-[SP1](../../../../docs/scheduled-publication-roadmap.md#sp1) provides the data layer for one-time scheduled publication. [Architecture §3](../../../../docs/architecture/README.md#3-explicit-mvp-scope) still excludes scheduling. During apply, adopt the scope decision and update the architecture before changing source. The decision covers the latest saved draft at execution, including later authorized edits and delayed runs. SP1 only persists metadata.
+[SP1](../../../../docs/archive/scheduled-publication-roadmap.md#sp1) provides the data layer for one-time scheduled publication. [Architecture §3](../../../../docs/architecture/README.md#3-explicit-mvp-scope) still excludes scheduling. During apply, adopt the scope decision and update the architecture before changing source. The decision covers the latest saved draft at execution, including later authorized edits and delayed runs. SP1 only persists metadata.
 
 Each entry already owns a mutable draft and an optional independent published snapshot. A schedule targets the entry because later saves must remain eligible. Putting a timestamp on a snapshot would couple schedule changes to content edits. Retaining a frozen copy would introduce a third content state and release the wrong revision.
 

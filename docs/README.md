@@ -9,8 +9,8 @@ is not published. Every user-facing topic has one owner: a remaining note keeps
 engineering content and names its public owner page. See [documentation maintenance](documentation-maintenance.md)
 for the public/internal topic map and [ADR index](adr/README.md) for decision status.
 
-The [scheduled publication roadmap](scheduled-publication-roadmap.md) is active.
-Other future work remains in the [backlog](../backlog.md).
+No roadmap is active. The [Scheduled Publication roadmap](archive/scheduled-publication-roadmap.md)
+records the completed SP1–SP6 sessions. Select future work from the [backlog](../backlog.md).
 The [verification list](verification.md#outstanding-verification)
 retains outstanding work. Archived OpenSpec handoffs that cite the former
 roadmap path refer to the [historical roadmap](archive/extensibility-roadmap.md).
@@ -46,7 +46,6 @@ the two indexes describe themselves and are excluded from the row count.
 | [documentation-maintenance.md](documentation-maintenance.md) | internal note | §6/§19/§20; public-documentation ownership, page rules and publication | — |
 | [internal-url-links.md](internal-url-links.md) | internal note | §8/§9.6/§13; link identities, guards, persistence and rollback | [Internal links](../apps/docs/src/content/docs/en/latest/content-modeling/links.md) |
 | [node-api.md](node-api.md) | internal note | §5/§12/§18; Node runtime boundaries and the engine-checkout stack | [Node deployment](../apps/docs/src/content/docs/en/latest/deployment/node.md), [CLI and environment](../apps/docs/src/content/docs/en/latest/reference/cli-environment.md) |
-| [scheduled-publication-roadmap.md](scheduled-publication-roadmap.md) | authoritative | Scheduled publication SP1–SP6 delivery order and session boundaries | — |
 | [verification.md](verification.md) | internal note | §3/§14/§20/§21; commands, limits, coverage, D1 budgets and owner checks | — |
 
 ## docs/architecture/
@@ -76,6 +75,7 @@ successor.
 
 | File | Status | Details |
 | --- | --- | --- |
+| [scheduled-publication-roadmap.md](archive/scheduled-publication-roadmap.md) | historical | Scheduled publication SP1–SP6 delivery order, scenarios and local verification |
 | [extensibility-roadmap.md](archive/extensibility-roadmap.md) | historical | EX1–EX8, pre-1.0 priorities, release history and owner decisions |
 | [content-editor-roadmap.md](archive/content-editor-roadmap.md) | historical | §8/§17; completed CE content/editor delivery order |
 | [mvp-implementation-roadmap-summary.md](archive/mvp-implementation-roadmap-summary.md) | historical | §23; completed MVP roadmap summary |

@@ -1,6 +1,6 @@
 ## Context
 
-See [the proposal](proposal.md) and [SP5](../../../../docs/scheduled-publication-roadmap.md#sp5). The entry page already owns the active entry, session permissions and mutation locks. `useDraftEditor` reconciles entry reads against the form baseline. `PublishEntryDialog` currently confirms immediate publication and `EntryPublicationDetails` tracks the latest build requested from this editor. An SP3 schedule is a separate private resource. Its opaque version can change while the draft revision stays fixed, and publication can finish in a different session.
+See [the proposal](proposal.md) and [SP5](../../../../docs/archive/scheduled-publication-roadmap.md#sp5). The entry page already owns the active entry, session permissions and mutation locks. `useDraftEditor` reconciles entry reads against the form baseline. `PublishEntryDialog` currently confirms immediate publication and `EntryPublicationDetails` tracks the latest build requested from this editor. An SP3 schedule is a separate private resource. Its opaque version can change while the draft revision stays fixed, and publication can finish in a different session.
 
 ## Goals / Non-Goals
 

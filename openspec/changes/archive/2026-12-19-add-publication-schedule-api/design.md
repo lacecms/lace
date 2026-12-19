@@ -1,6 +1,6 @@
 ## Context
 
-See [proposal](proposal.md) and [SP3](../../../../docs/scheduled-publication-roadmap.md#sp3). Migration 0009 already indexes both list orders. The Node and D1 repositories expose `SqlPublicationSchedules`. Its `load` collapses inactive entries and unscheduled entries into null. Management inspection requires publisher authority and reads private command material. Neither method serves the reader contract. The SP2 processor runs under a controlled clock, with no production executor.
+See [proposal](proposal.md) and [SP3](../../../../docs/archive/scheduled-publication-roadmap.md#sp3). Migration 0009 already indexes both list orders. The Node and D1 repositories expose `SqlPublicationSchedules`. Its `load` collapses inactive entries and unscheduled entries into null. Management inspection requires publisher authority and reads private command material. Neither method serves the reader contract. The SP2 processor runs under a controlled clock, with no production executor.
 
 ## Goals / Non-Goals
 

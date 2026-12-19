@@ -1,6 +1,6 @@
 ## Why
 
-[SP2](../../../../docs/scheduled-publication-roadmap.md#sp2) can safely execute one appointment, and [SP3](../../../../docs/scheduled-publication-roadmap.md#sp3) exposes it to session clients. [SP4](../../../../docs/scheduled-publication-roadmap.md#sp4) lets an installation run overdue work without a browser and recover after downtime, lost delivery or an interrupted claim.
+[SP2](../../../../docs/archive/scheduled-publication-roadmap.md#sp2) can safely execute one appointment, and [SP3](../../../../docs/archive/scheduled-publication-roadmap.md#sp3) exposes it to session clients. [SP4](../../../../docs/archive/scheduled-publication-roadmap.md#sp4) lets an installation run overdue work without a browser and recover after downtime, lost delivery or an interrupted claim.
 
 ## What Changes
 

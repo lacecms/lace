@@ -564,7 +564,7 @@ remote Cloudflare remain unverified for 1.2.0.
 On 2026-11-30, the [documentation reconciliation](../../openspec/changes/archive/2026-11-30-reconcile-1-2-0-upgrade-and-release-docs/proposal.md)
 corrected the pre-upgrade recovery instructions and synchronized the five
 affected capability specs with publication and local qualification evidence.
-On 2026-12-12 the owner closed [RC5 exact-artifact acceptance](../../openspec/changes/stabilize-rc5-release-preparation/tasks.md)
+On 2026-12-12 the owner closed [RC5 exact-artifact acceptance](../../openspec/changes/archive/2026-12-19-stabilize-rc5-release-preparation/tasks.md)
 based on the published receipt and inventory. The initial pnpm cache state
 is unknown. The owner accepted the receipt for task 2.4 and waived the RC5
 rerun only. The cold-cache requirement for release tooling still applies.

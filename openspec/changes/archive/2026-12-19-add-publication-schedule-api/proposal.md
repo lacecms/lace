@@ -1,6 +1,6 @@
 ## Why
 
-[SP2](../../../../docs/scheduled-publication-roadmap.md#sp2) lets an application manage and process one appointment. [SP3](../../../../docs/scheduled-publication-roadmap.md#sp3) gives browser clients a way to inspect it, change it safely from competing tabs and find pending work or the latest results across the site.
+[SP2](../../../../docs/archive/scheduled-publication-roadmap.md#sp2) lets an application manage and process one appointment. [SP3](../../../../docs/archive/scheduled-publication-roadmap.md#sp3) gives browser clients a way to inspect it, change it safely from competing tabs and find pending work or the latest results across the site.
 
 ## What Changes
 

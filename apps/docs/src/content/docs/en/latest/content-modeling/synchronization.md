@@ -36,9 +36,11 @@ nonzero when the plan has pending work or is refused; read the report in both
 cases. Add `--json` for a machine-readable report. Repeating an unchanged
 configuration is a no-op.
 
-If content changed between planning and applying, the apply step fails with a
-stale-plan error and writes nothing: rerun the command to review the current
-state.
+If content changes during synchronization, Lace can reject a stale plan.
+The final model update is atomic. [Block migrations](#migrate-block-data)
+run first, and completed writes survive an interruption. Run
+`pnpm content:sync --check` again, review the remaining changes, then
+rerun `pnpm content:sync` to finish.
 
 For Cloudflare, run `pnpm cf:content:sync` for the local simulation while local
 development is stopped. For your account, select the remote target and the

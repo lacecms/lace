@@ -7,7 +7,7 @@ verifiedAgainst: 1.2.2
 
 `lace import` loads a portable **import package** into a running Lace installation: a directory with `lace-import.json` and the image files it names. Use it to move an existing site, or to load content that a script produced. The command talks to your installation's admin API, so it works the same against the Node runtime and a Cloudflare Worker, and every write goes through the same validation as the admin.
 
-Import creates and updates drafts, uploads images and can publish. It never deletes or unpublishes anything, never touches users or settings, and is safe to run again: a second run of the same package changes nothing.
+Import creates and updates drafts, uploads images and can publish. It never deletes or unpublishes content or changes users or settings. Keep the [state file](#the-plan-reruns-and-conflicts) so repeat imports can recognize previous writes and detect later edits.
 
 ## Before you start
 
@@ -64,15 +64,18 @@ Without `--publish` import only saves drafts, which you can review and publish i
 
 ## The plan, reruns and conflicts
 
-Every check runs before the first write; if anything is wrong, nothing is written. The plan lists each image as `upload`, `update` or `unchanged` and each entry as `create`, `update`, `unchanged` or `conflict`, followed by the publication order.
+If validation or planning fails, the command writes nothing. A failure during import can leave earlier writes in place. The plan lists each image as `upload`, `update` or `unchanged` and each entry as `create`, `update`, `unchanged` or `conflict`, followed by the publication order.
 
 - Images are matched by their content (SHA-256), so a rerun never uploads a file twice. When the library already holds the same file, the alt text, caption, focal point and tags that the package gives replace the library values.
-- Pages and globals are matched by model; collection entries by model and slug. Entries of a collection without a route have no slug and are matched only through the state file: without it, a rerun creates them again.
+- Pages and globals are matched by model. Routed collection entries are matched by model and draft slug.
+- Entries in collections without a route have no slug. Import uses the state file to match each package key to its saved entry ID.
 - An entry is `unchanged` when its saved draft already equals the package. Unchanged entries are not saved again, and published entries that equal their draft are not republished.
 
-Run the same command again after fixing the package or after an interruption: finished work is recognized as unchanged, and the rest continues.
+To resume after an interruption, reuse the same package keys and `lace-import.state.json` (or the same `--state` path). Run with `--dry-run` first and review any unexpected `create` or `update` actions.
 
-The state file remembers which draft revision each import wrote. If an editor changed an imported draft after that, the plan reports a `conflict`, the command exits with code 2 and writes nothing. Review the edit in Admin; rerun with `--overwrite` to replace it with the package version. Keep the state file next to the package and out of source control. If it is lost, import still finds everything by hash, model and slug, but cannot tell an editor's change from an older import.
+The state file records the revision that import wrote. If an editor changed that draft and it differs from the package, the plan reports a `conflict`. The command exits with code 2 before writing. Review the edit in Admin. Use `--overwrite` only if you intend to replace the conflicting drafts with the package versions.
+
+**If the state file is lost**, restore it from a backup before rerunning. Without a saved mapping, import plans to **create another entry** for each route-less record. It can still match images, pages, globals and routed entries, but it needs the saved revision numbers to detect edits since the last import. Keep the file out of source control.
 
 Exit codes: `0` success; `2` conflict; `3` usage; `4` invalid package, configuration mismatch or missing settings; `6` rejected token, rate limit or a failed request. Output never contains the token or file contents.
 

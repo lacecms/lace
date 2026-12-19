@@ -32,6 +32,6 @@ successful publication and its receipt atomically under the ordinary
 Private entry metadata holds at most the pending appointment or its latest
 result. No route is reserved and no draft is copied. A new appointment replaces
 that history. Recurrence, automatic unpublication and scheduled groups remain
-outside scope. The [delivery plan](../scheduled-publication-roadmap.md)
-introduces storage first. Keep intake disabled until execution and recovery
+outside scope. The [archived roadmap](../archive/scheduled-publication-roadmap.md)
+records the rollout. Keep intake disabled until execution and recovery
 are configured for the deployment.

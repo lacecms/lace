@@ -18,7 +18,7 @@
 
 ## 4. Parity and handoff
 
-- [x] 4.1 Exercise the [SP3 scenarios](../../../../docs/scheduled-publication-roadmap.md#sp3) over authenticated HTTP against migrated Node SQLite and local D1 with a controlled SP2 processor. Verify reload, invalid admission, competing replacements and saves, same-key scope and conflicts, replay after execution or pause, cancellation retry, superseded PUT and cancellation losing to publication.
+- [x] 4.1 Exercise the [SP3 scenarios](../../../../docs/archive/scheduled-publication-roadmap.md#sp3) over authenticated HTTP against migrated Node SQLite and local D1 with a controlled SP2 processor. Verify reload, invalid admission, competing replacements and saves, same-key scope and conflicts, replay after execution or pause, cancellation retry, superseded PUT and cancellation losing to publication.
 - [x] 4.2 Compare draft ETags, preview, public reads, export, public version and build work before and after management and after one controlled publication. Verify no schedule disclosure through entry, import or MCP DTOs, unchanged immediate publication and no duplicate build on replay.
 - [x] 4.3 Measure authenticated local D1 entry reads, full pages, continuations, admission, cancellation and replay against the 50/40/100 statement, batch and bind limits. Record query plans and counts in the change verification notes.
 - [x] 4.4 Update architecture [§12](../../../../docs/architecture/api.md) and [§14](../../../../docs/architecture/security.md) and the API reference for session access, preconditions, replay, list restart and paused intake. Check links and document that migration 0009 is sufficient and SP4 owns activation.

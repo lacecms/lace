@@ -40,9 +40,9 @@ LACE_BUILD_TOKEN=replace-me \
 pnpm --filter @lacecms/app-site build
 ```
 
-For the local same-origin development stack, create a token through the admin
-API and set live mode in the ignored `.env` as described in the root
-[README](../../README.md#show-published-content-on-the-local-site). In Astro dev
+For the local same-origin development stack, create a build token in Admin
+Settings and enable live mode in the ignored `.env` as described in the
+[development guide](../../DEVELOPMENT.md#show-published-content-on-the-local-site). In Astro dev
 the loader revalidates the export on every request, so publications to existing
 routes appear on reload; restart the site process after a new or renamed slug.
 Draft saves do not appear on the public site.

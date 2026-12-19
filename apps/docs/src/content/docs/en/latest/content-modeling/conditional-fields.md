@@ -2,7 +2,7 @@
 title: Conditional fields
 description: Show, require and publish a field only when a sibling select or switch selects it.
 kind: guide
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 A conditional field applies only when a sibling **controller** holds selected values. For example, a gallery item can be an image or a video: `kind` decides whether the editor asks for an image or a video link. The built-in `gallery` block (version 6) ships exactly this rule; the example below shows the same shape in a custom block. Lace enforces the rule on every write path (admin, REST, MCP and `lace import`), so a field that does not apply is never required and never published.
@@ -103,7 +103,7 @@ System title, slug and SEO fields and block anchors, CSS classes and hidden stat
 Site code reads the published shape. The value types `BlockDataOf` (from `@lacecms/render`) and `ModelFieldValues` (from `@lacecms/config`) make every target optional, so narrow on the controller before using a target:
 
 ```ts
-for (const item of data.items) {
+for (const item of data.items ?? []) {
   if (item.kind === "video" && item.videoUrl !== undefined) {
     // render the video
   } else if (item.media !== undefined) {
@@ -114,7 +114,7 @@ for (const item of data.items) {
 
 ## Change rules safely
 
-Rules are structural. Increase the model `version`, or the block `version` for block data rules, and run [configuration synchronization](../synchronization/). Synchronization reports `field-visibility-added`, `field-visibility-removed` and `field-visibility-changed`. When a change hides values that are already published, synchronization removes them from published snapshots and requests one site build. Drafts keep their values. Removing a rule from a required field is refused while published items lack the value, as when you make a field required.
+Rules are structural. For model fields, increase the model `version`. For block data, increase the block `version` and the version of every model that allows it. Provide [block migrations](../synchronization/#migrate-block-data) if stored blocks use the old version. Then run [configuration synchronization](../synchronization/). Synchronization reports `field-visibility-added`, `field-visibility-removed` and `field-visibility-changed`. When a change hides values that are already published, synchronization removes them from published snapshots and requests one site build. Drafts keep their values. Removing a rule from a required field is refused while published items lack the value, as when you make a field required.
 
 ## Settings keep `settingsVisibility`
 

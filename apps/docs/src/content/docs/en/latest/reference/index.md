@@ -2,10 +2,10 @@
 title: Reference
 description: Look up commands, settings, configuration options, REST endpoints and MCP tools by name.
 kind: overview
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
-The reference lists every item of the public interface of the documented release, one row per item. Use matching package versions; `pnpm exec lace --help` and the generated project's guides describe the release you installed.
+This reference follows `main`. For the release you installed, check `pnpm exec lace --help`, the guides in your generated project and the OpenAPI contract at `/api/v1/openapi.json` on your installation.
 
 - [CLI and environment](cli-environment/): every `lace` and `create-lace` command, flag and exit code, and every `LACE_*` setting with the runtime that reads it.
 - [Configuration options](configuration/): every option of `defineConfig`, `definePage`, `defineCollection`, `defineGlobal` and `defineBlock`, and every field builder.

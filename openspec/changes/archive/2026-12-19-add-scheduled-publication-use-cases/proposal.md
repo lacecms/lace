@@ -1,6 +1,6 @@
 ## Why
 
-[SP1](../../../../docs/scheduled-publication-roadmap.md#sp1) stores appointments but cannot execute them. [SP2](../../../../docs/scheduled-publication-roadmap.md#sp2) must let a publisher authorize later edits while preventing a stale processor from publishing after cancellation, replacement or loss of authority.
+[SP1](../../../../docs/archive/scheduled-publication-roadmap.md#sp1) stores appointments but cannot execute them. [SP2](../../../../docs/archive/scheduled-publication-roadmap.md#sp2) must let a publisher authorize later edits while preventing a stale processor from publishing after cancellation, replacement or loss of authority.
 
 ## What Changes
 

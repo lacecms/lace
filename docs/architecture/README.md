@@ -44,11 +44,11 @@ domain behavior on Cloudflare (Workers, D1, R2, optionally KV) or a VPS (Docker
 Compose, Node.js, SQLite, and private S3 storage bundled as SILO). Authority
 order, highest first: this directory, `openspec/specs/**` (accepted behavior), the active OpenSpec change
 (proposed delta), then a roadmap when selected, [backlog.md](../../backlog.md)
-(future work) and `docs/archive/` (completed roadmaps). The active
-[scheduled publication roadmap](../scheduled-publication-roadmap.md)
-defines SP1–SP6. Select other work from the backlog through a just-in-time
-OpenSpec proposal. A lower level may add detail but
-never silently contradicts a higher one.
+(future work) and `docs/archive/` (completed roadmaps). A lower level may add
+detail but never silently contradicts a higher one.
+
+No roadmap is active. [Scheduled Publication](../archive/scheduled-publication-roadmap.md)
+is archived. Select work from the backlog through a just-in-time OpenSpec proposal.
 
 ### Maintaining the architecture
 

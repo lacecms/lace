@@ -1,9 +1,9 @@
 # Lace backlog
 
-The [scheduled publication roadmap](docs/scheduled-publication-roadmap.md)
-owns SP1–SP6. Choose other future work here and prepare a just-in-time
+No roadmap is active. Choose future work here and prepare a just-in-time
 OpenSpec proposal before requesting explicit apply. The
-[completed extensibility roadmap](docs/archive/extensibility-roadmap.md),
+[Scheduled Publication roadmap](docs/archive/scheduled-publication-roadmap.md),
+[Extensibility roadmap](docs/archive/extensibility-roadmap.md),
 [documentation archive](docs/README.md#docsarchive) and
 [OpenSpec change archive](openspec/changes/archive/) preserve delivery history.
 [Outstanding verification](docs/verification.md#outstanding-verification)

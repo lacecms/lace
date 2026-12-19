@@ -1,6 +1,6 @@
 ## Why
 
-[SP5](../../../../docs/scheduled-publication-roadmap.md#sp5) brings the SP3 session API into the entry editor. Publishers need to choose a release time, and every writer needs to know when a later save could go live without another manual publication.
+[SP5](../../../../docs/archive/scheduled-publication-roadmap.md#sp5) brings the SP3 session API into the entry editor. Publishers need to choose a release time, and every writer needs to know when a later save could go live without another manual publication.
 
 ## What Changes
 
@@ -23,4 +23,4 @@ None.
 
 Follow [ADR 0037](../../../../docs/adr/0037-scheduled-publication.md) and architecture [§10](../../../../docs/architecture/publication.md), [§12](../../../../docs/architecture/api.md), [§14](../../../../docs/architecture/security.md) and [§17](../../../../docs/architecture/admin.md). Extend the Admin client, entry page, publication controls, tests and editing guidance. Preserve [draft reconciliation](../../../specs/admin-draft-editor/spec.md) and [session recovery](../../../specs/admin-remote-state-and-lists/spec.md).
 
-SP5 depends on [SP3](../../../../docs/scheduled-publication-roadmap.md#sp3) and consumes the existing [REST contract](../../../specs/rest-contracts/spec.md) and [schedule semantics](../../../specs/scheduled-publication/spec.md) on Node and Cloudflare. SP4 owns execution. No new endpoint, migration, permission, runtime switch or client-side execution. Recurrence, automatic unpublication and scheduled groups remain excluded. The Library overview, integrated browser journeys and rollout verification belong to SP6.
+SP5 depends on [SP3](../../../../docs/archive/scheduled-publication-roadmap.md#sp3) and consumes the existing [REST contract](../../../specs/rest-contracts/spec.md) and [schedule semantics](../../../specs/scheduled-publication/spec.md) on Node and Cloudflare. SP4 owns execution. No new endpoint, migration, permission, runtime switch or client-side execution. Recurrence, automatic unpublication and scheduled groups remain excluded. The Library overview, integrated browser journeys and rollout verification belong to SP6.

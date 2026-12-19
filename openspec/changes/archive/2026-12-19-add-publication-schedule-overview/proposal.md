@@ -1,6 +1,6 @@
 ## Why
 
-[SP6](../../../../docs/scheduled-publication-roadmap.md#sp6) completes scheduled publication. Readers need one place to find upcoming work and see what actually ran. Operators need evidence that a release survives a closed browser and can be reconciled safely after a restore.
+[SP6](../../../../docs/archive/scheduled-publication-roadmap.md#sp6) completes scheduled publication. Readers need one place to find upcoming work and see what actually ran. Operators need evidence that a release survives a closed browser and can be reconciled safely after a restore.
 
 ## What Changes
 
@@ -25,6 +25,6 @@ None.
 
 ## Impact
 
-Depends on [SP4](../../../../docs/scheduled-publication-roadmap.md#sp4) execution and [SP5](../../../../docs/scheduled-publication-roadmap.md#sp5) editor management. Extend Admin, verification fixtures and guides under architecture [§10](../../../../docs/architecture/publication.md), [§12](../../../../docs/architecture/api.md), [§14](../../../../docs/architecture/security.md), [§§15–16](../../../../docs/architecture/runtimes.md), [§17](../../../../docs/architecture/admin.md), [§20](../../../../docs/architecture/workspace.md), [§21](../../../../docs/architecture/deployment.md) and [§22](../../../../docs/architecture/distribution.md).
+Depends on [SP4](../../../../docs/archive/scheduled-publication-roadmap.md#sp4) execution and [SP5](../../../../docs/archive/scheduled-publication-roadmap.md#sp5) editor management. Extend Admin, verification fixtures and guides under architecture [§10](../../../../docs/architecture/publication.md), [§12](../../../../docs/architecture/api.md), [§14](../../../../docs/architecture/security.md), [§§15–16](../../../../docs/architecture/runtimes.md), [§17](../../../../docs/architecture/admin.md), [§20](../../../../docs/architecture/workspace.md), [§21](../../../../docs/architecture/deployment.md) and [§22](../../../../docs/architecture/distribution.md).
 
 Reuse the [list contract](../../../specs/rest-contracts/spec.md), [appointment semantics](../../../specs/scheduled-publication/spec.md) and [editor controls](../../../specs/admin-draft-editor-publication/spec.md) unchanged. No new permission, endpoint, migration, execution path or production activation. Exclude calendar and bulk controls, notifications, history, recurrence, automatic unpublication, delegated schedule operations and release or remote deployment work.

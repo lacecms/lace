@@ -2,7 +2,7 @@
 title: Choose a deployment
 description: Compare the two supported runtimes, Docker/VPS and Cloudflare, before deploying the CMS and the site.
 kind: overview
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 Lace has two supported infrastructure paths with the same CMS behavior. Both keep the CMS with Admin and the public Astro site as distinct deployments: the public site normally serves static files and does not call the CMS on every request.

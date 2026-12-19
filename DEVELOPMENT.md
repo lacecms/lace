@@ -411,17 +411,17 @@ revision independently. The workflow has read-only repository access.
 
 Generated-consumer acceptance runs outside this checkout. `pnpm
 acceptance:generated` runs generated-consumer regression journeys, including
-upgrades from the latest published template fixtures, against a workspace-packed
+upgrades from the retained template fixtures, against a workspace-packed
 package graph and locally built images. For a release candidate,
 `pnpm release:prepare --output <new-dir>` prepares the exact package and image
 set from a clean commit and `pnpm acceptance:release --artifacts <new-dir>` runs
 the same journeys against only those artifacts. Run `pnpm acceptance:starter`
 for the packed starter and `pnpm exec node scripts/generated-project-acceptance.mjs upgrade`
 for retained default/Cloudflare template upgrades; these focused source runs do
-not create a release receipt. The selected candidate is
-`0.1.0-alpha.6` (template `0.30.0`); publication status is recorded separately; see
-[docs/alpha-release.md](./docs/alpha-release.md). These preparation and acceptance
-commands do not publish.
+not create a release receipt. Check [the release definition](release/alpha.json)
+for the selected package and template versions. The [release guide](docs/alpha-release.md)
+records publication status and explains how to select a new version before
+preparing another release. Preparation and acceptance do not publish artifacts.
 
 ## Troubleshooting
 
@@ -487,7 +487,8 @@ pnpm docs:build
 
 The app builds without a running CMS, Docker, database or credentials. Production
 paths include `/lace/`; verify the built site, since Pagefind indexes are generated
-only at build time. `latest` follows main and currently targets alpha.6.
+only at build time. `latest` follows `main`. Its [catalog target](apps/docs/src/catalog.json)
+must match the version in the [release definition](release/alpha.json).
 
 Maintainers should update both public and relevant internal guidance when behavior
 changes, retaining architecture and accepted OpenSpec authority. Keep generated

@@ -1,6 +1,6 @@
 ## Context
 
-[SP1](../../../../docs/database-migrations.md#scheduled-publication-metadata) supplies one row per entry, independent versions, command identity and due indexes. Its conditional storage operation checks membership and version. It cannot alone admit a validated command. [Architecture §10](../../../../docs/architecture/publication.md) already defines the public mutation. [SP2](../../../../docs/scheduled-publication-roadmap.md#sp2) connects these two boundaries.
+[SP1](../../../../docs/database-migrations.md#scheduled-publication-metadata) supplies one row per entry, independent versions, command identity and due indexes. Its conditional storage operation checks membership and version. It cannot alone admit a validated command. [Architecture §10](../../../../docs/architecture/publication.md) already defines the public mutation. [SP2](../../../../docs/archive/scheduled-publication-roadmap.md#sp2) connects these two boundaries.
 
 ## Goals / Non-Goals
 

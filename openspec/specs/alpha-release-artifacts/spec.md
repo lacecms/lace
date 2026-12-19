@@ -76,6 +76,29 @@ The prepared API image SHALL include the matching compiled admin assets, API, di
 - **WHEN** a declared image platform fails its build or runtime smoke check
 - **THEN** preparation fails and identifies the platform without recording unsupported coverage as successful
 
+### Requirement: Release image pnpm matches the workspace pin
+
+Every release Docker stage that installs pnpm SHALL select the exact version declared by the Lace workspace's package manager pin. Release model validation SHALL identify any affected Dockerfile that uses a floating or mismatched version.
+
+#### Scenario: Checking image toolchain drift
+
+- **WHEN** `release:check` inspects an otherwise coherent release with a floating or different pnpm version in a release Docker stage
+- **THEN** it fails and identifies the affected Dockerfile
+
+### Requirement: Release consumer verification works with a cold metadata cache
+
+Package preparation and exact-artifact acceptance SHALL verify their disposable consumer lockfiles with frozen installs and the existing supply-chain policy checks. With the configured public npm registry reachable, these installs SHALL be able to retrieve the registry metadata they require without a prepopulated pnpm metadata cache.
+
+#### Scenario: Missing cached metadata
+
+- **WHEN** a disposable release consumer's frozen install needs registry metadata absent from the pnpm cache
+- **THEN** it retrieves the metadata, verifies the locked versions and continues only if verification succeeds
+
+#### Scenario: Lockfile or policy violation
+
+- **WHEN** the frozen consumer lockfile disagrees with its manifests or a locked package fails the applicable pnpm policy
+- **THEN** the stage fails without changing the frozen lockfile or writing a successful release inventory or acceptance receipt for that operation
+
 ### Requirement: Preparation produces an auditable recoverable inventory
 Local preparation SHALL run on Node whose major version is 24 or later, with pnpm 12 or later and the frozen dependency lockfile. It SHALL reject an older or unparseable Node version or an older or unparseable pnpm version before claiming the output destination. An eligible Node newer than the tested CI/Docker baseline SHALL NOT be described as compatibility tested. Preparation SHALL record one source revision for the package/image set, and produce a machine-readable inventory of package names/versions/archive checksums and image coordinates/platforms/local identifiers or archive checksums. It SHALL distinguish a successful complete set from a partial or failed run and SHALL not overwrite a completed output set implicitly. Independent preparations SHALL use distinct output locations or refuse a collision. A release-eligible inventory SHALL require a clean reviewed source revision; a dirty working-tree preview SHALL be explicitly marked ineligible for publication. Local image identifiers SHALL NOT be described as remote registry digests.
 

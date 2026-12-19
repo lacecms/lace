@@ -1,6 +1,8 @@
 # Lace operational CLI
 
-Build the workspace packages, then run `pnpm lace --help` in this repository or `pnpm exec lace --help` in a generated project. Commands are `db migrate`, `content sync [--check]`, and `auth bootstrap`. Each supports `--json` and `--target node|cloudflare-local|cloudflare-remote`. `lace import`, an admin API client without targets, is described under Content import.
+Build the workspace packages, then run `pnpm lace --help` in this repository or `pnpm exec lace --help` in a generated project. See the [CLI reference](https://lacecms.github.io/lace/en/latest/reference/cli-environment/) for commands, targets and options.
+
+The deployment commands `db migrate`, `content sync [--check]` and `auth bootstrap` support `--json` and `--target node|cloudflare-local|cloudflare-remote`. For remote Cloudflare deployments, use `--operator-env <path>` to load a private operator file.
 
 Deployment order:
 
@@ -46,7 +48,12 @@ LACE_IMPORT_TOKEN=... pnpm exec lace import ./import --url https://cms.example.c
 
 The token is read only from `LACE_IMPORT_TOKEN`: issue an import token in Admin Settings (allow publishing for `--publish`). The API origin comes from `--url` or `LACE_API_BASE_URL` and must use HTTPS except for `localhost`, `*.localhost`, `127.0.0.1` and `[::1]`.
 
-A package is a directory with `lace-import.json` and its media files. `formatVersion` is `1`; `media[]` items have `key`, `file` (a relative path inside the package) and optional `alt`, `caption`, `focalPoint` and `tags`; `entries[]` have `key`, `model`, `fields`, `blocks` and optional `slug` (required for collections, refused for pages and globals), `title` (refused for globals), `seo` and `publish` (default `true`). Blocks are `{type, data}` with optional `settings`, `anchor`, `className`, `hidden` and `key` (default `b<position>`); data uses each block's current version. `{"$media": "<key>"}` fills a media field or `seo.image`, and `{"$entry": "<key>"}` fills a URL field with the target's `entry:<id>` link. The JSON Schema ships as `@lacecms/cli/lace-import.schema.json` for editors and converters; model rules are checked by the command.
+A package is a directory with `lace-import.json` and its media files. Set `formatVersion` to `1`.
+
+- Each `media[]` item has a `key`, a `file` path relative to the package directory and optional `alt`, `caption`, `focalPoint` and `tags`.
+- Each `entries[]` item has `key`, `model`, `fields` and `blocks`. Supply `slug` only for routed collections, where it is required. Supply `title` for pages and all collection entries and omit it for globals. Optional fields include `seo` on SEO-enabled models and `publish` (default `true`).
+
+Blocks are `{type, data}` with optional `settings`, `anchor`, `className`, `hidden` and `key` (default `b<position>`); data uses each block's current version. `{"$media": "<key>"}` fills a media field or `seo.image`, and `{"$entry": "<key>"}` resolves to an `entry:<id>` link in a URL field or an entry ID in a reference field. The JSON Schema ships as `@lacecms/cli/lace-import.schema.json` for editors and converters; model rules are checked by the command.
 
 | Option | Effect |
 | --- | --- |
@@ -57,13 +64,15 @@ A package is a directory with `lace-import.json` and its media files. `formatVer
 | `--state <path>` | State file (default `<dir>/lace-import.state.json`). |
 | `--json` | One JSON result object on stdout. |
 
-The plan lists media as `upload`, `update` or `unchanged` (matched by SHA-256) and entries as `create`, `update`, `unchanged` or `conflict` (pages and globals by model, collections by exact draft slug). Every check runs before the first write. Writes are sequential: media uploads and metadata, collection creates, draft saves with the expected revision, then publications with idempotency keys. A rerun of the same package writes nothing; an interrupted run resumes when rerun. Import never deletes or unpublishes. `429` responses are retried after `Retry-After` (at most 300 seconds per wait, 10 waits per request). The state file holds only origins, keys, IDs, hashes and the draft revisions the import wrote; a draft whose revision changed after that and that differs from the package is a `conflict`.
+The plan lists media as `upload`, `update` or `unchanged` (matched by SHA-256) and entries as `create`, `update`, `unchanged` or `conflict`. Import matches pages and globals by model and routed collections by model and draft slug. For collections without routes, only the state file maps package keys to saved IDs. A missing mapping causes a new entry to be created.
+
+Planning completes before writes begin. Import then uploads media, updates metadata, creates collection entries, saves drafts at the expected revisions and publishes with idempotency keys. After an interruption, keep the same keys and state file and review `--dry-run` before resuming. Import never deletes or unpublishes. `429` responses are retried after `Retry-After` (at most 300 seconds per wait, 10 waits per request). The state file stores origins, keys, IDs, hashes and the draft revisions written by the import. A changed revision causes a `conflict` if the current draft differs from the package.
 
 Exit codes: `0` success, `2` `IMPORT_CONFLICT`, `3` `IMPORT_USAGE`, `4` `IMPORT_SETTINGS`, `IMPORT_INVALID` and `IMPORT_CONFIG_MISMATCH`, `6` `IMPORT_UNAUTHORIZED`, `IMPORT_RATE_LIMITED` and `IMPORT_FAILED`. Output never contains the token or file contents.
 
-## Read-only environment doctor (Step 27A)
+## Read-only environment doctor
 
-Run doctor from the installation root using a CLI packed from Step 27A or a later compatible release. Previously published alpha packages are not retroactively updated.
+Run doctor from the installation root using the CLI version that matches your installation.
 
 ```sh
 pnpm exec lace doctor --target node --mode compose --stage setup
@@ -89,7 +98,7 @@ Each probe has a five-second limit, the whole report a thirty-second limit, and 
 
 JSON prints one object with `ok`, `code` (`DOCTOR_OK`/`DOCTOR_FAILED`), `message`, `operation`, `reason`, `nextAction` and `data` containing target/stage/mode and ordered checks. Human output shows the same statuses and guidance. There are no raw subprocess/provider outputs, paths, secret values, timestamps or durations. Exit precedence for reports is `4` for failed project compatibility/settings, then `5` for failed migration state, then `6` for infrastructure/probe failure, otherwise `0` for passing or expected setup checks. Invalid arguments use `USAGE`/`3`. Expected setup does not mean the installation is ready.
 
-## Upgrade review and apply (Steps 24A–24B)
+## Upgrade review and apply
 
 `lace upgrade` defaults to a read-only plan. Prepare a pristine project with the target generator release in a separate, non-overlapping parent directory, using the same project basename, site mode (`--starter`, `--existing-site <path>` with the same path, or `--no-site`) and optional `--cloudflare` setting as the installed project. Planning refuses a template whose `.lace/manifest.json` site record differs and names the matching flags; a manifest without a site record is read as starter mode with path `site`, and an applied upgrade records the target's site. An existing-site target must be generated next to an Astro project at that path, for example inside a copy of the site. Its `.lace/manifest.json` and managed bytes are the target template; the installed manifest hashes represent the old template. For example, with `/work/my-site` as the installed project and a reviewed target generator release:
 

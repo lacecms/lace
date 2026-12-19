@@ -2,7 +2,7 @@
 title: Create a custom block
 description: Define a custom content block, add it to a model and render it in Astro.
 kind: guide
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 A block has a content definition in the CMS and a separate site-owned renderer.

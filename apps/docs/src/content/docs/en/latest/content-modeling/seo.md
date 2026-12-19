@@ -2,7 +2,7 @@
 title: SEO and search indexing
 description: Configure search metadata, indexing, canonical URLs and sitemaps.
 kind: guide
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 Lace stores SEO settings with each page or collection entry. The site resolves
@@ -79,6 +79,7 @@ defineCollection({
   route: "/articles/:slug",
   label: "Articles",
   fields: { summary: field.textarea(), cover: field.media() },
+  blocks: ["richText"],
   removedSeo: true,
 });
 ```

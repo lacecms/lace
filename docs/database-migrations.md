@@ -25,7 +25,7 @@ For local development, do not run a separate migration process. `pnpm dev:node`
 starts the Compose migration role against its named SQLite volume before the
 API is allowed to become ready. Ordinary `pnpm dev:stop` and subsequent starts
 preserve that volume; only `pnpm dev:reset -- --confirm` deletes the named
-local development database and MinIO data.
+local development database and SILO media data.
 
 Node content repositories require the migrated schema before they are
 constructed. They provide bounded reads, draft lifecycle writes, guarded

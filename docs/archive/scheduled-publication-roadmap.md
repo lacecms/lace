@@ -1,35 +1,29 @@
 # Scheduled publication roadmap
 
-Selected 2026-12-18. This roadmap owns session boundaries, delivery order and
-the agreed product decisions for one-time scheduled publication in Lace.
-[Architecture](architecture/README.md) governs scope, [accepted specs](../openspec/specs/)
-govern current behavior and each active OpenSpec change owns its proposed delta.
-[ADR 0037](adr/0037-scheduled-publication.md) amends architecture §3 for one-time
-publication of the latest saved draft.
+Archived 2026-12-19. All six sessions selected on 2026-12-18 are complete.
+This document preserves the original scope, scenarios and verification records.
+[Architecture](../architecture/README.md) and the [accepted specifications](../../openspec/specs/)
+govern current behavior. [ADR 0037](../adr/0037-scheduled-publication.md)
+records the decision to publish the latest saved draft.
+
+See the [backlog](../../backlog.md) for future work and
+[verification](../verification.md#scheduled-publication) for the remaining VPS
+and Cloudflare deployment and restore checks.
 
 ## Delivery order
 
 | Session | OpenSpec change | Depends on | Status | Exit criterion |
 | --- | --- | --- | --- | --- |
-| [SP1](#sp1) | [add-scheduled-publication](../openspec/changes/archive/2026-12-18-add-scheduled-publication/proposal.md) | — | Archived | Both stores persist and retrieve schedule metadata without public effects. |
-| [SP2](#sp2) | [add-scheduled-publication-use-cases](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/proposal.md) | SP1 | Archived | A controlled clock and competing writers demonstrate one safe publication. |
-| [SP3](#sp3) | [add-publication-schedule-api](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/proposal.md) | SP2 | Archived | Session clients can manage and list schedules against both stores. |
-| [SP4](#sp4) | [add-scheduled-publication-runtime](../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/proposal.md) | SP2 | Archived | Both deployments run due work without a client and recover after interruption. |
-| [SP5](#sp5) | [add-publication-schedule-editor](../openspec/changes/archive/2026-12-19-add-publication-schedule-editor/proposal.md) | SP3 | Archived | Readers see the appointment and publishers can manage it in the editor. |
-| [SP6](#sp6) | [add-publication-schedule-overview](../openspec/changes/archive/2026-12-19-add-publication-schedule-overview/proposal.md) | SP4, SP5 | Archived | Library views, real browser journeys and operator guidance pass on both runtimes. |
+| [SP1](#sp1) | [add-scheduled-publication](../../openspec/changes/archive/2026-12-18-add-scheduled-publication/proposal.md) | — | Archived | Both stores persist and retrieve schedule metadata without public effects. |
+| [SP2](#sp2) | [add-scheduled-publication-use-cases](../../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/proposal.md) | SP1 | Archived | A controlled clock and competing writers demonstrate one safe publication. |
+| [SP3](#sp3) | [add-publication-schedule-api](../../openspec/changes/archive/2026-12-19-add-publication-schedule-api/proposal.md) | SP2 | Archived | Session clients can manage and list schedules against both stores. |
+| [SP4](#sp4) | [add-scheduled-publication-runtime](../../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/proposal.md) | SP2 | Archived | Both deployments run due work without a client and recover after interruption. |
+| [SP5](#sp5) | [add-publication-schedule-editor](../../openspec/changes/archive/2026-12-19-add-publication-schedule-editor/proposal.md) | SP3 | Archived | Readers see the appointment and publishers can manage it in the editor. |
+| [SP6](#sp6) | [add-publication-schedule-overview](../../openspec/changes/archive/2026-12-19-add-publication-schedule-overview/proposal.md) | SP4, SP5 | Archived | Library views, real browser journeys and operator guidance pass on both runtimes. |
 
-Work in numbered order by default. SP3 and SP4 share the SP2 processor contract.
-SP5 can use controlled API responses before runtime delivery is enabled. SP6
-verifies the integrated feature. Leave production scheduling intake unavailable
-until the corresponding executor is configured and the deployment is ready.
-
-Use one just-in-time proposal per session under [AGENTS.md](../AGENTS.md).
-SP1–SP6 are archived.
-Update each row and its link on proposal and archive. Apply and archive require separate explicit requests. Each session
-includes focused tests, documentation for the behavior it introduces, root
-typecheck, Oxlint and Oxfmt checks and strict validation of that change. Record
-external checks separately in [verification](verification.md#outstanding-verification).
-The tables below carry forward the original 34 scenarios for the later proposals.
+SP3 and SP4 shared the SP2 processor contract. SP5 used the session API
+introduced in SP3. SP6 verified the integrated feature on both local runtimes.
+The sections below preserve the original session boundaries and 34 scenarios.
 
 ## Product decisions
 
@@ -63,12 +57,12 @@ out of this session.
 **Verify** fresh and populated SQLite and local D1 databases, repeat migration,
 concurrent version checks, inactive entry filtering, cascade on permanent
 removal and unchanged draft, public version, previews, routes and outbox.
-The [SP1 design](../openspec/changes/archive/2026-12-18-add-scheduled-publication/design.md)
-records the design rationale. The accepted [scheduled publication spec](../openspec/specs/scheduled-publication/spec.md)
+The [SP1 design](../../openspec/changes/archive/2026-12-18-add-scheduled-publication/design.md)
+records the design rationale. The accepted [scheduled publication spec](../../openspec/specs/scheduled-publication/spec.md)
 defines the storage contract.
 
-**[Storage verification, 2026-12-18](../openspec/changes/archive/2026-12-18-add-scheduled-publication/verification.md).** Fresh and populated 0008 fixtures on
-SQLite and local D1 advanced to [0009](database-migrations.md#scheduled-publication-metadata)
+**[Storage verification, 2026-12-18](../../openspec/changes/archive/2026-12-18-add-scheduled-publication/verification.md).** Fresh and populated 0008 fixtures on
+SQLite and local D1 advanced to [0009](../database-migrations.md#scheduled-publication-metadata)
 and retained seeded work on repeat. Shared contracts covered active membership,
 competing writers, detached reads, four indexed orders, rollback, physical
 deletion and preservation of public and preview data. No intake or executor
@@ -78,7 +72,7 @@ is enabled in SP1.
 
 **Application commands and atomic publication.** Implement management,
 replay and a portable processor under the existing
-[publication rules](architecture/publication.md). Validate the saved draft at
+[publication rules](../architecture/publication.md). Validate the saved draft at
 admission, including its observed revision, without reserving the route. Require
 a future instant and explicit consent. Recheck the scheduling account's current
 authority at commit independently of session expiry. A replacement transfers
@@ -119,7 +113,7 @@ draft-only and grouped Trash and failures at the last statement.
 | Trash rollback | a move fails after schedule cancellation inside the write | both entry membership and the pending appointment retain their original values |
 | Build fails after publication | the deployment fails after a successful publication | the schedule remains published with its original receipt and no repeat publication occurs |
 
-**[SP2 verification](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/verification.md).**
+**[SP2 verification](../../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/verification.md).**
 Application commands and the single-appointment processor passed local SQLite
 and D1 contracts. SP2 left production intake and automatic processing disabled.
 The Trash retry and purge fixture reached 50 D1 statements. SP4 must account
@@ -165,7 +159,7 @@ with the controlled SP2 processor while production intake remains unavailable.
 | The original acknowledgement was lost | an accepted PUT is retried after execution or a newer cancellation | it returns the current result or a stale conflict and never recreates the appointment |
 | Cancellation loses the race | the scheduled publication commits before a cancellation | cancellation returns 409 and the result identifies the completed publication without unpublishing it |
 
-**[SP3 verification](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/verification.md).**
+**[SP3 verification](../../openspec/changes/archive/2026-12-19-add-publication-schedule-api/verification.md).**
 Session-based schedule management and listing passed on Node SQLite and local D1.
 Authenticated D1 list reads used three statements per page, including continuations.
 At the end of SP3, production intake was still paused.
@@ -180,7 +174,7 @@ delaying the next notification by 60 seconds independently of claim eligibility.
 Send a distinct versioned message with only the schedule ID. Process one per
 invocation with normal post-commit dispatch. Preserve group and Trash deliveries.
 
-The [mixed cron fixture](verification.md#bp1c-publication-groups-on-local-d1)
+The [mixed cron fixture](../verification.md#bp1c-publication-groups-on-local-d1)
 has reached 49 statements. Measure the combined cron, maximum candidate,
 management calls, consumer including post-commit work and rollback with retry.
 Respect 50 statements per invocation, 40 per mutation batch and 100 binds per
@@ -200,12 +194,12 @@ before the overview ships.
 | Recovery starts paused | a restored installation has overdue work and processing is paused | administrators can inspect and cancel it before execution resumes and cancelled appointments stay inactive |
 | Worker delivery is unavailable | the publication Queue is missing | the Worker reports unavailable admission, preserves existing schedules and still allows immediate publication |
 
-**[SP4 verification](../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/verification.md).**
+**[SP4 verification](../../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/verification.md).**
 Node development and the VPS dispatcher recovered interrupted work on SQLite.
 Engine and generated Workers processed appointments through a local Queue.
 The maximum delivery, mixed minute and Trash retry each reached 50 D1
 statements. Processing and intake default to off. Follow the
-[activation and restore guide](../apps/docs/src/content/docs/en/latest/operations/index.md#enable-scheduled-publication)
+[activation and restore guide](../../apps/docs/src/content/docs/en/latest/operations/index.md#enable-scheduled-publication)
 before enabling them.
 
 ## SP5
@@ -270,7 +264,7 @@ Prefer forward correction or restore matching pre-change stores and binaries
 then rebuild. Preserve historical upgrade instructions and operator-owned
 Wrangler settings. Keep external deployment checks distinct from local results.
 
-**[SP6 verification](../openspec/changes/archive/2026-12-19-add-publication-schedule-overview/verification.md).**
+**[SP6 verification](../../openspec/changes/archive/2026-12-19-add-publication-schedule-overview/verification.md).**
 The Schedule overview, closed-tab Chromium journeys, Astro output and
 paused restore drills passed on both local runtimes. Target deployment
-and recovery checks remain in [verification](verification.md#scheduled-publication).
+and recovery checks remain in [verification](../verification.md#scheduled-publication).
