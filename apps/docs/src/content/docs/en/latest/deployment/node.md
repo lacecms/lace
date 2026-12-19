@@ -109,6 +109,12 @@ without a builder. Only the dispatcher polls in production. Check
 `docker compose logs dispatcher` for `publication-schedule` events and compare
 the target version with Builds. A busy builder does not stop schedule polls.
 
+Before admitting new work on the VPS, verify that the API serving Admin and
+the dispatcher use the same release. With intake closed, check a known due
+entry on staging in **Library → Schedule → Results** and confirm the site's
+build actually finished. After a restore, [review pending work](../../operations/#review-restored-appointments)
+before starting the dispatcher with processing enabled.
+
 ## Run Trash maintenance
 
 Keep the Compose `dispatcher` running with the same database, code and

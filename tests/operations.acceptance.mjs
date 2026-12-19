@@ -1,3 +1,14 @@
+import {
+  json,
+  schedulePath,
+  enabled,
+  scheduleControl,
+  createPost,
+  reserve,
+  cancel,
+  inspect,
+  paused,
+} from "./support/scheduled-publication.mjs";
 import release from "../release/alpha.json" with { type: "json" };
 import { expect, test, vi } from "vitest";
 import { openProductRuntime, password } from "./support/cross-runtime-fixture.mjs";
@@ -87,6 +98,7 @@ test("Operations rotated builder, hook and Pages credentials reject old values a
 });
 const tables = [
   "content_models",
+  "entry_publication_schedules",
   "content_entries",
   "content_snapshots",
   "content_blocks",
@@ -464,3 +476,161 @@ for (const kind of ["node", "worker"]) {
     }
   });
 }
+
+// The operator stops new writers before making this check. A pause alone
+// cannot establish whether a previous process still owns an unsettled write.
+async function assertDrained(f) {
+  await f.settle();
+  if ((await inspect(f)).intake) throw new Error("Intake still enabled");
+  if ((await rows(f, "entry_publication_schedules")).some((row) => row.lease_until !== null))
+    throw new Error("Unsettled schedule claim");
+  if ((await rows(f, "outbox_events")).some((row) => row.locked_at !== null))
+    throw new Error("Unsettled dispatcher");
+}
+async function installation(f) {
+  const status = await json(f, "settings/status");
+  expect(status).toMatchObject({ engineVersion: release.version, ready: true });
+  const admin = await f.call("/admin/schedule");
+  expect(admin.status).toBe(200);
+  return {
+    engine: status.engineVersion,
+    admin: hash(await admin.text()),
+    ledger: await rows(f, f.kind === "node" ? "__drizzle_migrations" : "d1_migrations"),
+  };
+}
+
+test.each(["node", "worker"])(
+  "Operations %s: scheduled restore starts paused and reconciles overdue work",
+  async (kind) => {
+    const root = await mkdtemp(join(tmpdir(), "lace-restore-schedule-"));
+    const control = scheduleControl();
+    const options = { operations: true, ...control.options };
+    let f, restored, rollback;
+    try {
+      f = await openProductRuntime(kind, options);
+      const seed = await apiJourney(f);
+      for (const [i, slug] of ["cancel", "keep", "terminal"].entries()) {
+        const entry = await createPost(f, "Release " + slug, slug);
+        await reserve(f, entry.id, control.now() + 60000 * (i + 1));
+      }
+      await cancel(f, (await inspect(f)).pending[2]);
+      await f.settle();
+      await f.restart({ scheduling: paused });
+      const snapshot = join(root, "snapshot");
+      const before = await inspect(f);
+      expect(before.intake).toBe(false);
+      expect(before.pending).toHaveLength(2);
+      expect(before.results.map((item) => item.schedule.state)).toEqual(["cancelled"]);
+      await assertDrained(f);
+      const identity = await installation(f);
+      const metadata = await fingerprints(f);
+      const objects = await objectHashes(f);
+      expect(objects[seed.cover]).toBeDefined();
+      await f.backup(snapshot);
+      control.advance(240000);
+      restored = await openProductRuntime(kind, {
+        ...options,
+        backup: snapshot,
+        schedule: paused,
+        buildTrigger: { trigger: async () => ({ status: "succeeded" }) },
+        authSecret: "isolated-schedule-recovery-secret-operations-long-enough",
+      });
+      expect(restored.origin).not.toBe(f.origin);
+      await control.tick(restored);
+      expect(await fingerprints(restored)).toEqual(metadata);
+      await verifyObjects(restored, objects);
+      expect(await inspect(restored)).toEqual(before);
+      const [unwanted, wanted] = before.pending;
+      const cancelled = await cancel(restored, unwanted);
+      expect(cancelled.schedule).toMatchObject({ state: "cancelled", reason: "manual" });
+      await restored.restart({ scheduling: { processing: true, intake: false } });
+      if (kind === "worker")
+        await control.deliver(restored, {
+          version: 1,
+          type: "publication-schedule",
+          scheduleId: unwanted.schedule.scheduleId,
+        });
+      await control.tick(restored, [wanted.schedule.scheduleId]);
+      await control.tick(restored);
+      const after = await inspect(restored);
+      expect(after.intake).toBe(false);
+      expect(after.pending).toEqual([]);
+      expect(after.results).toHaveLength(3);
+      expect(after.results).toContainEqual(before.results[0]);
+      expect(after.results).toContainEqual(
+        expect.objectContaining({ schedule: cancelled.schedule }),
+      );
+      const published = after.results.find((item) => item.entryId === wanted.entryId);
+      expect(published.schedule).toMatchObject({
+        state: "published",
+        revision: 1,
+        targetVersion: 7,
+      });
+      expect(await restored.runtime.repository.publishedContentVersion()).toBe(7);
+      await restored.dispatch();
+      expect((await json(restored, "site-builds")).items).toContainEqual(
+        expect.objectContaining({ targetVersion: 7, status: "succeeded" }),
+      );
+      const follow = await createPost(restored, "New admission", "new-admission");
+      const attempt = () =>
+        restored.call("/api/v1/admin/" + schedulePath(follow.id), {
+          cookie: restored.cookies.admin,
+          method: "PUT",
+          headers: { "idempotency-key": crypto.randomUUID() },
+          json: {
+            expectedRevision: 1,
+            expectedVersion: null,
+            requestedAt: new Date(control.now() + 60000).toISOString(),
+            acknowledgeLatest: true,
+          },
+        });
+      expect((await attempt()).status).toBe(503);
+      await restored.restart({ scheduling: enabled });
+      expect((await attempt()).status).toBe(200);
+      expect((await inspect(restored)).pending.map((item) => item.entryId)).toEqual([follow.id]);
+      // Simulate interruption just after claim, with no other worker running.
+      const [submitted] = (await inspect(restored)).pending;
+      control.advance(60000);
+      const claim = await restored.runtime.repository.publicationSchedules.claim(
+        submitted.schedule.scheduleId,
+        control.now(),
+      );
+      expect(claim).toBeTruthy();
+      await restored.restart({ scheduling: paused });
+      await expect(assertDrained(restored)).rejects.toThrow("Unsettled schedule claim");
+      const observed = await inspect(restored);
+      expect(observed.results).toEqual(after.results);
+      expect(observed.pending).toEqual([submitted]);
+      expect(await restored.runtime.repository.publishedContentVersion()).toBe(7);
+      await cancel(restored, observed.pending[0]);
+      await assertDrained(restored);
+      expect((await inspect(restored)).pending).toEqual([]);
+      await restored.close();
+      // Reopen the unchanged pre-activation copy with its original runtime and
+      // configuration, never point old code at the installation that just wrote v7.
+      for (const file of ["lace.config.ts", "package.json", "pnpm-lock.yaml"]) {
+        expect(hash(await readFile(join(snapshot, "project", file)))).toBe(
+          hash(await readFile(file)),
+        );
+      }
+      rollback = await openProductRuntime(kind, {
+        ...options,
+        backup: snapshot,
+        schedule: paused,
+        authSecret: "isolated-schedule-rollback-secret-operations-long-enough",
+      });
+      expect(await installation(rollback)).toEqual(identity);
+      expect(await fingerprints(rollback)).toEqual(metadata);
+      await verifyObjects(rollback, objects);
+      await control.tick(rollback);
+      expect(await inspect(rollback)).toEqual(before);
+      await astroJourney(rollback, seed);
+      expect(await inspect(f)).toEqual(before);
+    } finally {
+      await rollback?.close();
+      await restored?.close();
+      await f?.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

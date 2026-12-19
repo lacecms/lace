@@ -325,6 +325,16 @@ The Compose entrypoint builds `LACE_PREVIEW_HOSTNAMES` for Nginx from
 | `LACE_PREVIEW_API_ORIGIN`        | GitHub Actions         | No     | Required for preview | Bare CMS HTTPS origin where the workflow claims and uploads a generation. |
 | `PREVIEW`                        | Worker                 | No     | Required for preview | Dedicated private R2 binding for preview input and output.                |
 
+### Scheduled publication settings
+
+`LACE_SCHEDULE_PROCESSING_ENABLED` allows existing appointments to run.
+`LACE_SCHEDULE_INTAKE_ENABLED` allows new and replacement appointments only
+when processing and the executor are configured. Both default to `false`.
+Use the exact strings `true` or `false`. A pause leaves reads and cancellation
+available. Follow the [activation order](../../operations/#enable-scheduled-publication)
+and [paused restore procedure](../../operations/#review-restored-appointments)
+on both deployments.
+
 ## Secrets and configuration changes
 
 Node storage, builder and mail settings belong to the service that reads them; D1, R2 and KV are Worker bindings. Remote management credentials belong in the operator file, not in the Worker's application vars. Never copy secrets into `VITE_*` or `PUBLIC_*` variables, client JavaScript, HTML, screenshots or source control. Invalid settings are diagnosed by name without echoing supplied secrets.

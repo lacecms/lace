@@ -63,6 +63,7 @@ export default defineConfig({
             "tests/media-thumbnail-generators.acceptance.mjs",
             "tests/build-thumbnail.acceptance.mjs",
             "tests/collection-publication.acceptance.mjs",
+            "tests/publication-schedule.acceptance.mjs",
             "tests/entry-trash.acceptance.mjs",
           ],
           fileParallelism: false,

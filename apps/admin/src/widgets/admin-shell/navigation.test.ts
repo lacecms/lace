@@ -21,7 +21,7 @@ test("model links retain their relative declaration order", () => {
   expect(labels(navigationGroups(sessionFor({ id: "editor", role: "editor" }), items))).toEqual([
     ["Pages", ["z", "a"]],
     ["Collections", ["b", "a-collection"]],
-    ["Library", ["Media", "Trash", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds", "Schedule"]],
   ]);
 });
 
@@ -30,7 +30,7 @@ test("navigation groups follow configured models and the role matrix", () => {
     ["Pages", ["Home"]],
     ["Collections", ["posts"]],
     ["Globals", ["Site settings"]],
-    ["Library", ["Media", "Trash", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds", "Schedule"]],
     ["Admin", ["Users", "Settings"]],
   ]);
   for (const role of ["editor", "viewer"] as const)
@@ -38,17 +38,22 @@ test("navigation groups follow configured models and the role matrix", () => {
       ["Pages", ["Home"]],
       ["Collections", ["posts"]],
       ["Globals", ["Site settings"]],
-      ["Library", role === "viewer" ? ["Media", "Builds"] : ["Media", "Trash", "Builds"]],
+      [
+        "Library",
+        role === "viewer"
+          ? ["Media", "Builds", "Schedule"]
+          : ["Media", "Trash", "Builds", "Schedule"],
+      ],
     ]);
   expect(
     labels(navigationGroups(sessionFor({ id: "user-1", role: "editor" }), models.slice(0, 2))),
   ).toEqual([
     ["Pages", ["Home"]],
     ["Collections", ["posts"]],
-    ["Library", ["Media", "Trash", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds", "Schedule"]],
   ]);
   expect(labels(navigationGroups(sessionFor({ id: "user-1", role: "editor" })))).toEqual([
-    ["Library", ["Media", "Trash", "Builds"]],
+    ["Library", ["Media", "Trash", "Builds", "Schedule"]],
   ]);
 });
 
@@ -56,11 +61,11 @@ test("each administrative item follows its own permission", () => {
   const groups = (permissions: NonNullable<Parameters<typeof sessionFor>[0]["permissions"]>) =>
     labels(navigationGroups(sessionFor({ id: "u", permissions, role: "viewer" })));
   expect(groups(["content:read", "settings:manage"])).toEqual([
-    ["Library", ["Media", "Builds"]],
+    ["Library", ["Media", "Builds", "Schedule"]],
     ["Admin", ["Settings"]],
   ]);
   expect(groups(["content:read", "users:manage"])).toEqual([
-    ["Library", ["Media", "Builds"]],
+    ["Library", ["Media", "Builds", "Schedule"]],
     ["Admin", ["Users"]],
   ]);
   expect(groups([])).toEqual([]);

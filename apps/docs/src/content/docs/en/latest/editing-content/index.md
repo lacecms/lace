@@ -270,6 +270,30 @@ previous request** and **Retry exact request** in the same editor session.
 A conflict requires reviewing the latest schedule and saved draft again.
 Keep local work or copy it before reloading a changed draft.
 
+### Check the whole site's schedule
+
+Open **Library → Schedule** after **Builds**. Viewers, editors and
+administrators can check every active entry, including globals and collection
+records without a public URL. Select a title to open its editor. Only a
+publisher can change or cancel the appointment there.
+
+- **Scheduled** lists the earliest requested time first. A row marked
+  **Waiting for execution** is still pending. Check the scheduler and the
+  latest saved draft before making changes.
+- **Results** lists the most recent completions first. Compare the requested
+  and completed times in your time zone. **Published** shows the revision
+  saved to the CMS and the target public version. Open **Publication → View
+  builds** to check delivery. **Already current** means that revision was
+  already published and needed no new build. **Cancelled** and **Failed**
+  explain why the run stopped. Correcting a failed draft requires a new
+  appointment or immediate publication.
+
+The title reflects the latest save, even if an earlier revision was published.
+Scheduling again replaces the previous result. Use **Load more** for the next
+page. **Refresh** starts over, as does returning to the tab. Choose **Restart
+list** if the list changed while you were paging. You can bookmark either
+view. A bookmark opens the first page.
+
 ## Move and restore collection entries
 
 This feature requires a [Trash-enabled deployment](../operations/#enable-entry-trash).

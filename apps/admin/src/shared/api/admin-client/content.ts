@@ -3,6 +3,7 @@ import {
   adminContentEntrySchema,
   contentEntryListSchema,
   contentModelListSchema,
+  publicationSchedulePageSchema,
   publicationScheduleSchema,
   publishContentEntryResultSchema,
   unpublishContentEntryResultSchema,
@@ -158,6 +159,28 @@ export function contentClient(fetcher: Fetcher) {
       if (exchange.status !== 204)
         throw new AdminClientError({ message: "The Lace API returned an invalid response." });
       return parse(trashRevisionHeaderSchema, exchange.headers.get("Trash-Revision"));
+    },
+    listPublicationSchedules: async (
+      view: "pending" | "results",
+      after?: string,
+      signal?: AbortSignal,
+    ) => {
+      const search = new URLSearchParams();
+      search.set("view", view);
+      if (after !== undefined) search.set("after", after);
+      const page = parse(
+        publicationSchedulePageSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/publication-schedules?${search}`,
+          signal ? { signal } : {},
+        ),
+      );
+      if (
+        page.items.some(({ schedule }) => (schedule.state === "pending") !== (view === "pending"))
+      )
+        throw new AdminClientError({ message: "The Lace API returned an invalid response." });
+      return page;
     },
     loadPublicationSchedule: async (entryId: string, signal?: AbortSignal) =>
       parse(

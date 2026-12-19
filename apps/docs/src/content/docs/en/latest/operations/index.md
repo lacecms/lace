@@ -312,7 +312,10 @@ executor. Both settings default to off. Use the exact strings `true` and
    coordinated database and media backup and verify a restore. Apply the
    forward migrations after [entry Trash](#enable-entry-trash). Confirm 0009
    appears once in the ledger and a repeat adds nothing. It creates no work.
-   Synchronize configuration and deploy matching components with both flags off.
+   Synchronize configuration and deploy matching versions
+   of the API, Admin and dispatcher or Worker consumer with both flags off.
+   Open **Library → Schedule** and confirm the screen loads. Check that the
+   session API reports `intakeEnabled: false`.
 2. Check [Node dispatcher ownership](../deployment/node/#run-scheduled-publication)
    or [Worker delivery](../deployment/cloudflare/#run-scheduled-publication).
    After a restore, review pending work first. Enable only
@@ -320,9 +323,12 @@ executor. Both settings default to off. Use the exact strings `true` and
    and build dispatch on a staging installation with known due work.
 3. Set `LACE_SCHEDULE_INTAKE_ENABLED=true` and restart or redeploy again.
    Check `intakeEnabled` with a signed-in
-   [schedule GET](../reference/api/#publication-schedules). Close intake alone
-   to drain existing work. Pausing processing also closes intake. Drain older
-   instances before relying on either pause.
+   [schedule GET](../reference/api/#publication-schedules). On staging, schedule
+   a test update, close the editor and verify the revision in **Results**,
+   its build and the resulting site. A true flag alone cannot prove delivery.
+
+Close intake alone to drain existing work. Pausing processing also closes
+intake. Drain older instances before relying on either pause.
 
 Correlate `publication-schedule` events by `scheduleId`. `overdueMs` measures
 delay from the requested time. `attempts` and `retries` count durable claims
@@ -334,7 +340,17 @@ out of logs. Publication can succeed before deployment.
 
 ### Review restored appointments
 
-Run this read-only query privately on the restored SQLite or D1 database.
+Keep both settings off and older writers disconnected. Sign in to the
+restored Admin and open [Library → Schedule](../editing-content/#check-the-whole-sites-schedule).
+Check **Scheduled** through the last page, including overdue entries. Compare
+**Results** with any releases that completed after the backup point.
+For each appointment, open the editor and check the draft, scheduler's
+current permission, public content and build status. A publisher can choose
+**Cancel schedule** and confirm while intake is paused. Refresh both views
+to confirm what remains before starting processing.
+
+For a closer look at leases and retries, run this read-only query privately on
+the restored SQLite or D1 database.
 Times are UTC milliseconds. A due row may still be leased or waiting to retry.
 
 ```sql
@@ -346,17 +362,20 @@ WHERE s.state = 'pending' AND e.deleted_at IS NULL
 ORDER BY s.requested_at, s.schedule_id;
 ```
 
-Compare overdue work with intervening edits, the latest saved draft, the last
-scheduler's current authority, public output and builds. Have a publisher use
-the session GET and DELETE with the observed version to cancel unwanted work.
-Leave leases and receipts untouched. Resume processing before intake.
+Publishers can also use the [session API](../reference/api/#publication-schedules)
+to read and cancel the observed version. Leave leases and receipts untouched.
+Start processing with intake closed. Verify that only retained eligible work
+runs, check its build and then reopen intake.
 
 For rollback close intake, pause processing and drain all writers. Managed
 backup waits for dispatcher shutdown and Worker permits through deferred
 writes. Forced termination or uncertain settlement prevents safe capture.
-Reconcile committed outcomes. Prefer forward repair. If necessary restore the
-matching database, media, binaries and configuration together while paused,
-review pending work again and rebuild. Preserve the migration ledger.
+Wait for active claims to settle and reconcile uncertain writes against
+committed receipts, public versions and Builds. Prefer forward repair.
+If necessary, restore the verified pre-change database, original media,
+matching binaries and configuration together while paused. Review pending
+work again and rebuild before resuming service. Preserve the migration
+ledger. Never run older binaries against the advanced database.
 
 ### Enable entry Trash
 

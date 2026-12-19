@@ -3,26 +3,9 @@ import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/Button/index.js";
 import { localInstant } from "../schedule-time.js";
 import { useRemaining } from "../use-remaining.js";
+import { scheduleReasons as reasons, scheduleLabels as labels } from "../schedule-labels.js";
 import { PublicationBuildStatus } from "../PublicationBuildStatus/index.js";
 
-const reasons = {
-  manual: "Cancelled by a publisher.",
-  published: "Published immediately.",
-  unpublished: "The entry was unpublished.",
-  trashed: "The entry was moved to trash.",
-  authority_lost: "The scheduler can no longer publish.",
-  invalid_draft: "The saved draft failed validation.",
-  route_conflict: "Another entry uses this path.",
-  dependency_unavailable: "Required content or media is unavailable.",
-  attempts_exhausted: "All processing attempts failed.",
-};
-const labels = {
-  pending: "Scheduled",
-  published: "Published",
-  current: "Already current",
-  cancelled: "Cancelled",
-  failed: "Failed",
-};
 type Observation = PublicationScheduleDto & { receivedAt: number };
 function Appointment({ sample }: { sample: Observation }) {
   const item = sample.schedule;

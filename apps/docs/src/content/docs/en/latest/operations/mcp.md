@@ -2,7 +2,7 @@
 title: Connect an AI assistant (MCP)
 description: Enable the optional MCP endpoint, connect Codex, Claude Code or Gemini CLI, and control what an assistant may do.
 kind: guide
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 Lace can serve an optional [Model Context Protocol](https://modelcontextprotocol.io/) endpoint from your existing Node or Cloudflare deployment. An assistant connected to it signs in as an existing Lace user, through OAuth, and can read models and entries, create entries and save complete drafts. With a separately consented publishing permission, an administrator's assistant can also publish saved drafts. No assistant can unpublish or delete content. MCP is disabled by default; this guide enables it, connects a client and explains how to review, revoke and disable access.
@@ -131,6 +131,13 @@ Publication needs three things at once: the `content:publish` scope in the grant
 `publish_entry` publishes the stored draft of an entry. It takes the entry ID, the draft revision the assistant read (`expectedRevision`) and an optional idempotency key with the same syntax as the REST `Idempotency-Key` header. Content, author and publication time cannot be supplied. The same validation, route, singleton, internal-link and revision checks as in Admin apply. To retry an uncertain publication, reuse the same key with the same entry and revision: a replay reports `replayed` and does not publish or queue a build again.
 
 Published content reaches your site with the next successful build, exactly as an Admin publication does; nearby publications coalesce into one build. A leaked publish-scoped token can change your public site: grant publication only to trusted clients and revoke connections you no longer use.
+
+Check [Library → Schedule](../../editing-content/#check-the-whole-sites-schedule)
+before asking an assistant to save changes. Even a draft-only assistant can
+change what a publisher has scheduled. The latest saved draft at execution
+includes saves made during a delay, after the requested time. Unsaved browser
+changes stay private. A successful immediate `publish_entry` cancels a
+pending appointment. No MCP scope grants schedule access.
 
 ## Understand tool behavior
 

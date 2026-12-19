@@ -134,6 +134,14 @@ and compare the overdue age with the Queue backlog. A missing or malformed
 producer pauses intake and execution. Immediate publication stays available.
 A configured producer cannot confirm that a consumer is running.
 
+On the target account, check that the deployed Worker serving Admin and
+the consumer use the same release and the same Queue. Preserve your Queue
+name, bindings, routes and other Wrangler settings. On staging, trace one
+due entry from the minute trigger through delivery, **Library → Schedule →
+Results**, Builds and the served Pages output. A local Queue test cannot
+verify these account settings. After restore, [review appointments](../../operations/#review-restored-appointments)
+before turning processing back on.
+
 ## Schedule Trash maintenance
 
 New projects include a dedicated three-minute trigger. For existing Workers

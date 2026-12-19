@@ -263,6 +263,11 @@ export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
       items: [],
       counts: { pending: 0, moved: 0, restored: 0, purged: 0, skipped: 0, failed: 0 },
     }),
+    listPublicationSchedules: async () => ({
+      now: noSchedule.now,
+      intakeEnabled: false,
+      items: [],
+    }),
     loadPublicationSchedule: async () => noSchedule,
     putPublicationSchedule: async () => appointment,
     cancelPublicationSchedule: async () => ({

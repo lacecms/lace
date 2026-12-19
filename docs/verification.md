@@ -14,6 +14,10 @@ and `pnpm verify:operations`. See [commands](#commands) for prerequisites.
 Track the [owner's outstanding checks](#owner-confirmed-status--2026-12-12)
 separately. The two local upgrade diagnostics do not close these items.
 
+Scheduled publication still needs [deployment and restore checks](#scheduled-publication)
+on the target VPS and Cloudflare account. Local Queue delivery, static builds
+and restore drills leave those owner checks open.
+
 ## Commands
 
 Use the pinned verification toolchain, Node 24.12.0 and pnpm 12.21.0, with dependencies installed using
@@ -234,6 +238,7 @@ original scope and does not establish later candidates' readiness.
 | Pages and collections | `scripts/cross-runtime-api.mjs` home/article creation and route/export comparisons | Architecture §8; configuration-synchronization.md | Covered / owner scenario 4 |
 | Code-first definitions | `packages/config/src/configuration/define-config.test.ts`; CLI sync tests; `scripts/cross-runtime-api.mjs` | configuration-synchronization.md | Covered / owner scenarios 2–3 |
 | Draft and published snapshots | `scripts/cross-runtime-api.mjs`; `scripts/publication-visibility-acceptance.mjs` | Architecture §4.4; generated publication guidance | Covered / owner scenario 4 |
+| One-time scheduled publication | [Scheduled publication](#scheduled-publication) browser and recovery journeys | [Schedule](../apps/docs/src/content/docs/en/latest/editing-content/index.md#schedule-a-publication), [Operations](../apps/docs/src/content/docs/en/latest/operations/index.md#enable-scheduled-publication) | Covered locally / owner scenarios 4, 6–7 |
 | Ordered block content | `scripts/block-order-acceptance.mjs`; cross-runtime API/Astro ordered-block comparison | Architecture §9.5; [Astro integration](../apps/docs/src/content/docs/en/latest/astro-integration/index.md) | Covered / owner scenario 4 |
 | Tiptap rich text | Admin editor tests; `packages/content/src/fields/rich-text.test.ts`; render tests | Architecture §11; [Style your site](../apps/docs/src/content/docs/en/latest/astro-integration/styling.md) | Covered / owner scenario 4 |
 | R2 or S3 media | `tests/operations.acceptance.mjs` object API backup, hashes, negatives and download; platform storage tests | [Operations and restore](#commands) | Covered locally / owner scenario 7 |
@@ -251,6 +256,7 @@ original scope and does not establish later candidates' readiness.
 
 | Architecture §14 requirement | Named local evidence | Documentation | Coverage / owner check |
 | --- | --- | --- | --- |
+| Session-only schedule access | Admin Schedule route, private list and editor tests, Node and Worker publication schedule REST suites | Architecture §§12, 14 and 17 | Covered locally / owner scenarios 4–5 |
 | Secure HTTP-only production cookies | `tests/security-boundary.test.mjs` cookie attribute checks; Node production smoke | auth-operations.md; generated production guide | Covered locally / owner scenario 5 |
 | CSRF and origin protection | `tests/security-boundary.test.mjs`; `scripts/journeys/consumer-security-probes.mjs` foreign/null/cross-site denials | [Security and resilience](#commands) | Covered / owner scenario 5 |
 | Explicit trusted origins | Auth/server security tests; generated origin settings | auth-operations.md | Covered / owner scenario 5 |
@@ -308,6 +314,36 @@ and switches from administrator to editor to viewer in the same tab. It
 checks keyboard focus, typed challenges, Undo, the absence of viewer Trash
 requests and WCAG A/AA on the route, results and dialogs. The fixture
 controls polling. Publication regression coverage is described below.
+
+### Scheduled publication
+
+Use the [local prerequisites](#commands), including Docker, the configured SILO
+image, local Miniflare and Playwright Chromium. From the checkout with frozen
+dependencies installed, run the focused workspace checks in order.
+
+```sh
+pnpm exec turbo run build --filter @lacecms/app-api --filter @lacecms/app-admin --filter @lacecms/platform-cloudflare --filter @lacecms/astro --filter @lacecms/app-builder --filter @lacecms/test-utils --output-logs=errors-only
+pnpm --filter @lacecms/app-admin test:e2e schedule.e2e.ts
+pnpm exec vitest run --config vitest.verification.config.mjs tests/publication-schedule.acceptance.mjs
+pnpm exec vitest run --config vitest.verification.config.mjs tests/operations.acceptance.mjs -t 'scheduled restore'
+```
+
+The browser journey uses real sessions, file-backed SQLite and local D1. A
+controlled server clock drives Node polling and Worker minute discovery.
+The test delivers captured messages to the Queue consumer, repeats delivery,
+compares the receipt and build target and reads generated Astro HTML.
+The local build trigger can also simulate failure. The restore drill uses
+the SQLite backup API and original object bytes or stopped Miniflare D1/R2
+persistence. It checks paused startup, cancellation, processing before
+admission, an interrupted claim and a rebuild from the pre-activation copy.
+
+For a real rollout, verify matching API, Admin and dispatcher or Worker
+versions, migration 0009, configuration sync, a coordinated backup and a
+separate restore with both switches off. Check the installed minute trigger,
+producer and consumer on the target account or the VPS poller. Reconcile
+overdue work before resuming. Follow a known staging appointment through
+Results, Builds and the served site. Record actual deployment, restore,
+latency and rollback evidence separately from workspace and release checks.
 
 ### BP1D collection publication in Chromium
 

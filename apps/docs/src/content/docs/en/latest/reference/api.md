@@ -139,6 +139,21 @@ Successful requests return 200. A `published` result identifies the actual revis
 
 Use `view=pending` (default) for earliest requested time first or `view=results` for latest completion first. Schedule IDs break ties in the same direction. Set `limit` to 1–100 (default 50). Pass `nextCursor` as `after` in the same view until it is omitted. If a changed boundary or invalid cursor returns 422 at `/after`, restart without `after`.
 
+Each list page returns server `now`, `intakeEnabled`, `items` and an optional
+`nextCursor`. Compare `requestedAt` with `now` to identify pending work that
+has reached its deadline. Only a terminal state confirms completion. Each row
+includes `entryId`, the current saved `title`, `modelKey`, `modelLabel`, the
+opaque `version` and a `schedule` with the scheduler and requested time.
+Use the result's `revision` for the published or already-current draft.
+Only `published` has a `targetVersion`. The current title can change without
+changing that receipt.
+
+A fresh traversal returns at most one row per active entry across the two
+views for a fixed state. Appointments can change between requests. The
+[Admin overview](../../editing-content/#check-the-whole-sites-schedule)
+refreshes from page one and keeps cursors out of bookmarks. Import, build and
+MCP credentials cannot access either view.
+
 ### Entry Trash
 
 **Client compatibility.** For [Trash-enabled builds](../../operations/#enable-entry-trash), accept `content:purge` in strict session permission

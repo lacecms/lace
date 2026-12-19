@@ -20,7 +20,7 @@ permissions ([§14](security.md)); the API remains the authorization boundary.
 The primary routes are `/login`; the public `/accept-invite`,
 `/forgot-password` and `/reset-password`; `/account` for any signed-in user;
 `/content`, `/content/:modelKey` and `/content/:modelKey/:entryId`; `/media`;
-`/trash` (`content:write`); `/builds`; `/users` (`users:manage`); and
+`/trash` (`content:write`); `/builds`; `/schedule` (`content:read`); `/users` (`users:manage`); and
 `/settings` (`settings:manage`)
 ([admin-application-shell](../../openspec/specs/admin-application-shell/spec.md)).
 
@@ -83,6 +83,20 @@ Uploads validated for type and size in the browser use `XMLHttpRequest` for
 byte progress; other requests use `fetch`, with shared error mapping and response
 validation. A media field resolves its stored ID through the detail read, not
 loaded pages, and retains it until replaced or removed ([admin-media-library](../../openspec/specs/admin-media-library/spec.md)).
+
+### Schedule
+
+Library places Schedule after Builds in both navigation layouts. The route
+and navigation require `content:read` even while scheduling is paused.
+The [private list](api.md) covers every active model kind. Scheduled orders
+pending work by requested time and marks overdue work using server time.
+Results shows the latest outcome per entry, independent of site deployment.
+Both views link to the entry editor for details and authorized management.
+
+The URL selects the view. Account- and view-specific query state owns opaque
+cursors. Refresh starts at the first page, and an expired continuation offers
+a restart. Sign-out clears private state.
+See [Admin lists](../../openspec/specs/admin-remote-state-and-lists/spec.md).
 
 ### Trash
 

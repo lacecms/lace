@@ -49,6 +49,7 @@ import {
   type ManagedUserListDto,
   type UserCreateResultDto,
   type PublicationScheduleDto,
+  type PublicationSchedulePageDto,
   type PublishContentEntryResultDto,
   type SeoInputDto,
   type UnpublishContentEntryResultDto,
@@ -220,6 +221,11 @@ export interface AdminClient {
     entryId: string,
     input: { readonly expectedRevision: number; readonly idempotencyKey: string },
   ): Promise<PreviewReceiptDto>;
+  listPublicationSchedules(
+    view: "pending" | "results",
+    after?: string,
+    signal?: AbortSignal,
+  ): Promise<PublicationSchedulePageDto>;
   loadPublicationSchedule(entryId: string, signal?: AbortSignal): Promise<PublicationScheduleDto>;
   putPublicationSchedule(
     entryId: string,
