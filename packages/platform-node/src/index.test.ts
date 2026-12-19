@@ -334,3 +334,33 @@ test("Node MCP flag validates exact strings without disclosing values", () => {
       "Invalid Node environment: LACE_MCP_ENABLED.",
     );
 });
+
+test("schedule flags require processing and validate even while disabled", () => {
+  const env = {
+    ...minioEnvironment,
+    LACE_AUTH_SECRET: "test-auth-secret-that-is-long-enough-for-better-auth",
+    LACE_DATABASE_PATH: ":memory:",
+    LACE_PUBLIC_BASE_URL: "https://lace.test/",
+  };
+  const parse = parseNodeRuntimeSettings;
+  expect(parse(env)).toMatchObject({
+    scheduleProcessingEnabled: false,
+    scheduleIntakeEnabled: false,
+  });
+  for (const processing of ["false", "true"])
+    for (const intake of ["false", "true"]) {
+      const settings = parse({
+        ...env,
+        LACE_SCHEDULE_PROCESSING_ENABLED: processing,
+        LACE_SCHEDULE_INTAKE_ENABLED: intake,
+      });
+      expect(settings).toMatchObject({
+        scheduleProcessingEnabled: processing === "true",
+        scheduleIntakeEnabled: processing === "true" && intake === "true",
+      });
+    }
+  for (const variable of ["LACE_SCHEDULE_PROCESSING_ENABLED", "LACE_SCHEDULE_INTAKE_ENABLED"])
+    expect(() => parse({ ...env, [variable]: "secret" })).toThrow(
+      "Invalid Node environment: " + variable + ".",
+    );
+});

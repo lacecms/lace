@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import * as v from "valibot";
 import {
+  parsePublicationGroupDelivery,
+  parsePublicationScheduleDelivery,
+  parseTrashGroupDelivery,
   publicationSchedulePutSchema,
   publicationScheduleCancelSchema,
   publicationScheduleQuerySchema,
@@ -118,4 +121,28 @@ test("operational query grammar and cursor bounds", () => {
     { mode: "pending" },
   ])
     expect(v.is(publicationScheduleQuerySchema, query)).toBe(false);
+});
+
+test("shared Queue protocols are strict and disjoint", () => {
+  const schedule = { version: 1, type: "publication-schedule", scheduleId: "id" };
+  const group = { version: 1, groupId: "id" };
+  const bodies = [schedule, group, { ...group, type: "trash-group" }];
+  const parsers = [
+    parsePublicationScheduleDelivery,
+    parsePublicationGroupDelivery,
+    parseTrashGroupDelivery,
+  ];
+  for (const [i, parse] of parsers.entries()) {
+    for (const [j, body] of bodies.entries()) expect(parse(body)).toEqual(i === j ? body : null);
+    for (const extra of [
+      { actor: "private" },
+      { revision: 1 },
+      { requestedAt: 1 },
+      { ...group },
+      { type: "unknown" },
+      { version: 2 },
+      ...["", " ", "x".repeat(256), 1, null].map((scheduleId) => ({ scheduleId })),
+    ])
+      expect(parse({ ...schedule, ...extra })).toBeNull();
+  }
 });

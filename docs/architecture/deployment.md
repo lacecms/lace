@@ -169,6 +169,12 @@ The workspace also provides `pnpm build`, `typecheck`, `lint`, `test`,
 
 ## 21. Observability and operations
 
+Schedule flags declare configured execution, without probing liveness. Drain
+old instances on changes. Backup covers the poller, Worker sends, consumption
+and post-commit writes. Require confirmed settlement before capture. Correlate
+by schedule ID, overdue age, attempts, retries, safe result and target version.
+Exclude draft data, credentials, command keys, payloads and raw errors.
+
 Structured logs carry the request ID, the authenticated actor ID where
 available, route and status, duration, content entry and model identifiers for
 mutations, publication/build event IDs, and sanitized errors

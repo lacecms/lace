@@ -27,6 +27,7 @@ test("packaged entry point keeps its public exports", async () => {
     "assertQueryPlanUsesIndex",
     "assertReferenceLifecycleRest",
     "assertScheduleOpenApi",
+    "assertScheduleRecovery",
     "assertScheduleRest",
     "assertTrashGroupsRest",
     "claimPreviewFixture",

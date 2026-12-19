@@ -14,7 +14,7 @@ publication of the latest saved draft.
 | [SP1](#sp1) | [add-scheduled-publication](../openspec/changes/archive/2026-12-18-add-scheduled-publication/proposal.md) | — | Archived | Both stores persist and retrieve schedule metadata without public effects. |
 | [SP2](#sp2) | [add-scheduled-publication-use-cases](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/proposal.md) | SP1 | Archived | A controlled clock and competing writers demonstrate one safe publication. |
 | [SP3](#sp3) | [add-publication-schedule-api](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/proposal.md) | SP2 | Archived | Session clients can manage and list schedules against both stores. |
-| [SP4](#sp4) | `add-scheduled-publication-runtime` | SP2 | Planned | Both deployments run due work without a client and recover after interruption. |
+| [SP4](#sp4) | [add-scheduled-publication-runtime](../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/proposal.md) | SP2 | Archived | Both deployments run due work without a client and recover after interruption. |
 | [SP5](#sp5) | `add-publication-schedule-editor` | SP3 | Planned | Readers see the appointment and publishers can manage it in the editor. |
 | [SP6](#sp6) | `add-publication-schedule-overview` | SP4, SP5 | Planned | Library views, real browser journeys and operator guidance pass on both runtimes. |
 
@@ -24,7 +24,7 @@ verifies the integrated feature. Leave production scheduling intake unavailable
 until the corresponding executor is configured and the deployment is ready.
 
 Use one just-in-time proposal per session under [AGENTS.md](../AGENTS.md).
-SP1–SP3 are archived. Suggested future names reserve no change directories.
+SP1–SP4 are archived. Suggested future names reserve no change directories.
 Update each row and its link on proposal and archive. Apply and archive require separate explicit requests. Each session
 includes focused tests, documentation for the behavior it introduces, root
 typecheck, Oxlint and Oxfmt checks and strict validation of that change. Record
@@ -121,7 +121,7 @@ draft-only and grouped Trash and failures at the last statement.
 
 **[SP2 verification](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/verification.md).**
 Application commands and the single-appointment processor passed local SQLite
-and D1 contracts. Production intake and automatic processing remain disabled.
+and D1 contracts. SP2 left production intake and automatic processing disabled.
 The Trash retry and purge fixture reached 50 D1 statements. SP4 must account
 for this path when adding discovery.
 
@@ -168,7 +168,7 @@ with the controlled SP2 processor while production intake remains unavailable.
 **[SP3 verification](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/verification.md).**
 Session-based schedule management and listing passed on Node SQLite and local D1.
 Authenticated D1 list reads used three statements per page, including continuations.
-Production intake remains paused pending SP4.
+At the end of SP3, production intake was still paused.
 
 ## SP4
 
@@ -199,6 +199,14 @@ before the overview ships.
 | Delivery or claim is lost | a notification is lost or a processor stops after claiming work and its lease expires | later server-side processing can finish the same appointment without another browser request |
 | Recovery starts paused | a restored installation has overdue work and processing is paused | administrators can inspect and cancel it before execution resumes and cancelled appointments stay inactive |
 | Worker delivery is unavailable | the publication Queue is missing | the Worker reports unavailable admission, preserves existing schedules and still allows immediate publication |
+
+**[SP4 verification](../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/verification.md).**
+Node development and the VPS dispatcher recovered interrupted work on SQLite.
+Engine and generated Workers processed appointments through a local Queue.
+The maximum delivery, mixed minute and Trash retry each reached 50 D1
+statements. Processing and intake default to off. Follow the
+[activation and restore guide](../apps/docs/src/content/docs/en/latest/operations/index.md#enable-scheduled-publication)
+before enabling them.
 
 ## SP5
 

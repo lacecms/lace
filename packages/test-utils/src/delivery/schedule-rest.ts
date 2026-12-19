@@ -69,7 +69,7 @@ export async function assertScheduleOpenApi(response: Response, expect: ExpectSt
 interface ScheduleFixture {
   request(path: string, init?: RequestInit): Promise<Response>;
   clock: { now(): number; advanceBy(ms: number): number };
-  pause(): void;
+  pause(processing?: boolean): void;
   process(id: string): Promise<string>;
   repository: PublicContentReadPort & { preview: PreviewCommandPort & PreviewReadPort };
   sql: {
@@ -258,4 +258,119 @@ export async function assertScheduleRest(fixture: ScheduleFixture, expect: Expec
   expect(await output()).toEqual(after);
   await call(post, write("DELETE", { expectedVersion: winner.version }, "too-late"), 409);
   expect(await read(post)).toEqual(receipt);
+}
+
+export async function assertScheduleRecovery(
+  fixture: ScheduleFixture & { abandon(id: string): Promise<unknown> },
+  expect: ExpectStatic,
+) {
+  const { request, clock, sql, repository } = fixture;
+  const due = new Date(clock.now());
+  due.setUTCDate(due.getUTCDate() + 1);
+  due.setUTCHours(9, 0, 0, 0);
+  const at = (minutes: number) => clock.advanceBy(due.getTime() + minutes * 60000 - clock.now());
+  at(-5);
+  const base = "/api/v1/admin";
+  const write = (method: string, body: unknown, key: string) => ({
+    method,
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json", "idempotency-key": key },
+  });
+  const draft = (slug: string) => ({ title: slug, slug, fields: { body: "original" }, blocks: [] });
+  async function create(slug: string, minutes = 0) {
+    const response = await request(
+      base + "/models/posts/entries",
+      write("POST", draft(slug), slug),
+    );
+    const path = base + "/entries/" + v.parse(adminContentEntrySchema, await response.json()).id;
+    const resource = path + "/publication-schedule";
+    const pending = await request(
+      resource,
+      write(
+        "PUT",
+        {
+          expectedVersion: null,
+          expectedRevision: 1,
+          acknowledgeLatest: true,
+          requestedAt: new Date(due.getTime() + minutes * 60000).toISOString(),
+        },
+        slug,
+      ),
+    );
+    const { schedule, version } = v.parse(publicationScheduleSchema, await pending.json());
+    return {
+      path,
+      resource,
+      id: schedule!.scheduleId,
+      version,
+      read: async () => v.parse(publicationScheduleSchema, await (await request(resource)).json()),
+    };
+  }
+  const target = await create("delayed");
+  const unwanted = await create("cancel");
+  const revoked = await create("revoked", 6);
+  const before = await repository.publishedContentVersion();
+  at(0);
+  await fixture.abandon(target.id);
+  fixture.pause(false);
+  at(3);
+  const saved = await request(
+    target.path + "/draft",
+    write("PUT", { ...draft("delayed"), title: "Saved at 09:03", expectedRevision: 1 }, "save"),
+  );
+  expect(saved.status).toBe(200);
+  at(5);
+  await fixture.process(target.id);
+  const review = () =>
+    sql.all(`SELECT s.entry_id, s.schedule_id, s.scheduler_id, s.requested_at,
+       s.process_at, s.notify_at, s.attempts, s.lease_until
+FROM entry_publication_schedules AS s
+JOIN content_entries AS e ON e.id = s.entry_id
+WHERE s.state = 'pending' AND e.deleted_at IS NULL
+ORDER BY s.requested_at, s.schedule_id;`);
+  const rows = await review();
+  expect(rows).toHaveLength(3);
+  expect(rows).toContainEqual(
+    expect.objectContaining({ schedule_id: target.id, attempts: 1, requested_at: due.getTime() }),
+  );
+  expect(await review()).toEqual(rows);
+  expect(await target.read()).toMatchObject({
+    intakeEnabled: false,
+    version: target.version,
+    schedule: { state: "pending" },
+  });
+  const cancel = await request(
+    unwanted.resource,
+    write("DELETE", { expectedVersion: unwanted.version }, "stop"),
+  );
+  expect(cancel.status).toBe(200);
+  expect(await repository.publishedContentVersion()).toBe(before);
+  fixture.pause(true);
+  await fixture.process(target.id);
+  await fixture.process(unwanted.id);
+  expect((await unwanted.read()).schedule?.state).toBe("cancelled");
+  expect((await target.read()).schedule).toMatchObject({
+    state: "published",
+    revision: 2,
+    requestedAt: due.toISOString(),
+    completedAt: new Date(clock.now()).toISOString(),
+    targetVersion: before + 1,
+  });
+  expect(
+    JSON.stringify(await (await request("/api/v1/public/collections/posts/delayed")).json()),
+  ).toContain("Saved at 09:03");
+  at(6);
+  await sql.run("update user set role='editor'");
+  await fixture.process(revoked.id);
+  expect((await revoked.read()).schedule).toMatchObject({
+    state: "failed",
+    reason: "authority_lost",
+  });
+  expect(await repository.publishedContentVersion()).toBe(before + 1);
+  expect(
+    await sql.all(
+      "select id from outbox_events where type='site.build.requested' and json_extract(payload_json,'$.targetVersion')=" +
+        (before + 1),
+    ),
+  ).toHaveLength(1);
 }

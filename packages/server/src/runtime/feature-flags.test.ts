@@ -3,15 +3,36 @@ import { parseRuntimeFeatureFlags } from "../index.js";
 
 test("absent and false disable both flags; true enables them", () => {
   expect(parseRuntimeFeatureFlags({})).toEqual({
-    flags: { apiDocsEnabled: false, mcpEnabled: false },
+    flags: {
+      scheduleProcessingEnabled: false,
+      scheduleIntakeEnabled: false,
+      apiDocsEnabled: false,
+      mcpEnabled: false,
+    },
     issues: [],
   });
   expect(
     parseRuntimeFeatureFlags({ LACE_API_DOCS_ENABLED: "false", LACE_MCP_ENABLED: "false" }),
-  ).toEqual({ flags: { apiDocsEnabled: false, mcpEnabled: false }, issues: [] });
+  ).toEqual({
+    flags: {
+      scheduleProcessingEnabled: false,
+      scheduleIntakeEnabled: false,
+      apiDocsEnabled: false,
+      mcpEnabled: false,
+    },
+    issues: [],
+  });
   expect(
     parseRuntimeFeatureFlags({ LACE_API_DOCS_ENABLED: "true", LACE_MCP_ENABLED: "true" }),
-  ).toEqual({ flags: { apiDocsEnabled: true, mcpEnabled: true }, issues: [] });
+  ).toEqual({
+    flags: {
+      scheduleProcessingEnabled: false,
+      scheduleIntakeEnabled: false,
+      apiDocsEnabled: true,
+      mcpEnabled: true,
+    },
+    issues: [],
+  });
 });
 
 test.each(["TRUE", "1", "", " true", 1, true])(
@@ -21,7 +42,12 @@ test.each(["TRUE", "1", "", " true", 1, true])(
       LACE_API_DOCS_ENABLED: value,
       LACE_MCP_ENABLED: value,
     });
-    expect(result.flags).toEqual({ apiDocsEnabled: false, mcpEnabled: false });
+    expect(result.flags).toEqual({
+      scheduleProcessingEnabled: false,
+      scheduleIntakeEnabled: false,
+      apiDocsEnabled: false,
+      mcpEnabled: false,
+    });
     expect(result.issues).toEqual([
       { reason: "invalid", variable: "LACE_MCP_ENABLED" },
       { reason: "invalid", variable: "LACE_API_DOCS_ENABLED" },

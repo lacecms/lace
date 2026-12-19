@@ -101,8 +101,9 @@ A new publication commits its receipt with the ordinary standalone mutation.
 An already-current revision needs only a receipt. A successful immediate or
 grouped publication, unpublication or move to Trash atomically cancels pending
 work. Replays, skipped members, saves and reverts preserve it. Duplication
-and restoration never create appointments. Production intake and automatic
-execution remain disabled pending the [activation sequence](../scheduled-publication-roadmap.md).
+and restoration never create appointments. Execution and intake default
+to off. Enable processing first to catch up from durable state. The requested
+time is a lower bound. Record actual completion separately from site delivery.
 
 ### Trash, globals and lifecycle commands
 

@@ -9,7 +9,10 @@ import {
   D1_QUERY_BUDGET,
 } from "./d1/database.js";
 import type { D1Database } from "./d1/database.js";
-import { measureScheduledPublication } from "./test-support/schedule-budget.js";
+import {
+  measureScheduleQueue,
+  measureScheduledPublication,
+} from "./test-support/schedule-budget.js";
 import { measurePublicationGroup } from "./test-support/publication-budget.js";
 import { countingD1 } from "./test-support/d1-test-harness.js";
 import { createWorkerFixture, origin } from "./test-support/worker-harness.js";
@@ -365,6 +368,14 @@ test("complete Worker reference invocations stay inside the D1 statement and bin
     201,
   );
   await measureScheduledPublication(db, config.runtime, string(scheduled.id));
+  const queued = await invoke(
+    "mixed-schedule-delivery",
+    create,
+    "POST",
+    { ...mixed, slug: "schedule-queue" },
+    201,
+  );
+  await measureScheduleQueue(fixture, string(queued.id));
   const plans = new Set<string>();
   for (const [sql, params] of samples) {
     const explained = await db

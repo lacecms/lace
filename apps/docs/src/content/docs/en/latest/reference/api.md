@@ -126,7 +126,7 @@ Every account endpoint acts on the signed-in user and needs a session of any rol
 | DELETE | `/api/v1/admin/entries/{entryId}/publication-schedule` | Cancel a pending appointment and return the cancellation result.                 | `content:publish`  |
 | GET    | `/api/v1/admin/publication-schedules`                  | Page through pending appointments or latest results for active entries.          | `content:read`     |
 
-These operations require a browser session and return `Cache-Control: no-store`. Changes must come from a trusted origin. Production intake is paused in this release. When `intakeEnabled` is false, a new PUT returns `503 PUBLICATION_SCHEDULE_UNAVAILABLE`. You can still read, cancel, retry an accepted command or publish immediately.
+These operations require a browser session and return `Cache-Control: no-store`. Changes must come from a trusted origin. Intake defaults to closed. Opening it requires both `LACE_SCHEDULE_PROCESSING_ENABLED=true` and `LACE_SCHEDULE_INTAKE_ENABLED=true` with a [configured executor](../../operations/#enable-scheduled-publication). Availability reports configuration. Check actual progress separately. When `intakeEnabled` is false, a new PUT returns `503 PUBLICATION_SCHEDULE_UNAVAILABLE`. You can still read, cancel, retry an accepted command or publish immediately.
 
 Read the entry schedule first. An active entry without an appointment or result has `version: null` and `schedule: null`. A missing or trashed entry returns 404. Any publisher can replace another publisher's appointment. The last scheduler authorizes execution.
 

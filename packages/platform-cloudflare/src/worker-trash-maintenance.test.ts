@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createCloudflareWorker, TRASH_MAINTENANCE_CRON } from "./index.js";
 import { countingD1 } from "./test-support/d1-test-harness.js";
 import { measureInvocation } from "./test-support/invocation-budget.js";
+import { enabledSchedules } from "./test-support/schedule-queue.js";
 import { createWorkerFixture } from "./test-support/worker-harness.js";
 
 const cleanups: Array<() => unknown> = [];
@@ -115,7 +116,7 @@ test("Worker delivers a discriminated Trash group and cron recovers a lost notif
   await f.worker.scheduled({ cron: "* * * * *" }, f.env, f.ctx);
   expect(await f.runtime.repository.publishedContentVersion()).toBe(before);
   const measured = countingD1(f.db);
-  const env = { ...f.env, DB: measured.binding };
+  const env = { ...f.env, ...enabledSchedules, DB: measured.binding };
   const cron = () => f.worker.scheduled({ cron: TRASH_MAINTENANCE_CRON }, env, f.ctx);
   await measureInvocation("Trash recovery after lost queue notification", measured.stats, cron);
   expect(await f.runtime.repository.publishedContentVersion()).toBe(before + 1);
@@ -252,83 +253,86 @@ test("Worker expires replay at seven days and prunes large results in bounded pa
   });
 });
 
-test("Worker without a queue advances groups and sweeps dated rows only after resume", async () => {
-  const f = await setup();
-  const dated = await f.create("dated");
-  const secondDated = await f.create("also-dated");
-  await f.move(dated);
-  await f.move(secondDated);
-  const deadline = f.clock.now() + day;
-  const undated = await f.create("undated");
-  const pausedConfig = await f.config(null);
-  const paused = createCloudflareWorker({
-    config: pausedConfig,
-    clock: f.clock,
-    operationalLogger: f.logged,
-  });
-  const measured = countingD1(f.db);
-  const env = { ...f.env, DB: measured.binding };
-  const pausedRuntime = paused.runtime(env);
-  const pausedFixture = { ...f, runtime: pausedRuntime };
-  const input = await reviewMove(pausedFixture, undated);
-  const admitted = await pausedRuntime.trashGroups.confirm(admin, input);
-  if (admitted.status !== "accepted") throw new Error("Group was not admitted without a queue.");
-  f.setTime(deadline);
-  const scheduled = { cron: TRASH_MAINTENANCE_CRON };
-  await paused.scheduled(scheduled, env, f.ctx);
-  await paused.scheduled(scheduled, env, f.ctx);
-  expect(await pausedRuntime.trashGroups.page(admin, admitted.groupId, { limit: 1 })).toMatchObject(
-    {
+test.each([false, true])(
+  "Worker advances groups and sweeps dated rows only after resume (queue=%s)",
+  async (queue) => {
+    const f = await setup(queue ? async () => {} : undefined);
+    const dated = await f.create("dated");
+    const secondDated = await f.create("also-dated");
+    await f.move(dated);
+    await f.move(secondDated);
+    const deadline = f.clock.now() + day;
+    const undated = await f.create("undated");
+    const pausedConfig = await f.config(null);
+    const paused = createCloudflareWorker({
+      config: pausedConfig,
+      clock: f.clock,
+      operationalLogger: f.logged,
+    });
+    const measured = countingD1(f.db);
+    const env = { ...f.env, ...enabledSchedules, DB: measured.binding };
+    const pausedRuntime = paused.runtime(env);
+    const pausedFixture = { ...f, runtime: pausedRuntime };
+    const input = await reviewMove(pausedFixture, undated);
+    const admitted = await pausedRuntime.trashGroups.confirm(admin, input);
+    if (admitted.status !== "accepted") throw new Error("Group was not admitted without a queue.");
+    f.setTime(deadline);
+    const scheduled = { cron: TRASH_MAINTENANCE_CRON };
+    await paused.scheduled(scheduled, env, f.ctx);
+    await paused.scheduled(scheduled, env, f.ctx);
+    expect(
+      await pausedRuntime.trashGroups.page(admin, admitted.groupId, { limit: 1 }),
+    ).toMatchObject({
       counts: { moved: 1 },
       closedAt: deadline,
       build: null,
-    },
-  );
-  expect((await pausedRuntime.repository.listTrash({ limit: 5 })).total).toBe(3);
+    });
+    expect((await pausedRuntime.repository.listTrash({ limit: 5 })).total).toBe(3);
 
-  const active = f.worker.runtime(env);
-  const published = await f.create("Public before cron");
-  await f.service.publish({
-    actor: admin,
-    entryId: published.id,
-    expectedRevision: published.draft.revision,
-  });
-  const move = await reviewMove({ ...f, runtime: active }, published);
-  // The earlier group still owns its replay key for seven days.
-  const publicMove = await active.trashGroups.confirm(admin, {
-    ...move,
-    requestKey: "public-during-sweep",
-  });
-  if (publicMove.status !== "accepted") throw new Error("Missing published move.");
-  await measureInvocation(
-    "Trash cron moves a publication and sweeps a due row",
-    measured.stats,
-    () => f.worker.scheduled(scheduled, env, f.ctx),
-  );
-  expect((await active.repository.listTrash({ limit: 5 })).items).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ entryId: undated.id, purgeAt: null }),
-      expect.objectContaining({ entryId: published.id, purgeAt: deadline + day }),
-    ]),
-  );
-  expect((await active.repository.listTrash({ limit: 5 })).total).toBe(3);
-  await f.worker.scheduled(scheduled, env, f.ctx);
-  expect((await active.repository.listTrash({ limit: 5 })).total).toBe(2);
-  expect(await active.trashGroups.page(admin, publicMove.groupId, { limit: 1 })).toMatchObject({
-    build: { eventId: expect.any(String) },
-  });
-  expect(f.logged.info).toHaveBeenCalledWith({
-    component: "trash-maintenance",
-    outcome: "sweep",
-    oldestDueAt: String(deadline),
-    purged: "1",
-    skipped: "0",
-    failed: "0",
-  });
-});
+    const active = f.worker.runtime(env);
+    const published = await f.create("Public before cron");
+    await f.service.publish({
+      actor: admin,
+      entryId: published.id,
+      expectedRevision: published.draft.revision,
+    });
+    const move = await reviewMove({ ...f, runtime: active }, published);
+    // The earlier group still owns its replay key for seven days.
+    const publicMove = await active.trashGroups.confirm(admin, {
+      ...move,
+      requestKey: "public-during-sweep",
+    });
+    if (publicMove.status !== "accepted") throw new Error("Missing published move.");
+    await measureInvocation(
+      "Trash cron moves a publication and sweeps a due row",
+      measured.stats,
+      () => f.worker.scheduled(scheduled, env, f.ctx),
+    );
+    expect((await active.repository.listTrash({ limit: 5 })).items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ entryId: undated.id, purgeAt: null }),
+        expect.objectContaining({ entryId: published.id, purgeAt: deadline + day }),
+      ]),
+    );
+    expect((await active.repository.listTrash({ limit: 5 })).total).toBe(3);
+    await f.worker.scheduled(scheduled, env, f.ctx);
+    expect((await active.repository.listTrash({ limit: 5 })).total).toBe(2);
+    expect(await active.trashGroups.page(admin, publicMove.groupId, { limit: 1 })).toMatchObject({
+      build: { eventId: expect.any(String) },
+    });
+    expect(f.logged.info).toHaveBeenCalledWith({
+      component: "trash-maintenance",
+      outcome: "sweep",
+      oldestDueAt: String(deadline),
+      purged: "1",
+      skipped: "0",
+      failed: "0",
+    });
+  },
+);
 
 test("Trash cron leaves D1 budget for a transient member failure and a due purge", async () => {
-  const f = await setup();
+  const f = await setup(async () => {});
   const dated = await f.create("due during a retry");
   await f.move(dated);
   const publication = await f.create("published before a retry");
@@ -345,7 +349,7 @@ test("Trash cron leaves D1 budget for a transient member failure and a due purge
     begin select raise(abort,'overloaded'); end`)
     .run();
   const measured = countingD1(f.db);
-  const env = { ...f.env, DB: measured.binding };
+  const env = { ...f.env, ...enabledSchedules, DB: measured.binding };
   const cron = () => f.worker.scheduled({ cron: TRASH_MAINTENANCE_CRON }, env, f.ctx);
   f.setTime(f.clock.now() + day);
   await measureInvocation(

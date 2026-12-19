@@ -249,6 +249,11 @@ with disposable stores before relying on the commands for Cloudflare recovery.
 
 ### After restore
 
+For installations with scheduled publication, set both schedule flags to
+`false` **before** starting any writer or admitting old deliveries. Keep
+the previous deployment disconnected. [Review pending appointments](#review-restored-appointments)
+before resuming processing.
+
 Use archives from a trusted operator. A completed capture reports
 `BACKUP_CREATED`. If a capture stops before completion, preserve any partial
 directory for inspection and choose a new output path. Keep restore targets
@@ -296,6 +301,62 @@ Preserve the existing proxy and storage configuration, including D1 and R2 bindi
 Rollback means restoring the backed-up packages, images, configuration, source, database and media together. `lace upgrade --rollback` restores only the managed project files of the latest upgrade; it does not undo database migrations, uploaded media or content. Migrations are forward-only and a newer engine may store shapes an older one cannot read, so a package-only downgrade is not supported. Builder and Pages caches are disposable and never part of a backup.
 
 Custom code that reads the REST build export directly must follow its pagination and accept build-export format 2; sites using the SDK need the matching SDK version.
+
+### Enable scheduled publication
+
+Use a build containing `0009_publication_schedules.sql` and its matching
+executor. Both settings default to off. Use the exact strings `true` and
+`false`. Invalid values fail configuration validation.
+
+1. Drain API writes, dispatchers, cron, consumers and active builds. Take a
+   coordinated database and media backup and verify a restore. Apply the
+   forward migrations after [entry Trash](#enable-entry-trash). Confirm 0009
+   appears once in the ledger and a repeat adds nothing. It creates no work.
+   Synchronize configuration and deploy matching components with both flags off.
+2. Check [Node dispatcher ownership](../deployment/node/#run-scheduled-publication)
+   or [Worker delivery](../deployment/cloudflare/#run-scheduled-publication).
+   After a restore, review pending work first. Enable only
+   `LACE_SCHEDULE_PROCESSING_ENABLED=true`. Restart or redeploy. Verify catch-up
+   and build dispatch on a staging installation with known due work.
+3. Set `LACE_SCHEDULE_INTAKE_ENABLED=true` and restart or redeploy again.
+   Check `intakeEnabled` with a signed-in
+   [schedule GET](../reference/api/#publication-schedules). Close intake alone
+   to drain existing work. Pausing processing also closes intake. Drain older
+   instances before relying on either pause.
+
+Correlate `publication-schedule` events by `scheduleId`. `overdueMs` measures
+delay from the requested time. `attempts` and `retries` count durable claims
+and repeat claims. `nextRetryAt` is a UTC millisecond deadline. Delivery retries
+are separate. Check `outcome`, any safe `reason` and the published
+`targetVersion`. For `summary_unavailable`, reload current state before
+acting. Keep draft values, credentials, command keys, payloads and raw errors
+out of logs. Publication can succeed before deployment.
+
+### Review restored appointments
+
+Run this read-only query privately on the restored SQLite or D1 database.
+Times are UTC milliseconds. A due row may still be leased or waiting to retry.
+
+```sql
+SELECT s.entry_id, s.schedule_id, s.scheduler_id, s.requested_at,
+       s.process_at, s.notify_at, s.attempts, s.lease_until
+FROM entry_publication_schedules AS s
+JOIN content_entries AS e ON e.id = s.entry_id
+WHERE s.state = 'pending' AND e.deleted_at IS NULL
+ORDER BY s.requested_at, s.schedule_id;
+```
+
+Compare overdue work with intervening edits, the latest saved draft, the last
+scheduler's current authority, public output and builds. Have a publisher use
+the session GET and DELETE with the observed version to cancel unwanted work.
+Leave leases and receipts untouched. Resume processing before intake.
+
+For rollback close intake, pause processing and drain all writers. Managed
+backup waits for dispatcher shutdown and Worker permits through deferred
+writes. Forced termination or uncertain settlement prevents safe capture.
+Reconcile committed outcomes. Prefer forward repair. If necessary restore the
+matching database, media, binaries and configuration together while paused,
+review pending work again and rebuild. Preserve the migration ledger.
 
 ### Enable entry Trash
 

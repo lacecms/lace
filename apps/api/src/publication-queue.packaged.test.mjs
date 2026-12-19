@@ -13,7 +13,7 @@ import {
 import { buildWorkerBundle } from "./test-support/worker-bundle-harness.ts";
 
 test.each(["engine", "generated"])(
-  "%s Worker closes publication and Trash groups through its local Queue",
+  "%s Worker delivers groups, Trash and scheduled publication through its local Queue",
   async (kind) => {
     const cleanups = [];
     onTestFinished(async () => {
@@ -44,11 +44,15 @@ test.each(["engine", "generated"])(
     const [consumer] = consumers;
     expect(producers).toEqual([{ binding: "PUBLICATION_QUEUE", queue: consumer.queue }]);
     expect(consumer).toMatchObject({ max_batch_size: 1, max_concurrency: 1 });
+    const flags = {
+      LACE_SCHEDULE_PROCESSING_ENABLED: "true",
+      LACE_SCHEDULE_INTAKE_ENABLED: "true",
+    };
     const fixture = await createWorkerFixture(createCloudflareWorker, cleanups, {
       ...(kind === "generated" && { config: templateConfig }),
       localWorker: {
         script: built.bundle,
-        bindings: { LACE_AUTH_SECRET: secret, LACE_PUBLIC_BASE_URL: origin + "/" },
+        bindings: { ...flags, LACE_AUTH_SECRET: secret, LACE_PUBLIC_BASE_URL: origin + "/" },
         publicationQueue: {
           name: consumer.queue,
           maxBatchSize: consumer.max_batch_size,
@@ -57,9 +61,9 @@ test.each(["engine", "generated"])(
       },
     });
     await fixture.signIn();
-    const call = async (path, body, headers = {}) => {
+    const call = async (path, body, headers = {}, method = body ? "POST" : "GET") => {
       const response = await fixture.local.dispatchFetch(origin + path, {
-        method: body ? "POST" : "GET",
+        method,
         headers: {
           cookie: fixture.cookie,
           origin,
@@ -118,6 +122,40 @@ test.each(["engine", "generated"])(
     ).toBe(200);
     await fixture.settle();
     const queue = await fixture.local.getQueueProducer("PUBLICATION_QUEUE");
+    const scheduled = await call("/api/v1/admin/models/posts/entries", {
+      title: "Scheduled",
+      slug: "schedule-journey",
+      blocks: [],
+      fields: kind === "engine" ? { publishedAt: "2026-11-28" } : {},
+    });
+    expect(scheduled.status).toBe(201);
+    const resource = "/api/v1/admin/entries/" + scheduled.body.id + "/publication-schedule";
+    const pending = await call(
+      resource,
+      {
+        expectedVersion: null,
+        expectedRevision: 1,
+        acknowledgeLatest: true,
+        requestedAt: new Date(Date.now() + 3000).toISOString(),
+      },
+      { "idempotency-key": "scheduled-journey" },
+      "PUT",
+    );
+    expect(pending.status, JSON.stringify(pending.body)).toBe(200);
+    expect(pending.body.intakeEnabled).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 3100));
+    await fixture.worker.scheduled(
+      {},
+      { ...fixture.env, ...flags, PUBLICATION_QUEUE: queue },
+      fixture.ctx,
+    );
+    await expect
+      .poll(async () => (await call(resource)).body.schedule, { timeout: 20000 })
+      .toMatchObject({
+        scheduleId: pending.body.schedule.scheduleId,
+        state: "published",
+        revision: 1,
+      });
     const { trashGroups } = fixture.worker.runtime({ ...fixture.env, PUBLICATION_QUEUE: queue });
     const account = await fixture.local.database
       .prepare("select id from user where email=?")

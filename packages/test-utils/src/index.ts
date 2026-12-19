@@ -18,6 +18,7 @@ export {
   referenceLifecycleConfig,
 } from "./delivery/reference-lifecycle.js";
 export {
+  assertScheduleRecovery,
   assertScheduleRest,
   assertScheduleOpenApi,
   scheduleRestConfig,

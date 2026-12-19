@@ -110,6 +110,16 @@ Only Better Auth's sign-in, sign-out and get-session routes are forwarded;
 every other `/api/auth/*` path returns `404` unless MCP enables its OAuth
 routes. Deploy the API and Admin together.
 
+## Scheduled publication
+
+After startup checks, development and the VPS dispatcher each start an
+independent sequential one-second poll when `LACE_SCHEDULE_PROCESSING_ENABLED=true`.
+Each poll selects one processing candidate. Shutdown stops selection and waits
+for active work before SQLite close. Managed backup requires a clean dispatcher
+exit. The production API only accepts new appointments when processing and
+`LACE_SCHEDULE_INTAKE_ENABLED` are both enabled. See the [deployment checks](../apps/docs/src/content/docs/en/latest/deployment/node.md#run-scheduled-publication)
+and [0009 procedure](database-migrations.md#scheduled-publication-metadata).
+
 ## Build dispatch
 
 Publication writes a coalesced site-build event in the same transaction as the

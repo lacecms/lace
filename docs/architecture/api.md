@@ -163,8 +163,9 @@ consent. Both writes require an actor- and entry-scoped idempotency key.
 Clients restart a list when its view-bound cursor becomes stale. Schedule
 metadata stays out of normal content representations and exports.
 
-Migration 0009 supplies the required storage. Production intake remains
-paused until [SP4](../scheduled-publication-roadmap.md#sp4) configures execution.
+Migration 0009 supplies the required storage. Intake requires both
+`LACE_SCHEDULE_PROCESSING_ENABLED` and `LACE_SCHEDULE_INTAKE_ENABLED` plus a
+configured executor. Pausing preserves reads, replay and cancellation.
 Reads, cancellation and authorized replay remain available during the pause.
 See the [API reference](../../apps/docs/src/content/docs/en/latest/reference/api.md#publication-schedules).
 

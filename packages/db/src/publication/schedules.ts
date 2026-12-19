@@ -2,6 +2,9 @@ import {
   scheduleCandidateLimit,
   type Clock,
   type PublicationScheduleDiscoveryPort,
+  type PublicationScheduleNotificationPort,
+  type ScheduleExecutionSummaryPort,
+  type ScheduleExecutionSummary,
   newPublicationSchedule,
   type PublicationSchedule,
   type PublicationScheduleReadPort,
@@ -56,6 +59,8 @@ export class SqlPublicationSchedules
     PublicationScheduleWritePort,
     ScheduleManagementPort,
     ScheduleProcessingPort,
+    PublicationScheduleNotificationPort,
+    ScheduleExecutionSummaryPort,
     PublicationScheduleDiscoveryPort
 {
   public constructor(
@@ -204,6 +209,35 @@ export class SqlPublicationSchedules
       entryId,
     );
     return row ? scheduleValue(row) : null;
+  }
+
+  public async summary(scheduleId: string) {
+    const [row] = await this.query<ScheduleExecutionSummary>(
+      `select schedule_id as scheduleId, requested_at as requestedAt, attempts,
+        process_at as processAt, state, reason, completed_at as completedAt, target_version as targetVersion
+       from entry_publication_schedules where schedule_id=?`,
+      scheduleId,
+    );
+    return row ?? null;
+  }
+
+  public async reserveNotifications(now: number) {
+    const rows = await this.query<{ schedule_id: string }>(
+      `update entry_publication_schedules set notify_at=?
+       where schedule_id in (
+         select s.schedule_id from entry_publication_schedules s
+         join content_entries e on e.id=s.entry_id
+         where s.state='pending' and s.notify_at<=? and s.process_at<=? and s.requested_at<=?
+           and (s.lease_until is null or s.lease_until<=?) and ${activeEntrySql("e")}
+         order by s.notify_at, s.schedule_id limit 4
+       ) returning schedule_id`,
+      now + 60_000,
+      now,
+      now,
+      now,
+      now,
+    );
+    return rows.map((row) => row.schedule_id);
   }
 
   public async candidates(clock: "processing" | "notification", now: number, limit: number) {

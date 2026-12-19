@@ -208,6 +208,7 @@ test("packaged entry point keeps its public exports", async () => {
     "packageName",
     "parseBackupCoordinatorCommand",
     "parsePublicationGroupDelivery",
+    "parsePublicationScheduleDelivery",
     "parseTrashGroupDelivery",
     "parseWorkerBackupCommand",
     "passwordResetConfirmRequestSchema",

@@ -12,7 +12,7 @@ narrow, and use cases depend only on the capabilities they call.
 | --- | --- |
 | `infrastructure` | `ObjectStorage` (put, get as `AsyncIterable<Uint8Array>`, delete, read URL), `Cache`, `Clock`, `IdGenerator`, `OperationalLogger` |
 | `content` | `ContentEntryReadPort`, `ContentEntryCommandPort`, `PublicContentReadPort` (public reads and paged build export) |
-| `publication-schedules`, `schedule-commands` | Private metadata, bounded discovery, session management and leased processing of one appointment. Production intake and automatic execution remain disabled. |
+| `publication-schedules`, `schedule-commands` | Private metadata, bounded discovery, session management and leased processing of one appointment. Runtime adapters deliver one ID to the shared processor when enabled. |
 | Trash ports | Retained reads and guarded moves, restores, purges, reviews, group admission and leased progress |
 | `links` | `ContentLinkReadPort` (URL link targets, usage and impact) |
 | `references` | `ContentReferenceReadPort` (route-independent target discovery and direct impact) |
@@ -170,6 +170,12 @@ public mutation and the required receipt write. Lost acknowledgements require
 a durable state check before retrying. Separate indexes order pending processing,
 notification and requested times and completed results, each with appointment
 ID as a tie-breaker. Discovery checks lease expiry without claiming work.
+Node development and the VPS dispatcher poll independently of builds, one
+candidate at a time. Worker minute recovery reserves up to four notifications
+with one indexed update moving only notification eligibility by 60 seconds.
+The shared Queue requires a callable producer and processes one message per
+invocation. Only committed outbox work wakes post-commit dispatch. Full D1
+budgets include diagnostics and deferred work.
 
 The product supports the SQLite dialect only
 ([ADR 0024](../adr/0024-sqlite-dialect-capability-adapters.md)):

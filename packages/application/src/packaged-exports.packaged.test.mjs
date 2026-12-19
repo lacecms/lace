@@ -125,6 +125,7 @@ test("packaged entry point keeps its public exports", async () => {
     "defaultDispatcherRetryPolicy",
     "defaultPreviewPackageLimits",
     "delegatedContentOperations",
+    "deliverPublicationSchedule",
     "describeImportCredential",
     "describePreviewBytes",
     "detectMediaMimeType",

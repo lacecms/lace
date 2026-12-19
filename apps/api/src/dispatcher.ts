@@ -1,5 +1,5 @@
 import { createNodeRuntime, parseNodeRuntimeSettings } from "@lacecms/platform-node";
-import { startDispatchLoop } from "./dispatch/dispatcher-loop.js";
+import { startMaintenance } from "./dispatch/dispatcher-loop.js";
 import { loadProjectConfig } from "./config/project-config.js";
 
 async function main(): Promise<void> {
@@ -18,19 +18,22 @@ async function main(): Promise<void> {
   await runtime.maintainOAuth();
   await runtime.maintainOperations();
   await runtime.verifyStorage();
-  const loop = startDispatchLoop({
-    duties: [
-      () => runtime.buildDispatcher.runOnce(1),
-      runtime.advancePublicationGroups,
-      runtime.advanceTrashGroups,
-      runtime.maintainTrash,
-      runtime.maintainOAuth,
-      runtime.maintainOperations,
-      () => runtime.deletionDispatcher.runOnce(),
-      runtime.maintainThumbnails,
-    ],
-    onError: () => console.error("Lace dispatch cycle failed."),
-  });
+  const loop = startMaintenance(
+    {
+      duties: [
+        () => runtime.buildDispatcher.runOnce(1),
+        runtime.advancePublicationGroups,
+        runtime.advanceTrashGroups,
+        runtime.maintainTrash,
+        runtime.maintainOAuth,
+        runtime.maintainOperations,
+        () => runtime.deletionDispatcher.runOnce(),
+        runtime.maintainThumbnails,
+      ],
+      onError: () => console.error("Lace dispatch cycle failed."),
+    },
+    settings.scheduleProcessingEnabled ? runtime.pollPublicationSchedule : undefined,
+  );
   const close = async () => {
     await loop.close();
     runtime.close();

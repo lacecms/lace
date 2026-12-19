@@ -238,6 +238,29 @@ contract(
       expect(plan).not.toContain("TEMP B-TREE");
     }
     expect(await snapshot()).toEqual(before);
+    await sql.run(
+      "update entry_publication_schedules set attempts=5,lease_generation=5 where schedule_id='expired'",
+    );
+    reads.reset();
+    expect([...(await schedules.reserveNotifications(50))].sort()).toEqual([
+      "a",
+      "b",
+      "expired",
+      "z",
+    ]);
+    const queries = reads.snapshot();
+    expect(queries.statements).toBe(1);
+    const plan = JSON.stringify(
+      await sql.all("explain query plan " + queries.sql[0], 60050, 50, 50, 50, 50),
+    );
+    expect(plan).toContain("schedule_notification_idx");
+    expect(plan).not.toContain("TEMP B-TREE");
+    expect(await schedules.reserveNotifications(50)).toEqual([]);
+    expect(await schedules.recover("expired", 50)).toBe("failed");
+    expect(await schedules.load("expired")).toMatchObject({
+      attempts: 5,
+      reason: "attempts_exhausted",
+    });
   },
 );
 
@@ -397,5 +420,34 @@ contract(
       revision: 2,
       targetVersion: 2,
     });
+  },
+);
+
+contract(
+  "schedule rotation reserves disjoint ordered sets without fencing claims or replacements",
+  async (runtime, expect) => {
+    const { repository, reopen } = await setup(runtime);
+    const s = repository.publicationSchedules;
+    for (const id of ["e", "b", "c", "d", "a"]) {
+      await repository.create({
+        entry: entry(id, "posts", { updatedAt: 1, slug: id }),
+        mediaReferences: [],
+      });
+      await s.store(appointment(id));
+    }
+    const results = await Promise.all([
+      s.reserveNotifications(50),
+      reopen().publicationSchedules.reserveNotifications(50),
+    ]);
+    expect(results.map((ids) => [...ids].sort().join("")).sort()).toEqual(["abcd", "e"]);
+    expect(await s.load("a")).toEqual({
+      ...newPublicationSchedule(appointment("a")),
+      notifyAt: 60050,
+    });
+    expect(await s.claim("a", 50)).toMatchObject({ attempts: 1 });
+    expect((await s.store(appointment("b", "next", "v-b"))).kind).toBe("stored");
+    expect(await s.claim("b", 50)).toBeNull();
+    expect(await s.reserveNotifications(60049)).toEqual(["next"]);
+    expect([...(await s.reserveNotifications(60050))].sort()).toEqual(["a", "c", "d", "e"]);
   },
 );

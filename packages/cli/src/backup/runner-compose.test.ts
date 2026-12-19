@@ -32,7 +32,7 @@ const config = {
   captureSeconds: 10,
 } satisfies RunnerConfig;
 
-async function fixture(withExecutors = false) {
+async function fixture(withExecutors = false, dispatcherExit?: number) {
   const release = await selectedRelease();
   const state = new Map<string, unknown>();
   const journal: RunnerJournal = {
@@ -44,7 +44,7 @@ async function fixture(withExecutors = false) {
   };
   const running = new Map([
     [ids.api, true],
-    [ids.dispatcher, false],
+    [ids.dispatcher, dispatcherExit !== undefined],
     [ids.minio, true],
     [ids.web, true],
     ...(withExecutors
@@ -105,7 +105,7 @@ async function fixture(withExecutors = false) {
         Image: "sha256:" + hash,
         State: {
           Running: running.get(id),
-          ExitCode: id === ids.api ? exitCode : 0,
+          ExitCode: id === ids.api ? exitCode : id === ids.dispatcher ? (dispatcherExit ?? 0) : 0,
           OOMKilled: false,
           Health: { Status: "healthy" },
         },
@@ -209,3 +209,21 @@ test("backup stops both executor roles before capture and restarts them before t
     "start:builder",
   ]);
 });
+
+test.each([0, 1, 137])(
+  "capture requires graceful dispatcher settlement (exit %i)",
+  async (code) => {
+    const ops = await fixture(false, code);
+    const adapter = await ops.build();
+    expect(await adapter.available(signal)).toBe(true);
+    if (code === 0) {
+      await adapter.prepare(claim, signal);
+      await adapter.capture(claim, "/archives/run-1", signal);
+      expect(ops.actions).toEqual(["stop:dispatcher", "stop:api", "capture"]);
+    } else {
+      await expect(adapter.prepare(claim, signal)).rejects.toThrow();
+      await expect(adapter.capture(claim, "/archives/run-1", signal)).rejects.toThrow();
+      expect(ops.actions).not.toContain("capture");
+    }
+  },
+);

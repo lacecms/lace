@@ -1,4 +1,4 @@
-import { startDispatchLoop } from "../dispatch/dispatcher-loop.js";
+import { startMaintenance } from "../dispatch/dispatcher-loop.js";
 import { getRequestListener } from "@hono/node-server";
 import { createServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
@@ -245,16 +245,21 @@ export async function startNodeServer(input: {
   const loop =
     input.dispatchMediaDeletions === false
       ? undefined
-      : startDispatchLoop({
-          duties: [
-            () => input.runtime.deletionDispatcher.runOnce(),
-            input.runtime.advancePublicationGroups,
-            input.runtime.advanceTrashGroups,
-            input.runtime.maintainTrash,
-            input.runtime.maintainThumbnails,
-          ],
-          onError: () => console.error("Lace development maintenance cycle failed."),
-        });
+      : startMaintenance(
+          {
+            duties: [
+              () => input.runtime.deletionDispatcher.runOnce(),
+              input.runtime.advancePublicationGroups,
+              input.runtime.advanceTrashGroups,
+              input.runtime.maintainTrash,
+              input.runtime.maintainThumbnails,
+            ],
+            onError: () => console.error("Lace development maintenance cycle failed."),
+          },
+          input.developmentGateway && input.settings.scheduleProcessingEnabled
+            ? input.runtime.pollPublicationSchedule
+            : undefined,
+        );
   return Object.freeze({
     close: async () => {
       closing = true;

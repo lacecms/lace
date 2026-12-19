@@ -123,6 +123,12 @@ as an explicit deployment step.
 
 ## 22. Migration and compatibility policy
 
+Scheduled publication requires migration 0009 and synchronized configuration.
+Start restored installations with intake and processing off. Reconcile overdue
+work, cancel unwanted appointments through the session API and verify the
+matching dispatcher or Queue consumer before staged activation. Rollback
+requires draining all writers and restoring matching stores and binaries.
+
 Compatibility exists at three boundaries: the database schema version, the
 `lace.config.ts` API version, and the REST/build-export contract version.
 

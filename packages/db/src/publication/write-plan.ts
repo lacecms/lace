@@ -141,7 +141,6 @@ export function publicationPlan(
   const diagnostics = {
     revision: { sql: `select ${revision.sql} as valid`, params: revision.params },
     links: link,
-    route: { sql: `select ${route.sql} as valid`, params: route.params },
     ...(idem === undefined
       ? {}
       : {
@@ -170,6 +169,7 @@ export function publicationPlan(
         return { kind: "revision" };
       const bad = rows.links as readonly InvalidPublishedLinkTargetRow[];
       if (bad.length) return { kind: "links", rows: bad };
+      // Route is the only remaining miss after replay, revision and link checks.
       return { kind: "route" };
     },
     statements: (g) => {

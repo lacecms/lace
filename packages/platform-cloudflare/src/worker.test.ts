@@ -478,3 +478,43 @@ test("Worker MCP flag shares exact parsing and sanitized 503 diagnostics", async
     expect(await response.text()).not.toContain("LACE_MCP_ENABLED");
   }
 });
+
+test("schedule flags require processing and validate even while disabled", () => {
+  const env = {
+    DB: fakeDatabase,
+    MEDIA: fakeBucket,
+    LACE_AUTH_SECRET: secret,
+    LACE_PUBLIC_BASE_URL: origin,
+  };
+  const parse = parseCloudflareSettings;
+  expect(parse(env)).toMatchObject({
+    scheduleProcessingEnabled: false,
+    scheduleIntakeEnabled: false,
+  });
+  for (const processing of ["false", "true"])
+    for (const intake of ["false", "true"]) {
+      const settings = parse({
+        ...env,
+        PUBLICATION_QUEUE: { send() {} },
+        LACE_PUBLICATION_ADMISSION: "paused",
+        LACE_SCHEDULE_PROCESSING_ENABLED: processing,
+        LACE_SCHEDULE_INTAKE_ENABLED: intake,
+      });
+      expect(settings).toMatchObject({
+        publicationAdmissionPaused: true,
+        scheduleProcessingEnabled: processing === "true",
+        scheduleIntakeEnabled: processing === "true" && intake === "true",
+      });
+    }
+  for (const variable of ["LACE_SCHEDULE_PROCESSING_ENABLED", "LACE_SCHEDULE_INTAKE_ENABLED"])
+    expect(() => parse({ ...env, [variable]: "secret" })).toThrow(
+      "Invalid Cloudflare environment: " + variable + ".",
+    );
+  expect(
+    parse({
+      ...env,
+      LACE_SCHEDULE_PROCESSING_ENABLED: "true",
+      LACE_SCHEDULE_INTAKE_ENABLED: "true",
+    }),
+  ).toMatchObject({ scheduleProcessingEnabled: false, scheduleIntakeEnabled: false });
+});

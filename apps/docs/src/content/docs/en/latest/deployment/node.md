@@ -97,6 +97,18 @@ The builder uses a fixed command and fixed mounts defined by its image. It mount
 
 Publication queues work through a durable outbox, and the dispatcher triggers the builder. Nearby publications coalesce into one build. The builder stages a release, builds it and switches the served output atomically after success; a failed build keeps the previous release online. **Builds** records the result; the new release can be served a moment before its success is recorded, and only **Succeeded** proves the switch. Changes to site code or CSS also need a build: deploy the new source, then **Request build**.
 
+## Run scheduled publication
+
+Follow the [migration and activation steps](../../operations/#enable-scheduled-publication).
+Set `LACE_SCHEDULE_PROCESSING_ENABLED` and `LACE_SCHEDULE_INTAKE_ENABLED` in
+`.env`. Verify with `docker compose config` privately that both reach `api`
+and `dispatcher` and that both share the same SQLite file and configuration.
+For an older Compose file add both variables to the shared API environment.
+Recreate both containers after each change. Keep the dispatcher running even
+without a builder. Only the dispatcher polls in production. Check
+`docker compose logs dispatcher` for `publication-schedule` events and compare
+the target version with Builds. A busy builder does not stop schedule polls.
+
 ## Run Trash maintenance
 
 Keep the Compose `dispatcher` running with the same database, code and

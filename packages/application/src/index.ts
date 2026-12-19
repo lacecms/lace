@@ -155,6 +155,7 @@ export {
   scheduleReplay,
   type ManageAppointment,
 } from "./content/schedule-management.js";
+export { deliverPublicationSchedule } from "./content/schedule-delivery.js";
 export { processPublicationSchedule } from "./content/schedule-processor.js";
 export { processPublicationMember, advancePublicationGroup } from "./content/publication-member.js";
 export { PublicationPrerequisiteError } from "./content/publication-prerequisite.js";

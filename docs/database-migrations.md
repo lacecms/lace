@@ -109,7 +109,7 @@ needs backfill. This storage phase enables neither intake nor execution
    binaries and configuration together, reconcile intervening writes and
    rebuild the site. Never delete ledger rows or run old binaries against
    the advanced ledger. Keep any restored appointments paused for review
-   before enabling a future executor.
+   before [enabling the executor](../apps/docs/src/content/docs/en/latest/operations/index.md#enable-scheduled-publication).
 
 ## Cloudflare D1
 

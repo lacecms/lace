@@ -10,6 +10,19 @@ import {
 } from "../shared/primitives.js";
 import { actorSummarySchema, type ActorSummaryDto } from "./entries.js";
 
+const deliverySchema = v.strictObject({
+  version: v.literal(1),
+  type: v.literal("publication-schedule"),
+  scheduleId: v.pipe(identifierSchema, v.regex(/\S/u)),
+});
+export type PublicationScheduleDelivery = v.InferOutput<typeof deliverySchema>;
+export function parsePublicationScheduleDelivery(
+  body: unknown,
+): PublicationScheduleDelivery | null {
+  const result = v.safeParse(deliverySchema, body);
+  return result.success ? result.output : null;
+}
+
 const version = v.pipe(v.string(), v.regex(/\S/u));
 const timestamp = v.pipe(
   v.string(),

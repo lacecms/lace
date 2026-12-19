@@ -89,6 +89,20 @@ deletions immediately and a build after the 5-second debounce. Its failures are
 logged and swallowed. The pass is never the only recovery path: the scheduled
 invocation remains authoritative.
 
+## Scheduled publication
+
+After [0009](database-migrations.md#scheduled-publication-metadata), use
+`dev-data/cloudflare/.dev.vars` for repository development and the
+[Worker deployment procedure](../apps/docs/src/content/docs/en/latest/deployment/cloudflare.md#run-scheduled-publication)
+for production. With `LACE_SCHEDULE_PROCESSING_ENABLED=true` and a producer,
+the ordinary minute reserves four IDs at most in one indexed statement.
+Only notification eligibility moves. The Queue accepts a strict version-1
+`publication-schedule` message and passes one ID to the portable processor.
+A committed publication wakes one pass capped at one media deletion and one
+build. Backup permits cover sends, diagnostics and the awaited pass.
+`LACE_SCHEDULE_INTAKE_ENABLED` additionally gates new session commands.
+See [activation and recovery](../apps/docs/src/content/docs/en/latest/operations/index.md#enable-scheduled-publication).
+
 ## Grouped publication
 
 `PUBLICATION_QUEUE` enables session-only bulk admission after the D1 group

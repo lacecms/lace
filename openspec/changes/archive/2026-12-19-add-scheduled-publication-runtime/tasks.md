@@ -1,0 +1,28 @@
+## 1. Shared controls and delivery contracts
+
+- [x] 1.1 Align architecture §§10, 12, 15–16 and 21–22 with [activation and recovery](specs/scheduled-publication/spec.md) and [design decisions 1–2](design.md). Verify the architecture and link tests pass and no current invariant still describes unconditional production pause.
+- [x] 1.2 Parse the two disabled-by-default flags through shared server settings and both runtime adapters. Test absent, false, true, invalid and conflicting settings against the activation table, sanitized errors and independent group admission. Keep actual intake closed until each executor is wired.
+- [x] 1.3 Add the [notification reservation](specs/content-repository-contracts/spec.md) to the shared SQL repository alongside unchanged discovery. Verify SQLite and local D1 query plans, one statement, equal-time ordering, concurrent rotation, 60-second boundaries, exclusions, fifth-lease recovery, immediate claim and unchanged management versions.
+- [x] 1.4 Add the narrow committed summary and shared safe diagnostics from design decision 2. Test retry age, exhaustion, permanent rejection, publication target, replacement during lookup, log redaction and diagnostic failure without repeating or changing a committed outcome.
+- [x] 1.5 Add the strict [schedule message](specs/cloudflare-worker-composition/spec.md) to contracts and server exports. Verify valid messages for all three protocols, mixed or extra fields, invalid IDs and versions, and built package imports.
+
+## 2. Node development and VPS
+
+- [x] 2.1 Compose the [single-candidate poll](specs/node-api-composition/spec.md) with the SP2 processor in platform-node. Use a controlled clock to verify due-only selection, at most one claim per poll, lost races, deferred retries, expired fifth claims and processing pause.
+- [x] 2.2 Start and drain the independent loop in development and the VPS dispatcher per design decision 3. Test startup ordering, idle checks within 60 seconds during a blocked build, non-overlap, recovery from errors, stop during selection and shutdown awaiting active work before SQLite close.
+- [x] 2.3 Wire Node intake and pass both settings through repository development and [production Compose](specs/vps-composition/spec.md) and generated deployments. Verify resolved API and dispatcher settings with and without a site, no production HTTP poller, and authenticated SP3 reads, submission, pause, replay and cancellation without a mocked intake callback.
+- [x] 2.4 Exercise both packaged Node entry points against migrated file-backed SQLite. Verify restart after abandoned claim and after commit, continued dispatcher progress during API restart, one receipt and build obligation, graceful backup drain and refusal of uncertain or forced shutdown.
+
+## 3. Worker cron and Queue
+
+- [x] 3.1 Implement [minute recovery](specs/cloudflare-scheduled-dispatch/spec.md) per design decision 4. Test isolated send failures, loss before send and after enqueue, rediscovery after 60 seconds, four sends alongside four groups, and zero schedule work in preview and Trash passes.
+- [x] 3.2 Route the first Queue message and retry extras per [Worker requirements](specs/cloudflare-worker-composition/spec.md) and design decision 5. Exercise invalid, early, duplicate, racing, cancelled, replaced, paused and interrupted deliveries on local D1, bounded transport retry, and unchanged group and Trash handlers.
+- [x] 3.3 Verify cron and Queue stay inside managed backup permits. Test blocked admission, positive settlement through deferred writes, uncertain failure, one post-commit pass for inserted or coalesced work, zero passes on no-op or rollback, and outbox recovery after dispatch failure.
+- [x] 3.4 Connect Worker intake to effective processing and Queue availability. Test real session requests with matching settings, missing or malformed producer, processing-only mode and paused intake. Confirm unavailable PUT, retained work, reads, cancellation, replay and ordinary immediate publication without Queue configuration.
+
+## 4. Cross-runtime acceptance and operations
+
+- [x] 4.1 Run the [SP4 scenarios](../../../../docs/scheduled-publication-roadmap.md#sp4) through the composed runtimes. Verify the 09:00/09:03/09:05 timeline, latest draft and actual receipt time, current authority loss, lost notification or lease, and paused restore with read-only inspection, authorized cancellation and safe resume. Assert one public increment and logical build on success.
+- [x] 4.2 Measure complete [D1 invocations](specs/cloudflare-scheduled-dispatch/spec.md) across all mixed cron phases, separate Trash retry and purge, authenticated entry and list reads, create, replace, cancel and replay, maximum candidate delivery with active post-commit work, last-write rollback and retry, and duplicate delivery. Assert 50 statements per invocation, 40 per mutation batch and 100 binds per statement. Record counts and reproduction commands in this change's `verification.md`.
+- [x] 4.3 Document runtime flags, deployment prerequisites, sanitized logs, migration 0009, backup drain, restore review and rollback in the relevant runtime notes, API reference and deployment guidance. Verify the [read-only query](design.md#migration-plan) against both migrated fixtures, preserve operator Wrangler settings and historical upgrade guidance, and run documentation link tests and `pnpm docs:check`.
+- [x] 4.4 Run focused repository, session, packaged runtime, Queue, maintenance and backup suites, then `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm exec openspec validate add-scheduled-publication-runtime --type change --strict`. Record local evidence and distinguish external checks and SP6 browser work in `verification.md`.

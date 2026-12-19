@@ -3,6 +3,7 @@ import {
   RuntimeConfigurationError,
   SITE_BUILD_REQUESTED,
   createOutboxDispatchers,
+  deliverPublicationSchedule,
   PreviewPackages,
   maintainPreviewDelivery,
   reconcileMediaThumbnails,
@@ -14,6 +15,7 @@ import { engineVersion } from "./release-version.js";
 import { NODE_LIST_QUERY_LIMITS } from "@lacecms/content";
 import type {
   ContentUseCases,
+  ScheduleProgress,
   MediaUseCases,
   Cache,
   Clock,
@@ -107,6 +109,8 @@ export class NodeEnvironmentError extends RuntimeConfigurationError {
 }
 
 export interface NodeRuntimeSettings {
+  readonly scheduleProcessingEnabled?: boolean;
+  readonly scheduleIntakeEnabled?: boolean;
   readonly apiDocsEnabled?: boolean;
   readonly mcpEnabled?: boolean;
   readonly buildSite?: LaceAppInput["buildSite"];
@@ -291,8 +295,7 @@ export function parseNodeRuntimeSettings(environment: NodeEnvironment): NodeRunt
     environment.LACE_BUILD_SITE_URL,
   );
   return Object.freeze({
-    apiDocsEnabled: features.flags.apiDocsEnabled,
-    mcpEnabled: features.flags.mcpEnabled,
+    ...features.flags,
     buildSite,
     trustedProxyCidrs,
     ...(adminDevOrigin === undefined ? {} : { adminDevOrigin }),
@@ -409,6 +412,7 @@ export const defaultNodeLogger: ServerLogger = jsonRequestLogger;
 
 /** Operational failures are one JSON line on standard error. */
 const nodeOperationalLogger = Object.freeze({
+  info: (entry: Readonly<Record<string, string>>) => console.info(JSON.stringify(entry)),
   error: (entry: Readonly<Record<string, string>>) => console.error(JSON.stringify(entry)),
 });
 
@@ -467,6 +471,7 @@ export interface NodeRuntime {
   readonly maintainOAuth: () => Promise<void>;
   /** Purges one bounded batch of expired idempotency records. */
   readonly maintainOperations: () => Promise<void>;
+  readonly pollPublicationSchedule: (signal?: AbortSignal) => Promise<ScheduleProgress>;
   readonly advancePublicationGroups: () => Promise<void>;
   readonly maintainThumbnails: () => Promise<void>;
   readonly setRequestPeer: (request: Request, peer: string | undefined, target?: string) => void;
@@ -530,10 +535,7 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     expiry: repository,
     groups: repository.trashGroups.worker,
     retention: trash,
-    logger: {
-      ...nodeOperationalLogger,
-      info: (entry) => console.info(JSON.stringify(entry)),
-    },
+    logger: nodeOperationalLogger,
   });
   const security = new NodeSecurityService(database.connection, () => clock.now());
   const sensitiveLimiter = new NodeFixedWindowRateLimiter(
@@ -589,6 +591,8 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
       ...(mcpEnabled ? { oauth: { persistence: oauth } } : {}),
     });
   const services = composeLaceServices({
+    scheduleIntakeEnabled: () =>
+      Boolean(input.settings.scheduleProcessingEnabled && input.settings.scheduleIntakeEnabled),
     auth: {
       boundary: auth,
       ...(input.actors === undefined ? {} : { actors: input.actors }),
@@ -726,6 +730,24 @@ export function createNodeRuntime(input: CreateNodeRuntimeInput): NodeRuntime {
     repository,
     security,
     storage,
+    async pollPublicationSchedule(signal?: AbortSignal): Promise<ScheduleProgress> {
+      if (!input.settings.scheduleProcessingEnabled || signal?.aborted) return "skipped";
+      const schedules = repository.publicationSchedules;
+      const [id] = await schedules.candidates("processing", clock.now(), 1);
+      if (!id || signal?.aborted) return "skipped";
+      try {
+        return await deliverPublicationSchedule(
+          schedules,
+          id,
+          content,
+          clock,
+          nodeOperationalLogger,
+        );
+      } catch (error) {
+        input.onUncertainWrite?.();
+        throw error;
+      }
+    },
     advancePublicationGroups: publicationMaintenance(repository.publicationGroups, content, clock),
     maintainOAuth: () => oauth.cleanup(Number(clock.now()), 20),
     maintainThumbnails: async () => {

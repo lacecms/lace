@@ -103,6 +103,10 @@ export interface PublicationScheduleReadPort {
   load(entryId: string): Promise<PublicationSchedule | null>;
 }
 
+export interface PublicationScheduleNotificationPort {
+  reserveNotifications(now: number): Promise<readonly string[]>;
+}
+
 export interface PublicationScheduleDiscoveryPort {
   /** Read-only IDs, ordered by the selected eligibility clock and then ID. */
   candidates(

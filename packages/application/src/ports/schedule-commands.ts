@@ -53,6 +53,21 @@ export interface ScheduleManagementPort {
 export type ScheduleLease = PendingPublicationSchedule & { readonly leaseUntil: number };
 export type ScheduleProgress = PublicationSchedule["state"] | "skipped";
 
+export type ScheduleExecutionSummary = Pick<
+  PublicationSchedule,
+  | "scheduleId"
+  | "requestedAt"
+  | "state"
+  | "completedAt"
+  | "attempts"
+  | "processAt"
+  | "reason"
+  | "targetVersion"
+>;
+export interface ScheduleExecutionSummaryPort {
+  summary(scheduleId: string): Promise<ScheduleExecutionSummary | null>;
+}
+
 export interface ScheduleProcessingPort {
   claim(scheduleId: string, now: number): Promise<ScheduleLease | null>;
   recover(scheduleId: string, now: number): Promise<ScheduleProgress>;

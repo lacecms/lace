@@ -2,14 +2,13 @@ import {
   assertScheduleOpenApi,
   DeterministicClock,
   assertScheduleRest,
+  assertScheduleRecovery,
   scheduleRestConfig,
   InMemoryObjectStorage,
 } from "@lacecms/test-utils";
-import * as server from "@lacecms/server";
 import { unixMilliseconds } from "@lacecms/domain";
-import { processPublicationSchedule } from "@lacecms/application";
 import { contractSql } from "../test-support/contract-sql.js";
-import { expect, test, onTestFinished, vi } from "vitest";
+import { expect, test, onTestFinished } from "vitest";
 import * as platform from "../index.js";
 import { openNodeTestRuntime } from "../test-support/node-runtime-harness.js";
 
@@ -26,50 +25,71 @@ test("Node schedule operations are documented during intake pause", async () => 
   });
 });
 
-test("SP3 session management and controlled execution on SQLite", async () => {
-  const clock = new DeterministicClock(unixMilliseconds(Date.now()));
-  let enabled = true;
-  let content: server.LaceServices["content"];
-  const compose = server.composeLaceServices;
-  const spy = vi.spyOn(server, "composeLaceServices").mockImplementation((input) => {
-    const services = compose({ ...input, scheduleIntakeEnabled: () => enabled });
-    content = services.content;
-    return services;
-  });
-  onTestFinished(() => spy.mockRestore());
-  const h = await openNodeTestRuntime(platform, {
-    actor: null,
-    config: await scheduleRestConfig(),
-    storage: new InMemoryObjectStorage(),
-    sync: true,
-    clock,
-  });
-  const { security, repository, database } = h.runtime;
-  const credentials = { email: "publisher@lace.test", password: "schedule-test-password" };
-  const setup = await security.createSetupToken();
-  await security.bootstrap({ ...credentials, token: setup.token });
-  const response = await h.request("/api/auth/sign-in/email", {
-    method: "POST",
-    body: JSON.stringify(credentials),
-  });
-  expect(response.status).toBe(200);
-  const cookie = response.headers.getSetCookie()[0]!.split(";")[0]!;
-  await assertScheduleRest(
-    {
+test.each([false, true])(
+  "session management and paused restore (recovery=%s)",
+  async (recovery) => {
+    const clock = new DeterministicClock(unixMilliseconds(Date.now()));
+    const config = await scheduleRestConfig();
+    const storage = new InMemoryObjectStorage();
+    const h = await openNodeTestRuntime(platform, {
+      actor: null,
+      config,
+      storage,
+      sync: true,
       clock,
-      repository,
-      sql: contractSql(database.connection),
-      pause: () => {
-        enabled = false;
+      settings: {
+        LACE_SCHEDULE_PROCESSING_ENABLED: "true",
+        LACE_SCHEDULE_INTAKE_ENABLED: "true",
       },
-      process: (id) =>
-        processPublicationSchedule(repository.publicationSchedules, id, content, clock),
-      request: (path, init) =>
-        h.request(path, {
-          ...init,
-          headers: { cookie, ...Object.fromEntries(new Headers(init?.headers)) },
-        }),
-    },
-    expect,
-  );
-});
+    });
+    let api = h.runtime;
+    const { security, repository, database } = h.runtime;
+    const credentials = { email: "publisher@lace.test", password: "schedule-test-password" };
+    const setup = await security.createSetupToken();
+    await security.bootstrap({ ...credentials, token: setup.token });
+    const response = await h.request("/api/auth/sign-in/email", {
+      method: "POST",
+      body: JSON.stringify(credentials),
+    });
+    expect(response.status).toBe(200);
+    const cookie = response.headers.getSetCookie()[0]!.split(";")[0]!;
+    const verify = recovery ? assertScheduleRecovery : assertScheduleRest;
+    await verify(
+      {
+        clock,
+        repository,
+        sql: contractSql(database.connection),
+        abandon: (id: string) => repository.publicationSchedules.claim(id, clock.now()),
+        pause: (processing = true) => {
+          const replacement = platform.createNodeRuntime({
+            config,
+            clock,
+            storage,
+            settings: {
+              ...h.settings,
+              scheduleProcessingEnabled: processing,
+              scheduleIntakeEnabled: false,
+            },
+            logger: { log() {} },
+          });
+          api = replacement;
+          onTestFinished(() => replacement.close());
+        },
+        process: () => api.pollPublicationSchedule(),
+        request: async (path, init) =>
+          api.app.fetch(
+            new Request("https://lace.test" + path, {
+              ...init,
+              headers: {
+                cookie,
+                origin: "https://lace.test",
+                "content-type": "application/json",
+                ...Object.fromEntries(new Headers(init?.headers)),
+              },
+            }),
+          ),
+      },
+      expect,
+    );
+  },
+);
