@@ -2,7 +2,14 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import type { SiteBuildRecordDto } from "@lacecms/contracts";
-import { draftEntry, models, renderInRouter, stubClient } from "../../../app/testing/index.js";
+import { ScheduleStatus } from "../../../features/publish-entry/index.js";
+import {
+  appointment,
+  draftEntry,
+  models,
+  renderInRouter,
+  stubClient,
+} from "../../../app/testing/index.js";
 import { AdminClientError } from "../../../shared/api/index.js";
 import { EntryPublicationDetails } from "./index.js";
 
@@ -308,4 +315,37 @@ test("a route-less entry shows no public URL", async () => {
   expect(region).not.toHaveTextContent("Public URL");
   expect(region).not.toHaveTextContent("No public URL yet");
   expect(within(region).queryByRole("link", { name: /Open on site/u })).not.toBeInTheDocument();
+});
+
+test("the local build and a scheduled publication track their own targets", async () => {
+  renderInRouter(
+    <EntryPublicationDetails
+      entry={draftEntry}
+      latestBuild={{ build: { status: "queued", targetVersion: 7 }, change: "unpublished" }}
+      model={models.items[1]!}
+    >
+      <ScheduleStatus
+        failed={false}
+        retry={vi.fn()}
+        sample={{
+          ...appointment,
+          receivedAt: performance.now(),
+          schedule: {
+            ...appointment.schedule,
+            completedAt: appointment.schedule.requestedAt,
+            state: "published",
+            targetVersion: 4,
+            revision: 2,
+          },
+        }}
+      />
+    </EntryPublicationDetails>,
+    {
+      client: stubClient({
+        listBuilds: async () => ({ items: [build({ targetVersion: 5, status: "succeeded" })] }),
+      }),
+    },
+  );
+  expect(await screen.findByText(/Published. Build for version 4 succeeded/)).toBeVisible();
+  expect(screen.getByText(/Unpublished. Build for version 7 is queued/)).toBeVisible();
 });

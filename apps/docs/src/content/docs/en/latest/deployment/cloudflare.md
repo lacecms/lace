@@ -118,6 +118,30 @@ have finished and resolve any failed build before removing the binding or
 reverting the Worker. Use the coordinated backup and restore procedure for a
 database rollback. Remove the pause var to accept new groups after resuming.
 
+## Run scheduled publication
+
+Use the [existing Queue configuration](#enable-bulk-publication) and keep
+`* * * * *` active. Check the producer, matching single-message consumer and
+deployed release before [enabling processing](../../operations/#enable-scheduled-publication).
+Merge `LACE_SCHEDULE_PROCESSING_ENABLED` and `LACE_SCHEDULE_INTAKE_ENABLED`
+as string values in your Wrangler vars and redeploy after each change.
+Use `worker/.dev.vars` locally. Keep existing bindings, names and triggers.
+`LACE_PUBLICATION_ADMISSION` controls groups independently.
+
+The minute trigger sends up to four due IDs. A lost message becomes eligible
+again after 60 seconds. Check Worker logs for `notification_failed` or `retry`
+and compare the overdue age with the Queue backlog. A missing or malformed
+producer pauses intake and execution. Immediate publication stays available.
+A configured producer cannot confirm that a consumer is running.
+
+On the target account, check that the deployed Worker serving Admin and
+the consumer use the same release and the same Queue. Preserve your Queue
+name, bindings, routes and other Wrangler settings. On staging, trace one
+due entry from the minute trigger through delivery, **Library → Schedule →
+Results**, Builds and the served Pages output. A local Queue test cannot
+verify these account settings. After restore, [review appointments](../../operations/#review-restored-appointments)
+before turning processing back on.
+
 ## Schedule Trash maintenance
 
 New projects include a dedicated three-minute trigger. For existing Workers

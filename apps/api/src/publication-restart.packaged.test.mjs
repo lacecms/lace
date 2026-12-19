@@ -27,10 +27,11 @@ function launch(entry, env) {
     stderr += data;
   });
   const exited = once(child, "exit");
-  const stop = async () => {
+  const stop = async (expectedCode = 0) => {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
     const [code, signal] = await exited;
-    if (signal || code !== 0) throw Error("Maintenance process exited unexpectedly: " + stderr);
+    if (signal || code !== expectedCode)
+      throw Error("Maintenance process exited unexpectedly: " + stderr);
   };
   onTestFinished(async () => {
     if (child.exitCode === null && child.signalCode === null) {
@@ -198,4 +199,129 @@ test.each(["dev", "dispatcher"])(
     );
   },
   25000,
+);
+
+test.each(["dev", "dispatcher"])(
+  "%s resumes a lost schedule lease and preserves the receipt across restart",
+  async (entry) => {
+    const h = await openNodeTestRuntime(platform, {
+      config: await loadProjectConfig(),
+      sync: true,
+      actor: null,
+    });
+    const { connection } = h.runtime.database;
+    const { repository: repo, security } = h.runtime;
+    const credentials = { email: "admin@lace.test", password: "schedule-test-password" };
+    const setup = await security.createSetupToken();
+    await security.bootstrap({ ...credentials, token: setup.token });
+    const response = await h.request("/api/auth/sign-in/email", {
+      method: "POST",
+      body: JSON.stringify(credentials),
+    });
+    const cookie = response.headers.getSetCookie()[0].split(";")[0];
+    const actor = connection.prepare("select id,role from user where role='admin'").get();
+    const create = async (slug) => {
+      const draft = await h.runtime.content.create({
+        actor,
+        modelKey: "notes",
+        title: slug,
+        slug,
+        fields: {},
+        blocks: [],
+      });
+      const now = Date.now() - 120000;
+      await repo.publicationSchedules.store({
+        entryId: draft.id,
+        scheduleId: slug,
+        version: slug,
+        expectedVersion: null,
+        requestedAt: now,
+        now,
+        command: {
+          operation: "schedule",
+          actorId: actor.id,
+          requestKey: slug,
+          inputDigest: "digest",
+        },
+      });
+      return draft.id;
+    };
+    const id = await create("delayed");
+    await repo.publicationSchedules.claim("delayed", Date.now() - 70000);
+    const s3 = createServer((_req, res) => {
+      res.writeHead(200);
+      res.end();
+    });
+    const port = await listen(s3);
+    onTestFinished(() => new Promise((resolve) => s3.close(resolve)));
+    const reservation = createServer();
+    const apiPort = await listen(reservation);
+    await new Promise((resolve) => reservation.close(resolve));
+    const env = {
+      ...minioTestEnvironment,
+      LACE_HOST: "127.0.0.1",
+      LACE_PORT: String(apiPort),
+      LACE_MINIO_ENDPOINT: "http://127.0.0.1:" + port,
+      LACE_BACKUP_DRAIN: "true",
+      LACE_DATABASE_PATH: h.settings.databasePath,
+      LACE_PUBLIC_BASE_URL: "https://lace.test/",
+      LACE_AUTH_SECRET: h.settings.authSecret,
+      LACE_SCHEDULE_PROCESSING_ENABLED: "true",
+      LACE_SCHEDULE_INTAKE_ENABLED: "true",
+    };
+    const inspect = async (state) => {
+      const stop = launch("production", env);
+      try {
+        await expect
+          .poll(
+            async () => {
+              try {
+                const result = await fetch(
+                  "http://127.0.0.1:" +
+                    apiPort +
+                    "/api/v1/admin/entries/" +
+                    id +
+                    "/publication-schedule",
+                  { headers: { cookie } },
+                );
+                return await result.json();
+              } catch {
+                return null;
+              }
+            },
+            { timeout: 8000 },
+          )
+          .toMatchObject({ intakeEnabled: true, schedule: { state } });
+      } finally {
+        await stop();
+      }
+    };
+    connection.exec("delete from outbox_events");
+    const before = await repo.publishedContentVersion();
+    if (entry === "dispatcher") await inspect("pending");
+    const stop = launch(entry, env);
+    const read = () => repo.publicationSchedules.load(id);
+    await expect
+      .poll(read, { timeout: 8000 })
+      .toMatchObject({ attempts: 2, state: "published", targetVersion: before + 1 });
+    if (entry === "dispatcher") await inspect("published");
+    await stop();
+    const receipt = await read();
+    const second = await create("interrupted");
+    // Force a failed write on the next boot. A managed dispatcher must report unsafe drain.
+    connection.exec(
+      "create trigger interrupt before update on entry_publication_schedules when new.schedule_id='interrupted' and new.state='published' begin select raise(abort,'interrupted'); end",
+    );
+    const restart = launch(entry, env);
+    await expect
+      .poll(() => repo.publicationSchedules.load(second), { timeout: 8000 })
+      .toMatchObject({ attempts: 1, state: "pending" });
+    await restart(entry === "dispatcher" ? 1 : 0);
+    expect(await read()).toEqual(receipt);
+    expect(await repo.publishedContentVersion()).toBe(before + 1);
+    expect(
+      connection.prepare("select id from outbox_events where type='site.build.requested'").all(),
+    ).toHaveLength(1);
+  },
+  30000,
 );

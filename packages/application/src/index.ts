@@ -32,6 +32,10 @@ export * from "./ports/links.js";
 export * from "./ports/references.js";
 export * from "./content/reference-reads.js";
 export * from "./ports/content.js";
+export * from "./ports/publication-schedules.js";
+export type * from "./ports/schedule-commands.js";
+export type * from "./ports/schedule-reads.js";
+export { PublicationScheduleReads } from "./content/schedule-reads.js";
 export type * from "./ports/entry-trash.js";
 export type * from "./ports/entry-trash-reviews.js";
 export type * from "./ports/entry-trash-groups.js";
@@ -146,5 +150,12 @@ export {
   preparePublicationGroupAdmission,
   MAX_PUBLICATION_SELECTION,
 } from "./content/publication-selection.js";
+export {
+  PublicationScheduleUseCases,
+  scheduleReplay,
+  type ManageAppointment,
+} from "./content/schedule-management.js";
+export { deliverPublicationSchedule } from "./content/schedule-delivery.js";
+export { processPublicationSchedule } from "./content/schedule-processor.js";
 export { processPublicationMember, advancePublicationGroup } from "./content/publication-member.js";
 export { PublicationPrerequisiteError } from "./content/publication-prerequisite.js";

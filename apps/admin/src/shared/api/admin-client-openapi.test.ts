@@ -47,6 +47,7 @@ describe("admin client OpenAPI drift", () => {
       new Set(
         operations.filter((item) => item.clientMethod === method).flatMap((item) => item.query),
       );
+    expect(names("listPublicationSchedules")).toEqual(new Set(["view", "after"]));
     expect(names("listEntries")).toEqual(
       new Set(["after", "q", "status", "sort", "limit", "filters"]),
     );

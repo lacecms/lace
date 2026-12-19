@@ -3,6 +3,8 @@ import {
   adminContentEntrySchema,
   contentEntryListSchema,
   contentModelListSchema,
+  publicationSchedulePageSchema,
+  publicationScheduleSchema,
   publishContentEntryResultSchema,
   unpublishContentEntryResultSchema,
   trashRevisionHeaderSchema,
@@ -158,6 +160,69 @@ export function contentClient(fetcher: Fetcher) {
         throw new AdminClientError({ message: "The Lace API returned an invalid response." });
       return parse(trashRevisionHeaderSchema, exchange.headers.get("Trash-Revision"));
     },
+    listPublicationSchedules: async (
+      view: "pending" | "results",
+      after?: string,
+      signal?: AbortSignal,
+    ) => {
+      const search = new URLSearchParams();
+      search.set("view", view);
+      if (after !== undefined) search.set("after", after);
+      const page = parse(
+        publicationSchedulePageSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/publication-schedules?${search}`,
+          signal ? { signal } : {},
+        ),
+      );
+      if (
+        page.items.some(({ schedule }) => (schedule.state === "pending") !== (view === "pending"))
+      )
+        throw new AdminClientError({ message: "The Lace API returned an invalid response." });
+      return page;
+    },
+    loadPublicationSchedule: async (entryId: string, signal?: AbortSignal) =>
+      parse(
+        publicationScheduleSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/entries/${encodeURIComponent(entryId)}/publication-schedule`,
+          signal ? { signal } : {},
+        ),
+      ),
+    putPublicationSchedule: async (
+      entryId: string,
+      { idempotencyKey, ...body }: Parameters<AdminClient["putPublicationSchedule"]>[1],
+    ) =>
+      parse(
+        publicationScheduleSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/entries/${encodeURIComponent(entryId)}/publication-schedule`,
+          {
+            method: "PUT",
+            headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+            body: JSON.stringify(body),
+          },
+        ),
+      ),
+    cancelPublicationSchedule: async (
+      entryId: string,
+      { idempotencyKey, expectedVersion }: Parameters<AdminClient["cancelPublicationSchedule"]>[1],
+    ) =>
+      parse(
+        publicationScheduleSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/entries/${encodeURIComponent(entryId)}/publication-schedule`,
+          {
+            method: "DELETE",
+            headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+            body: JSON.stringify({ expectedVersion }),
+          },
+        ),
+      ),
     loadEntry: async (entryId: string) =>
       parse(
         adminContentEntrySchema,

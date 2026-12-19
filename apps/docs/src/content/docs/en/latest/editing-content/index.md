@@ -182,8 +182,9 @@ if retries continue to fail.
 
 **Save** stores the complete draft as a new revision. **Publish** makes the
 saved draft public and requests a site build; with unsaved changes the button
-reads **Save and publish** and saves first. Later draft edits do not change
-what readers see until you publish again.
+reads **Save and publish** and saves first. The dialog opens with **Publish
+now** selected. Later saves can go public automatically if a publication
+is scheduled.
 
 The publication card shows the status (draft, published, or published with
 later changes), revisions, the last editor, the public path and the state of
@@ -219,6 +220,79 @@ and acknowledge the draft uses separately from any link warnings. Writers
 see **In trash** at each saved selection, then **Deleted entry** after
 permanent deletion. Replace or clear unavailable selections before preview
 or publication, or restore and publish the same target to reconnect them.
+
+## Schedule a publication
+
+Open **Publication** on a page, collection entry or global. Everyone who can
+read the entry can see its schedule alongside the live version. **Scheduled**
+shows who set the time and when publication can start, in your current time
+zone. The draft's last editor may be someone else.
+
+**Before saving or reverting**, check for a schedule. Both actions leave it
+active. Lace publishes the latest draft saved when execution runs, including
+later changes from editors, imports and MCP. For example, if the requested
+time is 09:00 and processing resumes at 09:05, a 09:03 save can go public.
+Unsaved edits stay private.
+
+1. As an administrator, save your draft separately and resolve any conflict.
+   Choose **Publish** and select **Schedule for later**. If scheduling is
+   paused, ask your operator about [scheduled publication](../operations/#enable-scheduled-publication).
+2. Review the saved revision. Enter a future date and minute in the browser's
+   time zone. If the clock skips that minute, choose another. If it occurs
+   twice, choose the UTC offset. Check both the local and UTC times against
+   your intended release. Lace uses server time to decide whether it is still
+   in the future.
+3. Check the effect on the site. Lace rechecks a provisional path when it
+   runs and does not reserve it. Globals affect pages that use them. Records
+   without routes can appear on other pages.
+4. Accept publication of the latest saved draft, including later saves, and
+   choose **Confirm schedule**. This replaces any previous result. You can
+   close the browser.
+
+Any administrator can choose **Change time** and review a new appointment.
+The last person to schedule it must still have permission when execution
+runs. **Cancel schedule** asks for confirmation and keeps unsaved edits.
+Cancellation also works during a pause. Publishing immediately, unpublishing
+or moving to Trash cancels pending publication on success. A duplicate starts
+without a schedule.
+
+**Waiting for execution** means the requested time has passed and Lace has
+yet to report an outcome. Check the completion time and revision under
+**Published** or **Already current**. A cancelled or failed run shows the
+reason. For **Published**, use **View builds** to [follow the covering
+build](../operations/#follow-a-publication-to-its-build). The site can change
+later, after a successful build and deployment. A failed build leaves the
+previous release in place.
+
+If the schedule is unavailable or stale, choose **Retry schedule read**.
+If a request had an uncertain result, check the card and use **Review
+previous request** and **Retry exact request** in the same editor session.
+A conflict requires reviewing the latest schedule and saved draft again.
+Keep local work or copy it before reloading a changed draft.
+
+### Check the whole site's schedule
+
+Open **Library → Schedule** after **Builds**. Viewers, editors and
+administrators can check every active entry, including globals and collection
+records without a public URL. Select a title to open its editor. Only a
+publisher can change or cancel the appointment there.
+
+- **Scheduled** lists the earliest requested time first. A row marked
+  **Waiting for execution** is still pending. Check the scheduler and the
+  latest saved draft before making changes.
+- **Results** lists the most recent completions first. Compare the requested
+  and completed times in your time zone. **Published** shows the revision
+  saved to the CMS and the target public version. Open **Publication → View
+  builds** to check delivery. **Already current** means that revision was
+  already published and needed no new build. **Cancelled** and **Failed**
+  explain why the run stopped. Correcting a failed draft requires a new
+  appointment or immediate publication.
+
+The title reflects the latest save, even if an earlier revision was published.
+Scheduling again replaces the previous result. Use **Load more** for the next
+page. **Refresh** starts over, as does returning to the tab. Choose **Restart
+list** if the list changed while you were paging. You can bookmark either
+view. A bookmark opens the first page.
 
 ## Move and restore collection entries
 

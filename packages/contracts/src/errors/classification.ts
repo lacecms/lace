@@ -25,6 +25,7 @@ export type TransportErrorCode =
   | "BACKUP_STATE_CHANGED"
   | "BACKUP_UNAVAILABLE"
   | "PUBLICATION_GROUP_UNAVAILABLE"
+  | "PUBLICATION_SCHEDULE_UNAVAILABLE"
   | "CONFLICT"
   | "INVALID_CREDENTIALS"
   | "INVITATION_INVALID"
@@ -79,6 +80,10 @@ const errorMappings = {
     message: "This request key was already used with different backup inputs.",
   },
   BACKUP_STATE_CHANGED: { status: 409, message: "The latest backup changed. Refresh its status." },
+  PUBLICATION_SCHEDULE_UNAVAILABLE: {
+    status: 503,
+    message: "Scheduled publication intake is unavailable.",
+  },
   PUBLICATION_GROUP_UNAVAILABLE: {
     status: 503,
     message: "Collection bulk publication is unavailable.",

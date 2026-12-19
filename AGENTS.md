@@ -14,8 +14,9 @@ Read these before planning or implementing product work:
    [`docs/README.md`](docs/README.md) indexes internal documents and their status.
 2. `openspec/specs/**` — accepted detailed capability behavior.
 3. The selected active OpenSpec change — the proposed implementation delta.
-4. No roadmap is active. Select future work from [backlog.md](backlog.md)
-   with a just-in-time OpenSpec proposal. [Verification](docs/verification.md#outstanding-verification)
+4. The [scheduled publication roadmap](docs/scheduled-publication-roadmap.md)
+   defines SP1–SP6. Propose one session at a time. Other future work stays in
+   [backlog.md](backlog.md). [Verification](docs/verification.md#outstanding-verification)
    lists pending checks. [Extensibility](docs/archive/extensibility-roadmap.md),
    `docs/archive/refactoring-roadmap.md`,
    `docs/archive/site-migration-roadmap.md`,

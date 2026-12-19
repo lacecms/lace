@@ -2,6 +2,10 @@ import { cases as trashGroupMembers } from "./entries/trash-group-members.js";
 import { cases as trashGroupEmpty } from "./entries/trash-group-empty.js";
 import { cases as trashGroupClosure } from "./entries/trash-group-closure.js";
 import { cases as trashGroupReview } from "./entries/trash-group-review.js";
+import { cases as scheduleRecovery } from "./entries/schedule-recovery.js";
+import { cases as scheduledPublication } from "./entries/scheduled-publication.js";
+import { cases as scheduleReads } from "./entries/schedule-reads.js";
+import { cases as publicationSchedules } from "./entries/publication-schedules.js";
 import { cases as publicationGroups } from "./entries/publication-groups.js";
 import { cases as run0 } from "./builds/dispatch.js";
 import { cases as run1 } from "./sync/apply.js";
@@ -101,6 +105,10 @@ export const contentRepositoryContractCases: readonly RepositoryContractCase[] =
   ...publishedReads,
   ...publishedBudget,
   ...publicationGroups,
+  ...publicationSchedules,
+  ...scheduleReads,
+  ...scheduledPublication,
+  ...scheduleRecovery,
   ...trashMove,
   ...trashRecovery,
   ...trashReferences,

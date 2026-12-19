@@ -20,6 +20,7 @@ import {
   EmbedUrlPreview,
   hiddenFieldNote,
   issueLocation,
+  modelPublicPath,
   localDraftJson,
   locationField,
   PUBLICATION_ISSUE_TYPE,
@@ -45,7 +46,7 @@ import {
 } from "../../../entities/field-editor/index.js";
 import { can, useSession, useSessionRecovery } from "../../../entities/session/index.js";
 import { useDuplicateEntry } from "../../../features/duplicate-entry/index.js";
-import { PublishEntryDialog } from "../../../features/publish-entry/index.js";
+import { PublishEntryDialog, ScheduleStatus } from "../../../features/publish-entry/index.js";
 import {
   AdminClientError,
   adminQueryKeys,
@@ -78,6 +79,7 @@ import { ReferenceCycleGuidance } from "../ReferenceCycleGuidance.js";
 import { ReferenceOccurrenceNotice } from "../ReferenceOccurrenceNotice.js";
 import { useReferenceOccurrence } from "../use-reference-occurrence.js";
 import { revealedChildKey } from "../../../shared/editor-contract/index.js";
+import { usePublicationSchedule } from "../use-publication-schedule.js";
 import { useEntryMutations } from "../use-entry-mutations.js";
 import { EntryPublicationDetails } from "../EntryPublicationDetails/index.js";
 
@@ -136,10 +138,11 @@ const draftEditorServices = {
 
 export function EntryPage() {
   const { entryId, modelKey } = entryRoute.useParams();
+  const actor = useSession().id;
   return (
     <EntryEditorPage
       entryId={entryId}
-      key={JSON.stringify([modelKey, entryId])}
+      key={JSON.stringify([actor, modelKey, entryId])}
       modelKey={modelKey}
     />
   );
@@ -164,7 +167,6 @@ function EntryEditorPage({
     queryKey: adminQueryKeys.entry(entryId),
   });
   const [copyError, setCopyError] = useState<string | undefined>(undefined);
-  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   /** Set once the entry is deleted, so leaving for the list needs no discard prompt. */
   const leaving = useRef(false);
   const model = models.data?.items.find((item) => item.key === modelKey);
@@ -179,6 +181,12 @@ function EntryEditorPage({
     model !== undefined && entry.data?.id === entryId && entry.data.model.key === model.key
       ? entry.data
       : undefined;
+  const schedule = usePublicationSchedule(entryId, modelKey, observedEntry !== undefined);
+  const publishDialogOpen = schedule.mode !== undefined;
+  const setPublishDialogOpen = (open: boolean) =>
+    open ? schedule.open("now") : schedule.setMode(undefined);
+  const scheduled = schedule.enabled && schedule.query.data?.schedule?.state === "pending";
+  const refreshSchedule = schedule.refresh;
   const editor = useDraftEditor(model, observedEntry, draftEditorServices);
   const { currentEntry, dirty, conflict } = editor;
   const occurrence = useReferenceOccurrence({
@@ -226,7 +234,7 @@ function EntryEditorPage({
     startPublish,
     submitDraft,
     saveAndPublish,
-  } = useEntryMutations({ entryId, modelKey, editor });
+  } = useEntryMutations({ entryId, modelKey, editor, refreshSchedule });
   const readOnly = !can(session, "content:write");
   useSaveShortcut(() => {
     if (readOnly || busy || !dirty) return;
@@ -280,6 +288,7 @@ function EntryEditorPage({
           ? { kind: "dirty" }
           : { kind: "saved", revision: currentEntry.draft.revision };
   const busy =
+    schedule.pending ||
     pendingRequests > 0 ||
     save.isPending ||
     publish.isPending ||
@@ -287,6 +296,7 @@ function EntryEditorPage({
     duplicate.isPending;
   const adoptUnpublished = (result: UnpublishContentEntryResultDto) => {
     if (!adoptUnpublishedEntry(result.entry)) return;
+    refreshSchedule();
     setLatestBuild({ build: result.build, change: "unpublished" });
     toast.success("Unpublished. The draft is kept.");
     void queryClient.invalidateQueries({ queryKey: adminQueryKeys.modelEntries(modelKey) });
@@ -294,6 +304,7 @@ function EntryEditorPage({
   const leaveAfterDelete = () => {
     if (!isActiveEntry()) return;
     leaving.current = true;
+    queryClient.removeQueries({ queryKey: schedule.queryKey });
     requestFocus(collectionFocusTarget(modelKey));
     void navigate({ params: { modelKey }, to: "/content/$modelKey" }).then(() =>
       queryClient.removeQueries({ queryKey: adminQueryKeys.entry(entryId) }),
@@ -418,10 +429,38 @@ function EntryEditorPage({
     <>
       <ShellHeaderActions>
         <EntryEditorActions
+          scheduled={scheduled}
           form={formId}
           publish={
             canPublish ? (
               <PublishEntryDialog
+                review={
+                  schedule.enabled
+                    ? {
+                        mode: schedule.mode ?? "now",
+                        onMode: schedule.setMode,
+                        sample: schedule.sample,
+                        disabled: busy || schedule.query.isFetching,
+                        onSchedule: (iso) => {
+                          if (!dirty && !conflict && !busy)
+                            schedule.create(iso, currentEntry.draft.revision);
+                        },
+                        failure: schedule.failure,
+                        retry: schedule.retry,
+                        retryTime: schedule.retryTime,
+                        onCancel: schedule.cancel,
+                        canCancel: schedule.canCancel,
+                        returnFocus: schedule.trigger,
+                        conflict:
+                          conflict ||
+                          entry.isError ||
+                          observedEntry?.draft.revision !== currentEntry.draft.revision,
+                        draftPath: modelPublicPath(model, currentEntry.draft.slug),
+                        routed: behavior.routing !== "none",
+                      }
+                    : undefined
+                }
+                scheduled={scheduled}
                 disabled={busy}
                 onConfirm={() => {
                   setPublishDialogOpen(false);
@@ -430,7 +469,7 @@ function EntryEditorPage({
                 }}
                 onOpenChange={setPublishDialogOpen}
                 open={publishDialogOpen}
-                pending={publish.isPending || savingToPublish}
+                pending={busy}
                 kind={model.kind}
                 publicPath={publicPath}
                 revision={currentEntry.draft.revision}
@@ -450,6 +489,7 @@ function EntryEditorPage({
           />
         )}
         <EntryActionsMenu
+          scheduled={scheduled}
           busy={busy}
           canPublish={canPublish}
           canWrite={!readOnly}
@@ -457,6 +497,7 @@ function EntryEditorPage({
           model={model}
           onDeleted={leaveAfterDelete}
           onDiscardUnsaved={() => {
+            refreshSchedule();
             setEditorEpoch((value) => value + 1);
             form.reset(draftValues(model, currentEntry));
             hideSummary();
@@ -470,6 +511,7 @@ function EntryEditorPage({
           }}
           onReverted={(reverted) => {
             if (!adoptServerDraft(reverted)) return;
+            refreshSchedule();
             toast.success("Reverted to the published version.");
             void queryClient.invalidateQueries({ queryKey: adminQueryKeys.modelEntries(modelKey) });
           }}
@@ -625,14 +667,73 @@ function EntryEditorPage({
                   latestBuild={latestBuild}
                   model={model}
                 >
-                  {publish.error !== null && publishAttempt !== undefined ? (
+                  {schedule.enabled && (
+                    <ScheduleStatus
+                      sample={schedule.query.data}
+                      failed={schedule.query.isError}
+                      retry={() => void schedule.query.refetch()}
+                    >
+                      {schedule.authorized && (
+                        <>
+                          {!publishDialogOpen && schedule.failure && (
+                            <p role="alert" className="text-destructive">
+                              {schedule.failure}
+                            </p>
+                          )}
+                          {schedule.retry && (
+                            <Button
+                              variant="outline"
+                              disabled={busy}
+                              size="sm"
+                              onClick={(event) => schedule.open("retry", event.currentTarget)}
+                            >
+                              Review previous request
+                            </Button>
+                          )}
+                          <span role="status" className="sr-only">
+                            {schedule.announcement}
+                          </span>
+                          {schedule.sample && !schedule.sample.intakeEnabled && (
+                            <span className="text-muted-foreground">
+                              New schedules and time changes are paused.
+                            </span>
+                          )}
+                          {schedule.sample?.schedule?.state === "pending" && (
+                            <div className="flex flex-wrap gap-2">
+                              {schedule.sample.intakeEnabled && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={busy}
+                                  onClick={(event) =>
+                                    schedule.open("schedule", event.currentTarget)
+                                  }
+                                >
+                                  Change time
+                                </Button>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={(event) => schedule.open("cancel", event.currentTarget)}
+                              >
+                                Cancel schedule
+                              </Button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </ScheduleStatus>
+                  )}
+                  {canPublish && publish.error !== null && publishAttempt !== undefined ? (
                     <div className="grid gap-2">
                       <p className="m-0 text-destructive" role="alert">
                         {errorDescription(publish.error)}
                       </p>
                       <Button
                         className="justify-self-start"
-                        disabled={publish.isPending}
+                        disabled={busy}
                         onClick={retryPublish}
                         size="sm"
                         variant="outline"

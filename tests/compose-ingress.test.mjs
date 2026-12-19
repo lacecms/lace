@@ -232,3 +232,15 @@ test("Compose mounts and credentials follow publication, preview and coordinator
     });
   }
 });
+
+test("repository and generated API and dispatcher share independent schedule settings", () => {
+  const flags = { LACE_SCHEDULE_PROCESSING_ENABLED: "true", LACE_SCHEDULE_INTAKE_ENABLED: "false" };
+  for (const project of [workspace, ...projects.map(({ project }) => project)]) {
+    const { services } = config(project, flags);
+    for (const name of ["api", "dispatcher"])
+      expect(services[name].environment).toMatchObject(flags);
+  }
+  expect(
+    config(workspace, flags, false, { sourceDev: true }).services.api.environment,
+  ).toMatchObject(flags);
+});

@@ -20,7 +20,7 @@ permissions ([§14](security.md)); the API remains the authorization boundary.
 The primary routes are `/login`; the public `/accept-invite`,
 `/forgot-password` and `/reset-password`; `/account` for any signed-in user;
 `/content`, `/content/:modelKey` and `/content/:modelKey/:entryId`; `/media`;
-`/trash` (`content:write`); `/builds`; `/users` (`users:manage`); and
+`/trash` (`content:write`); `/builds`; `/schedule` (`content:read`); `/users` (`users:manage`); and
 `/settings` (`settings:manage`)
 ([admin-application-shell](../../openspec/specs/admin-application-shell/spec.md)).
 
@@ -84,6 +84,20 @@ byte progress; other requests use `fetch`, with shared error mapping and respons
 validation. A media field resolves its stored ID through the detail read, not
 loaded pages, and retains it until replaced or removed ([admin-media-library](../../openspec/specs/admin-media-library/spec.md)).
 
+### Schedule
+
+Library places Schedule after Builds in both navigation layouts. The route
+and navigation require `content:read` even while scheduling is paused.
+The [private list](api.md) covers every active model kind. Scheduled orders
+pending work by requested time and marks overdue work using server time.
+Results shows the latest outcome per entry, independent of site deployment.
+Both views link to the entry editor for details and authorized management.
+
+The URL selects the view. Account- and view-specific query state owns opaque
+cursors. Refresh starts at the first page, and an expired continuation offers
+a restart. Sign-out clears private state.
+See [Admin lists](../../openspec/specs/admin-remote-state-and-lists/spec.md).
+
 ### Trash
 
 The Library shows Trash and its site-wide count to writers. Writers browse
@@ -112,6 +126,23 @@ fields, media lists and blocks have their own `admin-draft-editor-*` capabilitie
   ([ADR 0008](../adr/0008-entry-lifecycle-commands.md)), and pending lifecycle
   requests lock content mutations. Menus are non-modal Radix menus whose
   confirmations open after the menu closes and return focus to its button.
+- The editor reads the private [publication schedule](api.md) separately
+  for each active entry and account with `content:read`. It refreshes on
+  open, focus, visibility return and lifecycle changes, and once a minute
+  while visible, online and able to read. A failed read leaves the last
+  observation marked stale and stops polling until recovery. Receipt changes
+  refresh live metadata without replacing dirty input or its save revision.
+- Publish defaults to immediate delivery to the CMS. With `content:publish`,
+  a clean saved draft and enabled intake, a publisher can schedule or replace
+  an appointment after reviewing one future instant and consenting to the
+  [latest saved draft at execution](publication.md#one-time-scheduled-publication).
+  Resolve local minutes against the viewing zone and server clock. Reject
+  gaps and require an explicit offset for repeats. Warn writers on Save and
+  Revert. Any publisher can cancel pending work even during a pause or
+  with unsaved edits. Retain uncertain commands for exact retry only within
+  this entry and authorized session. Conflicts require a fresh review.
+  Keep the appointment, completion, live revision and covering build evidence
+  distinct from each other and from local dispatch.
 - Cleared controls hold `null` in form state to prevent React Hook Form from
   restoring loaded defaults; the editor strips those values before save or
   copy. Dates are parsed textually so days never shift.

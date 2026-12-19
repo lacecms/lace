@@ -83,6 +83,28 @@ or transport (REST or MCP); scheduled dispatch remains the recovery path
 Publication success and deployment success are distinct states; the admin can
 show "published, build pending" or "published, build failed".
 
+### One-time scheduled publication
+
+[ADR 0037](../adr/0037-scheduled-publication.md) allows a browser publisher
+to authorize the latest saved draft, including subsequent authorized edits.
+The executor must wait until the requested instant, catch up after downtime
+and recheck the last scheduler's `content:publish` authority and the current
+draft at commit. Session commands require explicit latest-draft consent for
+a future appointment and validate the observed saved revision without reserving
+its route. Only a browser publisher may replace or cancel pending work.
+Metadata alone changes no content, preview, route, export, public version or
+build work.
+
+The portable processor claims one due appointment and fences both successful
+and rejected candidates by lease, saved revision and synchronized model.
+A new publication commits its receipt with the ordinary standalone mutation.
+An already-current revision needs only a receipt. A successful immediate or
+grouped publication, unpublication or move to Trash atomically cancels pending
+work. Replays, skipped members, saves and reverts preserve it. Duplication
+and restoration never create appointments. Execution and intake default
+to off. Enable processing first to catch up from durable state. The requested
+time is a lower bound. Record actual completion separately from site delivery.
+
 ### Trash, globals and lifecycle commands
 
 - Moving a collection entry to Trash requires `content:write` and, for a

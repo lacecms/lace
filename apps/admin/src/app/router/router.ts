@@ -27,6 +27,7 @@ import { ModelPage } from "../../pages/model/index.js";
 import { NotFoundPage, StandaloneNotFoundPage } from "../../pages/not-found/index.js";
 import { PendingPage } from "../../pages/pending/index.js";
 import { ResetPasswordPage } from "../../pages/reset-password/index.js";
+import { SchedulePage } from "../../pages/schedule/index.js";
 import { SettingsPage } from "../../pages/settings/index.js";
 import { TrashPage } from "../../pages/trash/index.js";
 import { UsersPage } from "../../pages/users/index.js";
@@ -216,6 +217,15 @@ const trashRoute = createRoute({
     };
   },
 });
+const scheduleRoute = createRoute({
+  beforeLoad: ({ context }) => ({ permitted: can(context.session, "content:read") }),
+  validateSearch: (search: Record<string, unknown> & SearchSchemaInput) => ({
+    view: search.view === "results" ? ("results" as const) : ("pending" as const),
+  }),
+  component: SchedulePage,
+  getParentRoute: () => protectedRoute,
+  path: "/schedule",
+});
 const buildsRoute = createRoute({
   component: BuildsPage,
   getParentRoute: () => protectedRoute,
@@ -269,6 +279,7 @@ const routeTree = rootRoute.addChildren([
     mediaRoute,
     trashRoute,
     buildsRoute,
+    scheduleRoute,
     accountRoute,
     mcpConsentRoute,
     usersRoute,

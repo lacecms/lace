@@ -13,6 +13,12 @@ import {
   snapshotUrlLinks,
 } from "./publication-projection.js";
 
+export class UnavailableDraftMediaError extends DomainError {
+  public constructor(id: string) {
+    super("CONTENT_INVALID_STATE", `Media ${id} is unavailable.`);
+  }
+}
+
 export async function validateDraft(
   dependencies: Pick<ContentUseCaseDependencies, "config" | "media"> & {
     readonly content: Partial<import("../ports/links.js").ContentLinkReadPort>;
@@ -54,8 +60,7 @@ export async function validateDraft(
       .map((media) => media.id),
   );
   for (const id of ids) {
-    if (!active.has(id))
-      throw new DomainError("CONTENT_INVALID_STATE", `Media ${id} is unavailable.`);
+    if (!active.has(id)) throw new UnavailableDraftMediaError(id);
   }
   // Links inside hidden targets are not delivered, so publication never checks them.
   const entryReferences = snapshotEntryReferences(

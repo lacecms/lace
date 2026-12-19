@@ -142,6 +142,25 @@ test("SDK client discovers derived schemas and executes all five shared content 
   expect(created.draft.fields).toEqual({ author: "Unknown" });
   expect(created.published).toBeUndefined();
   expect(created.draft.revision).toBe(1);
+  // Private schedule state cannot leak through the shared entry projection.
+  expect(
+    (
+      await f.store.publicationSchedules.store({
+        entryId: created.id,
+        expectedVersion: null,
+        scheduleId: "secret",
+        version: "v",
+        requestedAt: 100,
+        now: 1,
+        command: {
+          operation: "schedule",
+          actorId: "admin",
+          requestKey: "k",
+          inputDigest: "private",
+        },
+      })
+    ).kind,
+  ).toBe("stored");
   const loaded = entryPayload(
     await client.callTool({ name: "get_entry", arguments: { entryId: created.id } }),
   );

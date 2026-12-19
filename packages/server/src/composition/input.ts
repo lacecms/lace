@@ -2,6 +2,8 @@ import type {
   AccountUseCases,
   BackupCoordinator,
   PublicationGroupAccess,
+  PublicationScheduleReads,
+  PublicationScheduleUseCases,
   ApiTokenUseCases,
   ContentUseCases,
   ContentMutation,
@@ -156,6 +158,10 @@ export interface LaceAppInput {
   readonly adminAssets?: BuiltAdminResponder;
   readonly config: ServerConfig;
   readonly content: ContentUseCases;
+  readonly schedules?: {
+    readonly reads: PublicationScheduleReads;
+    readonly commands: PublicationScheduleUseCases;
+  };
   readonly trash?: EntryTrashUseCases;
   readonly trashGroups?: EntryTrashGroupUseCases;
   readonly links: ContentLinkUseCases;

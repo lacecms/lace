@@ -6,14 +6,14 @@ import {
 } from "@lacecms/application";
 import type { SqlPublicationGroups } from "@lacecms/db";
 import {
-  parsePublicationGroupDelivery,
   type PublicationGroupDelivery,
+  type PublicationScheduleDelivery,
   type TrashGroupDelivery,
 } from "@lacecms/server";
 
 export interface PublicationQueue {
   send(
-    body: PublicationGroupDelivery | TrashGroupDelivery,
+    body: PublicationGroupDelivery | TrashGroupDelivery | PublicationScheduleDelivery,
     options?: { delaySeconds: number },
   ): Promise<void>;
 }
@@ -62,18 +62,8 @@ export function composePublicationQueue(
       for (const groupId of await groups.recoverNotifications(clock.now(), 4))
         await notify(groupId);
     },
-    async consume(batch: PublicationBatch) {
+    async consume(message: Delivery, delivery: PublicationGroupDelivery) {
       if (!queue) throw new Error("Publication queue unavailable.");
-      // Bound work even if the operator changes the consumer batch size.
-      const [message, ...rest] = batch.messages;
-      for (const extra of rest) extra.retry({ delaySeconds: 1 });
-      if (!message) return;
-      const delivery = parsePublicationGroupDelivery(message.body);
-      if (!delivery) {
-        logger.error({ component: "publication-group", outcome: "invalid_delivery" });
-        message.ack();
-        return;
-      }
       const { groupId } = delivery;
       try {
         const lease = await groups.claim(groupId, clock.now());

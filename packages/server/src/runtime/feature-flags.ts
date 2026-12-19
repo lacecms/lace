@@ -9,11 +9,13 @@ export interface RuntimeFeatureFlags {
 
 export interface RuntimeFeatureFlagIssue {
   readonly reason: "invalid";
-  readonly variable: "LACE_API_DOCS_ENABLED" | "LACE_MCP_ENABLED";
+  readonly variable: keyof RuntimeFeatureFlagEnvironment;
 }
 
 export interface RuntimeFeatureFlagEnvironment {
   readonly LACE_API_DOCS_ENABLED?: unknown;
+  readonly LACE_SCHEDULE_PROCESSING_ENABLED?: unknown;
+  readonly LACE_SCHEDULE_INTAKE_ENABLED?: unknown;
   readonly LACE_MCP_ENABLED?: unknown;
 }
 
@@ -22,8 +24,14 @@ export interface RuntimeFeatureFlagEnvironment {
  * flag, `true` enables it, anything else is an issue naming the variable only.
  * A flag with an issue reads as disabled.
  */
-export function parseRuntimeFeatureFlags(environment: RuntimeFeatureFlagEnvironment): {
-  readonly flags: RuntimeFeatureFlags;
+export function parseRuntimeFeatureFlags(
+  environment: RuntimeFeatureFlagEnvironment,
+  executorConfigured = true,
+): {
+  readonly flags: RuntimeFeatureFlags & {
+    readonly scheduleProcessingEnabled: boolean;
+    readonly scheduleIntakeEnabled: boolean;
+  };
   readonly issues: readonly RuntimeFeatureFlagIssue[];
 } {
   const issues: RuntimeFeatureFlagIssue[] = [];
@@ -33,11 +41,24 @@ export function parseRuntimeFeatureFlags(environment: RuntimeFeatureFlagEnvironm
   } catch {
     issues.push({ reason: "invalid", variable: "LACE_MCP_ENABLED" });
   }
-  const docs = environment.LACE_API_DOCS_ENABLED;
-  if (docs !== undefined && docs !== "true" && docs !== "false")
-    issues.push({ reason: "invalid", variable: "LACE_API_DOCS_ENABLED" });
+  function enabled(variable: keyof RuntimeFeatureFlagEnvironment) {
+    const value = environment[variable];
+    if (value !== undefined && value !== "true" && value !== "false")
+      issues.push({ reason: "invalid", variable });
+    return value === "true";
+  }
+  const apiDocsEnabled = enabled("LACE_API_DOCS_ENABLED");
+  const scheduleProcessingEnabled =
+    enabled("LACE_SCHEDULE_PROCESSING_ENABLED") && executorConfigured;
+  const scheduleIntakeEnabled =
+    enabled("LACE_SCHEDULE_INTAKE_ENABLED") && scheduleProcessingEnabled;
   return Object.freeze({
-    flags: Object.freeze({ apiDocsEnabled: docs === "true", mcpEnabled }),
+    flags: Object.freeze({
+      apiDocsEnabled,
+      mcpEnabled,
+      scheduleProcessingEnabled,
+      scheduleIntakeEnabled,
+    }),
     issues: Object.freeze(issues),
   });
 }

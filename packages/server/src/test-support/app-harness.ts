@@ -1,6 +1,8 @@
 import { expect, onTestFinished } from "vitest";
 import { createLaceApp } from "../index.js";
 import {
+  PublicationScheduleReads,
+  PublicationScheduleUseCases,
   AccountUseCases,
   ContentUseCases,
   ContentLinkUseCases,
@@ -60,6 +62,7 @@ type FixtureOptions = Partial<
     | "importActors"
   >
 > & {
+  scheduleIntake?: () => boolean;
   bulkPublication?: boolean;
   actor?: Actor | null;
   resolveActor?: LaceAppInput["actors"]["resolve"];
@@ -82,6 +85,7 @@ export { admin, editor };
 
 export async function fixture({
   actor = admin,
+  scheduleIntake = () => false,
   bulkPublication = false,
   adminPreview,
   apiDocsEnabled,
@@ -191,7 +195,22 @@ export async function fixture({
   const readExportPage = exportBuildContentPage?.(exportPage) ?? exportPage;
   const securityPort =
     security === undefined ? undefined : fakePort<SecurityService>("SecurityService", security);
+  const scheduleClock = new DeterministicClock(unixMilliseconds(1));
   const app = createLaceApp({
+    schedules: {
+      reads: new PublicationScheduleReads(
+        store.publicationSchedules,
+        scheduleClock,
+        scheduleIntake,
+      ),
+      commands: new PublicationScheduleUseCases(
+        store.publicationSchedules,
+        content,
+        scheduleClock,
+        new DeterministicIdGenerator("schedules"),
+        scheduleIntake,
+      ),
+    },
     ...(bulkPublication && { publicationGroups: store.publicationGroups }),
     ...(adminPreview === undefined ? {} : { adminPreview }),
     ...(apiDocsEnabled === undefined ? {} : { apiDocsEnabled }),

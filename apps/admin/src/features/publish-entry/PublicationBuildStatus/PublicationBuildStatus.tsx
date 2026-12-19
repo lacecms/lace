@@ -13,9 +13,11 @@ import {
 /** Follows the persisted build covering a queued publication until it is terminal. */
 export function PublicationBuildStatus({
   change,
+  scheduled = false,
   targetVersion,
 }: {
   readonly change: PublicationChange;
+  readonly scheduled?: boolean;
   readonly targetVersion: number;
 }) {
   const client = useAdminClient();
@@ -33,9 +35,15 @@ export function PublicationBuildStatus({
   const state =
     history.data === undefined ? undefined : coveringBuildState(history.data.items, targetVersion);
   const description =
-    state === undefined
-      ? buildDispatchDescription("queued", change)
-      : publicationBuildDescription(state, targetVersion, site.data?.site?.label, change);
+    scheduled && state === undefined
+      ? history.isError
+        ? "Build history unavailable."
+        : "Checking build history…"
+      : scheduled && state === "waiting"
+        ? `No covering build recorded for version ${targetVersion} yet.`
+        : state === undefined
+          ? buildDispatchDescription("queued", change)
+          : publicationBuildDescription(state, targetVersion, site.data?.site?.label, change);
   return (
     <>
       <span role="status">{description}</span>

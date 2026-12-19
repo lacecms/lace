@@ -18,6 +18,10 @@ LACE_EMAIL_FROM=Lace Dev <lace@localhost.test>
 # Optional public API reference at /api/docs (browser needs jsDelivr access).
 # LACE_API_DOCS_ENABLED=true
 
+# After migration 0009 and Queue setup, enable processing before intake.
+LACE_SCHEDULE_PROCESSING_ENABLED=false
+LACE_SCHEDULE_INTAKE_ENABLED=false
+
 # Optional content assistant; apply database migrations before enabling.
 # MCP allows read/create/save-draft; publishing needs separate content:publish consent.
 # Unpublishing and deletion remain unavailable.

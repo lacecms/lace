@@ -1,5 +1,6 @@
 import type { ContentModelDto } from "@lacecms/contracts";
 import {
+  CalendarClock,
   FileText,
   Globe,
   Hammer,
@@ -16,7 +17,7 @@ import { resolveModelNavigationIcon, type ModelNavigationIcon } from "./model-ic
 
 type ModelSummary = Pick<ContentModelDto, "icon" | "key" | "kind" | "label">;
 
-export type ResourcePath = "/builds" | "/media" | "/trash" | "/settings" | "/users";
+export type ResourcePath = "/schedule" | "/builds" | "/media" | "/trash" | "/settings" | "/users";
 
 type ModelNavigationGroup = "pages" | "collections" | "globals";
 
@@ -103,6 +104,13 @@ export function navigationGroups(
           path: "/builds",
           requires: "content:read",
         },
+        {
+          icon: CalendarClock,
+          kind: "resource",
+          label: "Schedule",
+          path: "/schedule",
+          requires: "content:read",
+        },
       ],
       key: "library",
       label: "Library",
@@ -144,6 +152,7 @@ const resourceCrumbs: Readonly<Record<string, string>> = {
   "/_protected/account": "Account",
   "/_protected/builds": "Builds",
   "/_protected/media": "Media",
+  "/_protected/schedule": "Schedule",
   "/_protected/settings": "Settings",
   "/_protected/trash": "Trash",
   "/_protected/users": "Users",

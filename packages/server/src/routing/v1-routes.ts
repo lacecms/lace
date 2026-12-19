@@ -38,6 +38,18 @@ export const v1Routes = {
     duplicateEntry: defineRoute("POST", "/admin/entries/:entryId/duplicate", "session"),
     deleteEntry: defineRoute("DELETE", "/admin/entries/:entryId", "session", { noStore: true }),
   },
+  schedules: {
+    put: defineRoute("PUT", "/admin/entries/:entryId/publication-schedule", "session", {
+      noStore: true,
+    }),
+    cancel: defineRoute("DELETE", "/admin/entries/:entryId/publication-schedule", "session", {
+      noStore: true,
+    }),
+    entry: defineRoute("GET", "/admin/entries/:entryId/publication-schedule", "session", {
+      noStore: true,
+    }),
+    list: defineRoute("GET", "/admin/publication-schedules", "session", { noStore: true }),
+  },
   trash: {
     list: defineRoute("GET", "/admin/trash", "session", { noStore: true }),
     restore: defineRoute("POST", "/admin/trash/:entryId/restore", "session", { noStore: true }),

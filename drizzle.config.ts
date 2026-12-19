@@ -18,6 +18,7 @@ const tableModules = [
   "entry-trash",
   "entry-trash-reviews",
   "entry-trash-groups",
+  "publication-schedules",
 ];
 
 export default defineConfig({

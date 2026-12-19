@@ -1,4 +1,5 @@
 import { composePublicationQueue, type PublicationBatch } from "./publication-queue.js";
+import { composeScheduleQueue } from "./schedule-queue.js";
 import { composeTrashQueue } from "./trash-queue.js";
 import { createD1OAuthPersistence } from "../security/oauth.js";
 import { engineVersion } from "./release-version.js";
@@ -51,6 +52,8 @@ import {
   contentModelResolver,
   createEmailSender,
   createLaceApp,
+  parsePublicationGroupDelivery,
+  parsePublicationScheduleDelivery,
   parseTrashGroupDelivery,
   type EmailSettings,
   type ReadinessProbe,
@@ -127,6 +130,7 @@ export interface CloudflareRuntime {
   readonly trashGroups: EntryTrashGroupUseCases;
   readonly trashQueue: ReturnType<typeof composeTrashQueue>;
   readonly maintainTrash: () => Promise<void>;
+  readonly scheduleQueue: ReturnType<typeof composeScheduleQueue>;
   readonly publication: ReturnType<typeof composePublicationQueue>;
   readonly previewPackages?: PreviewPackages;
   /** Internal composition for checkpoint acceptance and the later admin surface. */
@@ -320,6 +324,12 @@ export function createCloudflareRuntime(
     ...(mcpEnabled ? { oauth: { persistence: oauth } } : {}),
   });
   const services = composeLaceServices({
+    scheduleIntakeEnabled: () =>
+      Boolean(
+        settings.scheduleIntakeEnabled &&
+        settings.scheduleProcessingEnabled &&
+        settings.publicationQueue,
+      ),
     auth: {
       boundary: auth,
       importActors: createImportActorResolver({
@@ -448,6 +458,13 @@ export function createCloudflareRuntime(
       await trashMaintenance.cleanup(1);
     },
     publication,
+    scheduleQueue: composeScheduleQueue(
+      repository.publicationSchedules,
+      services.content,
+      clock,
+      settings.scheduleProcessingEnabled ? settings.publicationQueue : undefined,
+      logger,
+    ),
     ...(preview && { createPreview: preview.create }),
     ...(previewPackages && { previewPackages }),
     maintainPreview: async () => {
@@ -548,6 +565,7 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
   /** One dispatcher's failure is logged and never prevents the next from running. */
   async function dispatch(
     name:
+      | "schedule-recovery"
       | "publication-recovery"
       | "media-deletion"
       | "site-build"
@@ -566,10 +584,11 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
     }
   }
 
-  async function postCommit(runtime: CloudflareRuntime): Promise<void> {
-    await dispatch("media-deletion", () =>
-      runtime.deletionDispatcher.runOnce(POST_COMMIT_MEDIA_CLAIMS),
-    );
+  async function postCommit(
+    runtime: CloudflareRuntime,
+    mediaClaims = POST_COMMIT_MEDIA_CLAIMS,
+  ): Promise<void> {
+    await dispatch("media-deletion", () => runtime.deletionDispatcher.runOnce(mediaClaims));
     await wait(input.postCommitBuildDelayMs ?? POST_COMMIT_BUILD_DELAY_MS);
     await dispatch("site-build", () =>
       runtime.buildDispatcher.runOnce(SCHEDULED_SITE_BUILD_CLAIMS),
@@ -607,6 +626,7 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
       ),
     );
     await dispatch("publication-recovery", () => runtime.publication.recover());
+    await dispatch("schedule-recovery", () => runtime.scheduleQueue.recover());
     await dispatch("thumbnail-cleanup", () => runtime.maintainThumbnails());
   }
 
@@ -644,19 +664,25 @@ export function createCloudflareWorker(input: CreateCloudflareWorkerInput): Clou
       const consume = async () => {
         const runtime = configured(env);
         if (!runtime) throw new Error("Worker unavailable.");
-        // Keep closure's normal outbox wake-up under the same write permit.
+        const [message, ...rest] = batch.messages;
+        for (const extra of rest) extra.retry({ delaySeconds: 1 });
+        if (!message) return;
+        const schedule = parsePublicationScheduleDelivery(message.body);
+        // A maximum scheduled publication leaves room for one media claim and one build.
         let dispatchWork: Promise<void> | undefined;
         try {
           await postCommitScope.run(
             () => {
-              dispatchWork = postCommit(runtime);
+              dispatchWork = postCommit(runtime, schedule ? 1 : POST_COMMIT_MEDIA_CLAIMS);
             },
             async () => {
-              const [message, ...rest] = batch.messages;
-              const delivery = parseTrashGroupDelivery(message?.body);
-              if (!message || !delivery) return runtime.publication.consume(batch);
-              for (const extra of rest) extra.retry({ delaySeconds: 1 });
-              await runtime.trashQueue.consume(message, delivery);
+              if (schedule) return runtime.scheduleQueue.consume(message, schedule);
+              const trash = parseTrashGroupDelivery(message.body);
+              if (trash) return runtime.trashQueue.consume(message, trash);
+              const group = parsePublicationGroupDelivery(message.body);
+              if (group) return runtime.publication.consume(message, group);
+              logger.error({ component: "publication-queue", outcome: "invalid_delivery" });
+              message.ack();
             },
           );
         } finally {

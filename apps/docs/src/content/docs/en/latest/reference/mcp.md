@@ -2,7 +2,7 @@
 title: MCP reference
 description: The optional MCP content server's endpoints, OAuth discovery, scopes, tools and limits.
 kind: reference
-verifiedAgainst: 0.1.0-rc2
+verifiedAgainst: 1.2.2
 ---
 
 Lace can serve a stateless Streamable HTTP MCP endpoint from the same Node or Cloudflare installation, so an OAuth-capable assistant client can read and edit content on behalf of a signed-in user. It is disabled by default. To enable it and connect Codex, Claude Code or Gemini CLI, follow the [MCP setup guide](../../operations/mcp/).
@@ -62,6 +62,11 @@ list. An invalid limit produces a tool error with a validation issue at
 same model and query.
 
 Hidden conditional fields keep their draft values, are not required for publication and are never published. Unpublishing, deletion, revert, duplication, media, users, settings and builds are not available through MCP for any role. Published content reaches the site with the next successful build.
+
+The [schedule endpoints](../api/#publication-schedules) require a browser
+session. MCP cannot inspect or manage appointments. A draft save keeps any
+pending appointment in place, so that save can go live at execution.
+Successful immediate publication cancels the pending appointment.
 
 ## Responses and limits
 

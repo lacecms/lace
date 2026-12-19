@@ -44,5 +44,6 @@ An `amended` or `superseded` decision must identify its amendment or successor.
 | 0034 | [Acyclic entry reference fields](0034-acyclic-entry-reference-fields.md) | accepted | — |
 | 0035 | [RC5 is the upgrade origin for Lace 1.0](0035-stable-rc5-upgrade-origin.md) | accepted | — |
 | 0036 | [Coordinate managed backups outside serving runtimes](0036-managed-backup-coordination.md) | accepted | — |
+| 0037 | [One-time publication of the latest saved draft](0037-scheduled-publication.md) | accepted | — |
 
 ADR 0033 implementation history is in the [archived PV1 roadmap](../archive/extensibility-roadmap.md#pre-10-priority-pv1--protected-saved-draft-preview).

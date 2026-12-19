@@ -186,3 +186,36 @@ test("a failed deferred task is logged without request data", async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(logs).toEqual([{ component: "deferred", reason: "task_failed" }]);
 });
+
+test("schedule reads and commands share a disabled-by-default intake policy and clock", async () => {
+  const base = await input({});
+  const repository = fakePort<LaceRepository>("repository", {
+    publicationSchedules: fakePort<LaceRepository["publicationSchedules"]>("schedules", {
+      readEntry: async () => null,
+      inspect: async () => null,
+    }),
+  });
+  const command = {
+    operation: "schedule",
+    expectedVersion: null,
+    entryId: "home",
+    requestKey: "k",
+    revision: 1,
+    acknowledgeLatest: true,
+    requestedAt: 1234,
+  } as const;
+  const paused = composeLaceServices({ ...base, repository }).appInput.schedules!;
+  expect(await paused.reads.entry(admin, "home")).toEqual({
+    now: 1234,
+    intakeEnabled: false,
+    schedule: null,
+  });
+  expect(await paused.commands.manage(admin, command)).toEqual({ kind: "unavailable" });
+  const enabled = composeLaceServices({ ...base, repository, scheduleIntakeEnabled: () => true })
+    .appInput.schedules!;
+  expect(enabled.reads.availability()).toEqual({ now: 1234, intakeEnabled: true });
+  expect(await enabled.commands.manage(admin, command)).toEqual({
+    kind: "invalid",
+    reason: "input",
+  });
+});

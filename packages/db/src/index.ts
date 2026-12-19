@@ -19,6 +19,7 @@ export * from "./schema/ledger.js";
 export * from "./schema/content.js";
 export * from "./schema/publication.js";
 export * from "./schema/publication-groups.js";
+export * from "./schema/publication-schedules.js";
 export * from "./schema/entry-trash.js";
 export * from "./schema/entry-trash-reviews.js";
 export * from "./schema/entry-trash-groups.js";
@@ -106,7 +107,12 @@ export { referenceTargetsQuery } from "./links/reference-targets.js";
 export type { InvalidReferenceRow } from "./links/reference-targets.js";
 export * from "./publication/projection.js";
 export * from "./publication/idempotency.js";
-export * from "./publication/write-plan.js";
+export {
+  publicationGuardResult,
+  publicationResultEntry,
+  publishWritePlan,
+  type PublicationGuardMiss,
+} from "./publication/write-plan.js";
 export {
   deleteEntryWritePlan,
   removalGuardResult,
@@ -139,4 +145,5 @@ export type {
   WritePlanStatement,
 } from "./write-plan/plan.js";
 
+export { SqlPublicationSchedules } from "./publication/schedules.js";
 export { SqlPublicationGroups } from "./publication/group-repository.js";

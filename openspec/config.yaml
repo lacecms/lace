@@ -3,7 +3,8 @@ schema: spec-driven
 context: |
   Lace is a single-site, self-hosted headless CMS with a static Astro site.
   Read docs/architecture/README.md first for product scope and architecture invariants.
-  No roadmap is active. Read backlog.md for future work and propose one change just in time.
+  Follow docs/scheduled-publication-roadmap.md for SP1–SP6, one just-in-time proposal per session.
+  Read backlog.md for work outside the active roadmap.
   Completed roadmaps, including docs/archive/extensibility-roadmap.md, are historical.
   See docs/verification.md for outstanding checks.
   Accepted capability behavior lives in openspec/specs/**.

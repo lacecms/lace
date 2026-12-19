@@ -16,7 +16,7 @@ import {
   NodeSiteBuildDispatcher,
   openNodeDatabase,
 } from "@lacecms/platform-node";
-import { startDispatchLoop } from "./dispatcher-loop.js";
+import { startDispatchLoop, startMaintenance } from "./dispatcher-loop.js";
 
 let directory: string;
 let path: string;
@@ -284,5 +284,40 @@ test("a replacement poller recovers a build after expiry while the old holder is
     held.resolve();
     await ownerPass;
     await peerLoop?.close();
+  }
+});
+
+test("schedule checks continue through build stalls and errors, never overlap and drain together", async () => {
+  const build = Promise.withResolvers<void>();
+  const attempt = Promise.withResolvers<void>();
+  const poll = vi
+    .fn(async (_signal: AbortSignal) => {})
+    .mockRejectedValueOnce(Error("private"))
+    .mockResolvedValueOnce(undefined)
+    .mockImplementationOnce(() => attempt.promise);
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const loop = startMaintenance({ duties: [() => build.promise], onError: vi.fn() }, poll);
+  try {
+    expect(poll).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(poll).toHaveBeenCalledTimes(2);
+    expect(error.mock.calls).toEqual([["Lace publication schedule poll failed."]]);
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(poll).toHaveBeenCalledTimes(3);
+    const closed = vi.fn();
+    const stopping = loop.close().then(closed);
+    expect(poll.mock.calls[2]![0].aborted).toBe(true);
+    build.resolve();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(closed).not.toHaveBeenCalled();
+    attempt.resolve();
+    await stopping;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(poll).toHaveBeenCalledTimes(3);
+  } finally {
+    build.resolve();
+    attempt.resolve();
+    error.mockRestore();
+    await loop.close();
   }
 });

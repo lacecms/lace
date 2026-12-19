@@ -29,6 +29,8 @@ export interface AssetsFetcher {
 
 /** Bindings, plain variables, and secrets the Worker reads from `env`. */
 export interface CloudflareWorkerEnv extends CloudflarePreviewEnv {
+  readonly LACE_SCHEDULE_PROCESSING_ENABLED?: unknown;
+  readonly LACE_SCHEDULE_INTAKE_ENABLED?: unknown;
   readonly PUBLICATION_QUEUE?: unknown;
   readonly LACE_PUBLICATION_ADMISSION?: unknown;
   readonly BACKUP_COORDINATOR?: unknown;
@@ -89,6 +91,8 @@ export interface PagesTrackingSettings {
 export interface CloudflareSettings {
   readonly publicationQueue?: PublicationQueue;
   readonly publicationAdmissionPaused?: boolean;
+  readonly scheduleProcessingEnabled?: boolean;
+  readonly scheduleIntakeEnabled?: boolean;
   readonly apiDocsEnabled?: boolean;
   readonly mcpEnabled?: boolean;
   readonly buildSite?: LaceAppInput["buildSite"];
@@ -337,7 +341,8 @@ function pagesTracking(
 /** Parses Worker bindings and secrets once, without exposing supplied values in errors. */
 export function parseCloudflareSettings(env: CloudflareWorkerEnv): CloudflareSettings {
   const issues: CloudflareEnvironmentIssue[] = [];
-  const features = parseRuntimeFeatureFlags(env);
+  const hasQueue = hasMethods(env.PUBLICATION_QUEUE, ["send"]);
+  const features = parseRuntimeFeatureFlags(env, hasQueue);
   issues.push(...features.issues);
   const buildSite = parseBuildSiteIdentity(env);
   const database = binding<D1Database>(env.DB, "DB", ["batch", "prepare"], issues);
@@ -399,14 +404,13 @@ export function parseCloudflareSettings(env: CloudflareWorkerEnv): CloudflareSet
   );
   return Object.freeze({
     ...(preview && { preview }),
-    ...(hasMethods(env.PUBLICATION_QUEUE, ["send"]) && {
+    ...(hasQueue && {
       publicationQueue: env.PUBLICATION_QUEUE as PublicationQueue,
     }),
     publicationAdmissionPaused: env.LACE_PUBLICATION_ADMISSION === "paused",
     previewRequested: env.LACE_PREVIEW_ENABLED === "true",
     ...(reserved && { reservedPreviewHostname: reserved }),
-    apiDocsEnabled: features.flags.apiDocsEnabled,
-    mcpEnabled: features.flags.mcpEnabled,
+    ...features.flags,
     buildSite,
     ...(assets === undefined ? {} : { assets }),
     authSecret,

@@ -58,6 +58,8 @@ async function createEnvironment(
   const values = {
     LACE_ADMIN_DEV_ORIGIN: "http://admin:5173",
     LACE_API_PORT: String(apiPort),
+    LACE_SCHEDULE_PROCESSING_ENABLED: "false",
+    LACE_SCHEDULE_INTAKE_ENABLED: "false",
     LACE_API_DOCS_ENABLED: "false",
     LACE_MCP_ENABLED: "false",
     LACE_AUTH_SECRET: secret(),

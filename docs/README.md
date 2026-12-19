@@ -9,8 +9,9 @@ is not published. Every user-facing topic has one owner: a remaining note keeps
 engineering content and names its public owner page. See [documentation maintenance](documentation-maintenance.md)
 for the public/internal topic map and [ADR index](adr/README.md) for decision status.
 
-No roadmap is active. Select future work from the [backlog](../backlog.md)
-with a just-in-time OpenSpec proposal. The [verification list](verification.md#outstanding-verification)
+The [scheduled publication roadmap](scheduled-publication-roadmap.md) is active.
+Other future work remains in the [backlog](../backlog.md).
+The [verification list](verification.md#outstanding-verification)
 retains outstanding work. Archived OpenSpec handoffs that cite the former
 roadmap path refer to the [historical roadmap](archive/extensibility-roadmap.md).
 
@@ -45,6 +46,7 @@ the two indexes describe themselves and are excluded from the row count.
 | [documentation-maintenance.md](documentation-maintenance.md) | internal note | §6/§19/§20; public-documentation ownership, page rules and publication | — |
 | [internal-url-links.md](internal-url-links.md) | internal note | §8/§9.6/§13; link identities, guards, persistence and rollback | [Internal links](../apps/docs/src/content/docs/en/latest/content-modeling/links.md) |
 | [node-api.md](node-api.md) | internal note | §5/§12/§18; Node runtime boundaries and the engine-checkout stack | [Node deployment](../apps/docs/src/content/docs/en/latest/deployment/node.md), [CLI and environment](../apps/docs/src/content/docs/en/latest/reference/cli-environment.md) |
+| [scheduled-publication-roadmap.md](scheduled-publication-roadmap.md) | authoritative | Scheduled publication SP1–SP6 delivery order and session boundaries | — |
 | [verification.md](verification.md) | internal note | §3/§14/§20/§21; commands, limits, coverage, D1 budgets and owner checks | — |
 
 ## docs/architecture/

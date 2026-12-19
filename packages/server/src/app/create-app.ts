@@ -3,6 +3,7 @@ import { registerDocsRoutes, registerOpenApiRoute } from "../routes/docs.js";
 import { createPublicRoutes } from "../routes/public.js";
 import { createReferenceRoutes } from "../routes/references.js";
 import { createContentRoutes } from "../routes/content.js";
+import { createPublicationScheduleRoutes } from "../routes/publication-schedules.js";
 import { createTrashRoutes } from "../routes/trash.js";
 import { createTrashGroupRoutes } from "../routes/trash-groups.js";
 import { createMediaRoutes } from "../routes/media.js";
@@ -284,6 +285,7 @@ export function createLaceApp(input: LaceAppInput) {
     .route("/", createAdminPreviewRoutes(routeContext, frameOrigin))
     .route("/", createMediaRoutes(routeContext))
     .route("/", createContentRoutes(routeContext))
+    .route("/", createPublicationScheduleRoutes(routeContext))
     .route("/", createTrashRoutes(routeContext))
     .route("/", createTrashGroupRoutes(routeContext))
     .route("/", createReferenceRoutes(routeContext))

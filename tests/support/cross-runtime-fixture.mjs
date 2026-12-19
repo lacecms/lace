@@ -91,7 +91,15 @@ export async function openProductRuntime(kind, options = {}) {
       }
     };
     let dispatchPending = async () => {};
-    let deliverPublication;
+    let deliverPublication, runMinute;
+    let schedule = options.schedule;
+    const scheduleSettings = () =>
+      schedule
+        ? {
+            LACE_SCHEDULE_PROCESSING_ENABLED: String(schedule.processing),
+            LACE_SCHEDULE_INTAKE_ENABLED: String(schedule.intake),
+          }
+        : {};
     const buildTrigger = options.buildTrigger ?? {
       trigger: async () => ({ status: "failed", reason: "build_failed" }),
     };
@@ -181,11 +189,16 @@ export async function openProductRuntime(kind, options = {}) {
       const compose = (authSecret = baseSettings.LACE_AUTH_SECRET) => {
         baseSettings.LACE_AUTH_SECRET = authSecret;
         return createNodeRuntime({
+          clock: options.clock,
           config,
           adminAssets: admin,
           logger: options.logger ?? { log() {} },
           buildTrigger,
-          settings: parseNodeRuntimeSettings({ ...baseSettings, LACE_AUTH_SECRET: authSecret }),
+          settings: parseNodeRuntimeSettings({
+            ...baseSettings,
+            ...scheduleSettings(),
+            LACE_AUTH_SECRET: authSecret,
+          }),
         });
       };
       runtime = compose(options.authSecret);
@@ -245,7 +258,8 @@ export async function openProductRuntime(kind, options = {}) {
         maintenance = false;
         return { oldDenied, newWorks: ready };
       };
-      restart = async ({ authSecret } = {}) => {
+      restart = async ({ authSecret, scheduling = schedule } = {}) => {
+        schedule = scheduling;
         maintenance = true;
         runtime.close();
         runtime = compose(authSecret);
@@ -317,6 +331,7 @@ export async function openProductRuntime(kind, options = {}) {
         while (pending.size) await Promise.all(pending);
       };
       let worker = createCloudflareWorker({
+        clock: options.clock,
         config,
         logger: options.logger ?? { log() {} },
         operationalLogger: options.operationalLogger ?? { error() {} },
@@ -324,6 +339,7 @@ export async function openProductRuntime(kind, options = {}) {
         postCommitBuildDelayMs: 0,
       });
       let env = {
+        ...scheduleSettings(),
         DB: options.instrumentD1 ? options.instrumentD1(local.database) : local.database,
         MEDIA: local.bucket,
         ...(options.publicationQueue && { PUBLICATION_QUEUE: options.publicationQueue }),
@@ -341,19 +357,22 @@ export async function openProductRuntime(kind, options = {}) {
       };
       if (options.authSecret) env.LACE_AUTH_SECRET = options.authSecret;
       runtime = worker.runtime(env);
+      runMinute = () => worker.scheduled({ cron: "* * * * *" }, env, ctx);
       deliverPublication = (message) => worker.queue({ messages: [message] }, env, ctx);
       const recompose = () => {
         worker = createCloudflareWorker({
+          clock: options.clock,
           config,
           logger: options.logger ?? { log() {} },
           operationalLogger: options.operationalLogger ?? { error() {} },
           buildTrigger: () => buildTrigger,
           postCommitBuildDelayMs: 0,
         });
-        env = { ...env, DB: local.database, MEDIA: local.bucket };
+        env = { ...env, ...scheduleSettings(), DB: local.database, MEDIA: local.bucket };
         runtime = worker.runtime(env);
       };
-      restart = async ({ authSecret } = {}) => {
+      restart = async ({ authSecret, scheduling = schedule } = {}) => {
+        schedule = scheduling;
         maintenance = true;
         await dispatchPending();
         if (authSecret) env.LACE_AUTH_SECRET = authSecret;
@@ -471,6 +490,7 @@ export async function openProductRuntime(kind, options = {}) {
       restart,
       rotateStorageCredentials,
       deliverPublication,
+      runMinute,
       call,
       cookies,
       login,

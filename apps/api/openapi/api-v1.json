@@ -319,6 +319,7 @@
                   "BACKUP_STATE_CHANGED",
                   "BACKUP_UNAVAILABLE",
                   "PUBLICATION_GROUP_UNAVAILABLE",
+                  "PUBLICATION_SCHEDULE_UNAVAILABLE",
                   "BUILD_EXPORT_VERSION_CHANGED",
                   "CONFLICT",
                   "CONTENT_INVALID_STATE",
@@ -6007,6 +6008,1241 @@
           }
         ],
         "summary": "Create a preview of the specified saved revision",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/entries/{entryId}/publication-schedule": {
+      "delete": {
+        "description": "Requires content:publish and the pending schedule version. Available during an intake pause.",
+        "operationId": "deleteApiV1AdminEntriesByEntryIdPublicationSchedule",
+        "parameters": [
+          {
+            "description": "Reuse only for the same operation and inputs on this entry by this publisher.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "pattern": "^[\\x21-\\x7e]{1,255}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedVersion": {
+                    "pattern": "\\S",
+                    "type": "string"
+                  }
+                },
+                "required": ["expectedVersion"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "intakeEnabled": {
+                          "type": "boolean"
+                        },
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "type": "null"
+                        },
+                        "version": {
+                          "type": "null"
+                        }
+                      },
+                      "required": ["now", "intakeEnabled", "version", "schedule"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "intakeEnabled": {
+                          "type": "boolean"
+                        },
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "pending"
+                                }
+                              },
+                              "required": ["scheduleId", "scheduler", "requestedAt", "state"],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "published"
+                                },
+                                "targetVersion": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "revision",
+                                "targetVersion"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "current"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "revision"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "enum": ["manual", "published", "unpublished", "trashed"],
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "cancelled"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "reason"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "enum": [
+                                    "authority_lost",
+                                    "invalid_draft",
+                                    "route_conflict",
+                                    "dependency_unavailable",
+                                    "attempts_exhausted"
+                                  ],
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "failed"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "reason"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "pattern": "\\S",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["now", "intakeEnabled", "version", "schedule"],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Committed entry schedule or latest outcome and intake availability"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Stale schedule or draft, or conflicting command key"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Cancel a pending publication",
+        "tags": ["admin"]
+      },
+      "get": {
+        "description": "Requires content:read. An active unscheduled entry has null schedule and version.",
+        "operationId": "getApiV1AdminEntriesByEntryIdPublicationSchedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "intakeEnabled": {
+                          "type": "boolean"
+                        },
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "type": "null"
+                        },
+                        "version": {
+                          "type": "null"
+                        }
+                      },
+                      "required": ["now", "intakeEnabled", "version", "schedule"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "intakeEnabled": {
+                          "type": "boolean"
+                        },
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "pending"
+                                }
+                              },
+                              "required": ["scheduleId", "scheduler", "requestedAt", "state"],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "published"
+                                },
+                                "targetVersion": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "revision",
+                                "targetVersion"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "current"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "revision"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "enum": ["manual", "published", "unpublished", "trashed"],
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "cancelled"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "reason"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "enum": [
+                                    "authority_lost",
+                                    "invalid_draft",
+                                    "route_conflict",
+                                    "dependency_unavailable",
+                                    "attempts_exhausted"
+                                  ],
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "failed"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "reason"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "pattern": "\\S",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["now", "intakeEnabled", "version", "schedule"],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Committed entry schedule or latest outcome and intake availability"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Read an entry's publication schedule",
+        "tags": ["admin"]
+      },
+      "put": {
+        "description": "Requires content:publish. Supply expectedRevision or a matching strong If-Match, and the observed schedule version (null for creation). Confirm later saves with acknowledgeLatest=true. New intake requires a future UTC instant.",
+        "operationId": "putApiV1AdminEntriesByEntryIdPublicationSchedule",
+        "parameters": [
+          {
+            "description": "Reuse only for the same operation and inputs on this entry by this publisher.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "pattern": "^[\\x21-\\x7e]{1,255}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Strong positive draft revision. Required when expectedRevision is absent. Both must agree.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "pattern": "^\"0*[1-9][0-9]*\"$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "acknowledgeLatest": {
+                    "type": "boolean"
+                  },
+                  "expectedRevision": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "expectedVersion": {
+                    "anyOf": [
+                      {
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requestedAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": ["expectedVersion", "requestedAt", "acknowledgeLatest"],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "intakeEnabled": {
+                          "type": "boolean"
+                        },
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "type": "null"
+                        },
+                        "version": {
+                          "type": "null"
+                        }
+                      },
+                      "required": ["now", "intakeEnabled", "version", "schedule"],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "intakeEnabled": {
+                          "type": "boolean"
+                        },
+                        "now": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "schedule": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "pending"
+                                }
+                              },
+                              "required": ["scheduleId", "scheduler", "requestedAt", "state"],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "published"
+                                },
+                                "targetVersion": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "revision",
+                                "targetVersion"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "current"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "revision"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "enum": ["manual", "published", "unpublished", "trashed"],
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "cancelled"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "reason"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "completedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "enum": [
+                                    "authority_lost",
+                                    "invalid_draft",
+                                    "route_conflict",
+                                    "dependency_unavailable",
+                                    "attempts_exhausted"
+                                  ],
+                                  "type": "string"
+                                },
+                                "requestedAt": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "scheduleId": {
+                                  "maxLength": 255,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "scheduler": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "displayName": {
+                                      "maxLength": 320,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 255,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["displayName", "id"],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "failed"
+                                }
+                              },
+                              "required": [
+                                "scheduleId",
+                                "scheduler",
+                                "requestedAt",
+                                "completedAt",
+                                "state",
+                                "reason"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "pattern": "\\S",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["now", "intakeEnabled", "version", "schedule"],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Committed entry schedule or latest outcome and intake availability"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The requested resource was not found (NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Stale schedule or draft, or conflicting command key"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Publication scheduling intake is paused"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Schedule or replace publication of the latest saved draft",
         "tags": ["admin"]
       }
     },
@@ -12109,6 +13345,405 @@
           }
         ],
         "summary": "Read bulk publication availability and selection limit",
+        "tags": ["admin"]
+      }
+    },
+    "/api/v1/admin/publication-schedules": {
+      "get": {
+        "description": "Requires content:read. Pending by requested time ascending, results by completion time descending. Invalid or stale continuations return 422. Restart without after.",
+        "operationId": "getApiV1AdminPublicationSchedules",
+        "parameters": [
+          {
+            "description": "Opaque continuation from the preceding page of this list.",
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": "50",
+              "pattern": "^(?:[1-9]|[1-9][0-9]|100)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "schema": {
+              "default": "pending",
+              "enum": ["pending", "results"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "intakeEnabled": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "entryId": {
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "modelKey": {
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "modelLabel": {
+                            "type": "string"
+                          },
+                          "schedule": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "requestedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "scheduleId": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "scheduler": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "displayName": {
+                                        "maxLength": 320,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "id": {
+                                        "maxLength": 255,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["displayName", "id"],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "pending"
+                                  }
+                                },
+                                "required": ["scheduleId", "scheduler", "requestedAt", "state"],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "completedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "requestedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "scheduleId": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "scheduler": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "displayName": {
+                                        "maxLength": 320,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "id": {
+                                        "maxLength": 255,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["displayName", "id"],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "published"
+                                  },
+                                  "targetVersion": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "scheduleId",
+                                  "scheduler",
+                                  "requestedAt",
+                                  "completedAt",
+                                  "state",
+                                  "revision",
+                                  "targetVersion"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "completedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "requestedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "scheduleId": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "scheduler": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "displayName": {
+                                        "maxLength": 320,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "id": {
+                                        "maxLength": 255,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["displayName", "id"],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "current"
+                                  }
+                                },
+                                "required": [
+                                  "scheduleId",
+                                  "scheduler",
+                                  "requestedAt",
+                                  "completedAt",
+                                  "state",
+                                  "revision"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "completedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "enum": ["manual", "published", "unpublished", "trashed"],
+                                    "type": "string"
+                                  },
+                                  "requestedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "scheduleId": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "scheduler": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "displayName": {
+                                        "maxLength": 320,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "id": {
+                                        "maxLength": 255,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["displayName", "id"],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "cancelled"
+                                  }
+                                },
+                                "required": [
+                                  "scheduleId",
+                                  "scheduler",
+                                  "requestedAt",
+                                  "completedAt",
+                                  "state",
+                                  "reason"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "completedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "enum": [
+                                      "authority_lost",
+                                      "invalid_draft",
+                                      "route_conflict",
+                                      "dependency_unavailable",
+                                      "attempts_exhausted"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  "requestedAt": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "scheduleId": {
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "scheduler": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "displayName": {
+                                        "maxLength": 320,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "id": {
+                                        "maxLength": 255,
+                                        "minLength": 1,
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["displayName", "id"],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "failed"
+                                  }
+                                },
+                                "required": [
+                                  "scheduleId",
+                                  "scheduler",
+                                  "requestedAt",
+                                  "completedAt",
+                                  "state",
+                                  "reason"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "version": {
+                            "pattern": "\\S",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entryId",
+                          "title",
+                          "modelKey",
+                          "modelLabel",
+                          "version",
+                          "schedule"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "now": {
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["now", "intakeEnabled", "items"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Schedule page"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required (AUTHENTICATION_REQUIRED)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission denied (AUTHORIZATION_DENIED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request did not satisfy the API contract (VALIDATION_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "List pending publications or latest results",
         "tags": ["admin"]
       }
     },

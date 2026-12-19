@@ -63,7 +63,10 @@ import type {
 import type { PublicationIdempotencyKey } from "../shared/brands.js";
 import { contentModelRoute } from "../shared/model-route.js";
 import { siteBuildEvent } from "../ports/outbox.js";
-import { validateDraft } from "./draft-validation.js";
+import type { ScheduleCandidate } from "../ports/schedule-commands.js";
+import { ContentValidationError } from "@lacecms/content";
+import { requireSessionActor } from "../shared/permissions.js";
+import { UnavailableDraftMediaError, validateDraft } from "./draft-validation.js";
 import {
   entryReferenceCandidate,
   publishedProjection,
@@ -379,6 +382,53 @@ export class ContentUseCases {
     authorizeContentOperation(input.actor, "publish");
     const entry = await this.entry(input.entryId);
     const model = this.model(entry.model.key);
+    return this.prepareSavedPublication(input, entry, model);
+  }
+
+  /** Keep the observed candidate even when validation rejects it. */
+  public async prepareScheduledPublication(
+    actor: Actor,
+    entryId: ContentEntryId,
+    expectedRevision?: number,
+  ): Promise<ScheduleCandidate> {
+    requireSessionActor(actor, "content:publish");
+    const entry = await this.entry(entryId);
+    const model = this.model(entry.model.key);
+    const observed = {
+      draftId: entry.draft.id,
+      revision: entry.draft.revision,
+      modelKey: entry.model.key,
+      structureHash: model.structureHash,
+      projectionHash: model.projectionHash,
+    };
+    if (expectedRevision !== undefined && expectedRevision !== observed.revision)
+      return { kind: "conflict", observed };
+    try {
+      const prepared = await this.prepareSavedPublication(
+        { actor, entryId, expectedRevision: observed.revision },
+        entry,
+        model,
+      );
+      return { kind: "ready", observed, prepared };
+    } catch (error) {
+      if (!(error instanceof ContentValidationError || error instanceof DomainError)) throw error;
+      const dependency =
+        error instanceof UnavailableDraftMediaError ||
+        (error instanceof ContentValidationError &&
+          error.issues.some((issue) => issue.code.startsWith("internal_link_")));
+      return {
+        kind: "invalid",
+        observed,
+        reason: dependency ? "dependency_unavailable" : "invalid_draft",
+      };
+    }
+  }
+
+  private async prepareSavedPublication(
+    input: PublishContentEntryUseCaseInput,
+    entry: ContentEntry,
+    model: NormalizedContentModel,
+  ): Promise<import("../ports/publication-groups.js").PreparedPublication> {
     const draft = await validateDraft(this.dependencies, entry.draft, model, "publish", entry.id);
     contentPublicPath(entry.model, draft.slug);
     const projected = publishedProjection(this.dependencies, this.visibilityOwners, model, draft);

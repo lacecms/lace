@@ -1,4 +1,5 @@
 import { invalidatePreviews } from "../write-plan/preview-invalidation.js";
+import { cancelPendingSchedule } from "./schedule-cancellation.js";
 import { activeEntrySql, trashSessionAuthority } from "../shared/entry-membership.js";
 import {
   decodeLinkImpactReceipt,
@@ -310,6 +311,7 @@ export function unpublishWritePlan(
         },
         publicStateIncrementStatement(g, input.unpublishedAt),
         ...publicationBuildStatements(input.events, eventIds, g),
+        cancelPendingSchedule(input.entryId, "unpublished", input.unpublishedAt, g),
       ];
       if (idem !== undefined) {
         const expired = deleteExpiredIdempotencyRecordStatement(
@@ -426,6 +428,7 @@ export function moveTrashStatements(
       params: g.params,
       expectedChanges: 1,
     },
+    cancelPendingSchedule(input.entryId, "trashed", input.deletedAt, g),
     {
       checkpoint: "delete.entry",
       sql: `update content_entries set published_snapshot_id=null, deleted_at=?, deleted_by=?,

@@ -674,3 +674,30 @@ test("Node server start runs operations maintenance and purges expired idempoten
     await harness.close();
   }
 });
+
+test("only development polls after startup checks and waits for active work before SQLite close", async () => {
+  const h = await openNodeTestRuntime(platform, {
+    config: await loadProjectConfig(),
+    settings: { LACE_SCHEDULE_PROCESSING_ENABLED: "true" },
+  });
+  const settings = { ...h.settings, port: 0 };
+  const ready = Promise.withResolvers<void>();
+  const active = Promise.withResolvers<"skipped">();
+  const pollPublicationSchedule = vi.fn(() => active.promise);
+  const runtime = { ...h.runtime, verifyStorage: () => ready.promise, pollPublicationSchedule };
+  const starting = startNodeServer({ developmentGateway: true, runtime, settings });
+  expect(pollPublicationSchedule).not.toHaveBeenCalled();
+  ready.resolve();
+  const server = await starting;
+  expect(pollPublicationSchedule).toHaveBeenCalledTimes(1);
+  const closed = vi.fn();
+  const stopping = server.close().then(closed);
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(closed).not.toHaveBeenCalled();
+  expect(runtime.database.connection.open).toBe(true);
+  active.resolve("skipped");
+  await stopping;
+  const api = await startNodeServer({ dispatchMediaDeletions: false, runtime, settings });
+  await api.close();
+  expect(pollPublicationSchedule).toHaveBeenCalledTimes(1);
+});

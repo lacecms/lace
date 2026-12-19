@@ -2,7 +2,7 @@
 title: Import content
 description: Load pages, posts and images from another site with lace import.
 kind: guide
-verifiedAgainst: 1.2.0
+verifiedAgainst: 1.2.2
 ---
 
 `lace import` loads a portable **import package** into a running Lace installation: a directory with `lace-import.json` and the image files it names. Use it to move an existing site, or to load content that a script produced. The command talks to your installation's admin API, so it works the same against the Node runtime and a Cloudflare Worker, and every write goes through the same validation as the admin.
@@ -14,6 +14,13 @@ Import creates and updates drafts, uploads images and can publish. It never dele
 - Run the command from your generated project root, where `lace.config.ts` lives. The package is checked against those models, and the server must run the same models and versions (run configuration sync first).
 - Use the same Lace release for the CLI and the server.
 - Start the API: `http://127.0.0.1:3000` for the Node runtime by default, or `http://127.0.0.1:8787` for the local Worker (`pnpm cf:dev`). Remote installations need HTTPS.
+
+Before importing into existing entries, check [Library → Schedule](../#check-the-whole-sites-schedule).
+An import token cannot read or manage appointments. A draft-only import
+leaves an appointment active. The imported draft can go live at execution,
+even if the import completed after the requested time during a delay.
+Unsaved browser edits stay private. A successful immediate publication with
+`--publish` cancels pending publication for that entry.
 
 ## Import a package
 

@@ -5,6 +5,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import {
+  appointment,
   draftEntry,
   models,
   renderRoute,
@@ -227,11 +228,76 @@ test.each([
   },
 );
 
+const completedSchedule = {
+  ...appointment,
+  version: "completed",
+  schedule: {
+    ...appointment.schedule,
+    state: "published" as const,
+    revision: 5,
+    targetVersion: 17,
+    completedAt: appointment.schedule.requestedAt,
+  },
+};
+const scheduleKey = adminQueryKeys.publicationSchedule(initial.id, "editor-1");
+async function refreshSchedule(queryClient: QueryClient) {
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: scheduleKey });
+  });
+}
+
+test.each([4, 5])(
+  "a new receipt reads the actual live state and adopts a clean revision %i only once",
+  async (revision) => {
+    const server = revisionedEntry();
+    const latest = {
+      ...initial,
+      draft: {
+        ...initial.draft,
+        revision,
+        title: revision === 4 ? initial.draft.title : "External",
+      },
+      published: { ...initial.draft, state: "published" as const, revision },
+    };
+    server.loadEntry.mockResolvedValueOnce(initial).mockResolvedValue(latest);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const list = adminQueryKeys.entryList("posts", {});
+    queryClient.setQueryData(list, {});
+    renderRoute(
+      "/content/posts/entry-1",
+      staticSessionSource({ id: "editor-1", role: "editor" }),
+      server.client({
+        loadPublicationSchedule: vi
+          .fn()
+          .mockResolvedValueOnce(appointment)
+          .mockResolvedValue({
+            ...completedSchedule,
+            schedule: { ...completedSchedule.schedule, revision },
+          }),
+      }),
+      { queryClient },
+    );
+    await screen.findByText("Scheduled");
+    await refreshSchedule(queryClient);
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Publication status" })).toHaveTextContent(
+        "LiveRevision " + revision,
+      ),
+    );
+    expect(screen.getByLabelText("Title")).toHaveValue(latest.draft.title);
+    expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true);
+    await refreshSchedule(queryClient);
+    expect(server.loadEntry).toHaveBeenCalledTimes(2);
+    expect(server.saveDraft).not.toHaveBeenCalled();
+  },
+);
+
 test("unfinished numeric input in a block survives refresh and a failed read", async () => {
   const user = userEvent.setup();
   const writeText = vi.spyOn(navigator.clipboard, "writeText");
   const newer = {
     ...blockEntry,
+    published: { ...blockEntry.draft, state: "published" as const, revision: 5 },
     draft: { ...blockEntry.draft, revision: 5, title: "Updated elsewhere" },
   };
   const loadEntry = vi
@@ -249,6 +315,10 @@ test("unfinished numeric input in a block survives refresh and a failed read", a
         items: [blockModel],
         listQueryLimits: { maxSearchLength: 200, maxLikePatternBytes: null },
       }),
+      loadPublicationSchedule: vi
+        .fn()
+        .mockResolvedValueOnce(appointment)
+        .mockResolvedValue(completedSchedule),
       loadEntry,
       saveDraft,
     }),
@@ -259,8 +329,16 @@ test("unfinished numeric input in a block survives refresh and a failed read", a
   expect(input).toHaveAccessibleDescription("Enter a value or remove this item.");
   expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
 
-  await returnFocus();
+  await refreshSchedule(queryClient);
   await waitFor(() => expect(queryClient.getQueryData(entryKey)).toEqual(newer));
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "Publication status" })).toHaveTextContent(
+      "LiveRevision 5",
+    ),
+  );
+  expect(screen.getByRole("region", { name: "Publication status" })).toHaveTextContent(
+    "DraftRevision 4",
+  );
   expect(screen.getByRole("spinbutton", { name: "Numbers item 1" })).toBe(input);
   expect(input).toHaveValue(null);
   expect(input).toHaveAccessibleDescription("Enter a value or remove this item.");

@@ -117,6 +117,43 @@ Every account endpoint acts on the signed-in user and needs a session of any rol
 | POST   | `/api/v1/admin/reference-targets/resolve`          | Resolve the publication status of up to 200 distinct selected IDs.                                                   | Browser session with `content:read`                                 |
 | GET    | `/api/v1/admin/entries/{entryId}/reference-impact` | Find direct sources and exact reference locations before delete or unpublish.                                        | Browser session with `content:read`                                 |
 
+### Publication schedules
+
+| Method | Path                                                   | Purpose                                                                          | Session permission |
+| ------ | ------------------------------------------------------ | -------------------------------------------------------------------------------- | ------------------ |
+| GET    | `/api/v1/admin/entries/{entryId}/publication-schedule` | Read server time, intake availability, version and appointment or latest result. | `content:read`     |
+| PUT    | `/api/v1/admin/entries/{entryId}/publication-schedule` | Create or replace an appointment for the latest saved draft.                     | `content:publish`  |
+| DELETE | `/api/v1/admin/entries/{entryId}/publication-schedule` | Cancel a pending appointment and return the cancellation result.                 | `content:publish`  |
+| GET    | `/api/v1/admin/publication-schedules`                  | Page through pending appointments or latest results for active entries.          | `content:read`     |
+
+These operations require a browser session and return `Cache-Control: no-store`. Changes must come from a trusted origin. Intake defaults to closed. Opening it requires both `LACE_SCHEDULE_PROCESSING_ENABLED=true` and `LACE_SCHEDULE_INTAKE_ENABLED=true` with a [configured executor](../../operations/#enable-scheduled-publication). Availability reports configuration. Check actual progress separately. When `intakeEnabled` is false, a new PUT returns `503 PUBLICATION_SCHEDULE_UNAVAILABLE`. You can still read, cancel, retry an accepted command or publish immediately.
+
+Read the entry schedule first. An active entry without an appointment or result has `version: null` and `schedule: null`. A missing or trashed entry returns 404. Any publisher can replace another publisher's appointment. The last scheduler authorizes execution.
+
+- For PUT, send the observed `version` as `expectedVersion` in JSON, including explicit null for creation. Send the reviewed draft's positive `expectedRevision` or its strong quoted `If-Match` tag. The two must agree if both are present. Schedule changes leave the draft ETag unchanged.
+- Choose `requestedAt` after server `now` in UTC with milliseconds, for example `2030-03-01T10:00:00.000Z`. Set `acknowledgeLatest` to true only after confirming that execution will use the latest saved draft. This includes later saves by other writers, even after the requested time if execution is delayed. Unsaved edits stay private.
+- For DELETE, send only `expectedVersion` in JSON with the pending version. Cancellation cannot undo a publication.
+- Send a fresh `Idempotency-Key` header of 1–255 visible ASCII characters with each command. After a lost response, repeat the same command with the same key as the same user. The latest accepted command returns current state, even after execution. On 409, reload and review the winner before submitting a new command. Invalid input returns 422.
+
+Successful requests return 200. A `published` result identifies the actual revision, completion time and target public version. Deployment can finish later. A `current` result needs no build. A `failed` or `cancelled` result includes a reason. Scheduling again replaces the previous result.
+
+Use `view=pending` (default) for earliest requested time first or `view=results` for latest completion first. Schedule IDs break ties in the same direction. Set `limit` to 1–100 (default 50). Pass `nextCursor` as `after` in the same view until it is omitted. If a changed boundary or invalid cursor returns 422 at `/after`, restart without `after`.
+
+Each list page returns server `now`, `intakeEnabled`, `items` and an optional
+`nextCursor`. Compare `requestedAt` with `now` to identify pending work that
+has reached its deadline. Only a terminal state confirms completion. Each row
+includes `entryId`, the current saved `title`, `modelKey`, `modelLabel`, the
+opaque `version` and a `schedule` with the scheduler and requested time.
+Use the result's `revision` for the published or already-current draft.
+Only `published` has a `targetVersion`. The current title can change without
+changing that receipt.
+
+A fresh traversal returns at most one row per active entry across the two
+views for a fixed state. Appointments can change between requests. The
+[Admin overview](../../editing-content/#check-the-whole-sites-schedule)
+refreshes from page one and keeps cursors out of bookmarks. Import, build and
+MCP credentials cannot access either view.
+
 ### Entry Trash
 
 **Client compatibility.** For [Trash-enabled builds](../../operations/#enable-entry-trash), accept `content:purge` in strict session permission

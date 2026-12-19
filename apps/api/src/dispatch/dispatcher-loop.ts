@@ -35,3 +35,28 @@ export function startDispatchLoop(input: {
     },
   };
 }
+
+/** Give appointments an independent timer and cancel selection before draining either loop. */
+export function startMaintenance(
+  input: Parameters<typeof startDispatchLoop>[0],
+  poll?: (signal: AbortSignal) => Promise<unknown>,
+): DispatchLoop {
+  const controller = new AbortController();
+  const maintenance = startDispatchLoop(input);
+  const schedules =
+    poll &&
+    startDispatchLoop({
+      duties: [
+        async () => {
+          await poll(controller.signal);
+        },
+      ],
+      onError: () => console.error("Lace publication schedule poll failed."),
+    });
+  return {
+    async close() {
+      controller.abort();
+      await Promise.all([maintenance.close(), schedules?.close()]);
+    },
+  };
+}

@@ -175,6 +175,9 @@ export function useDraftEditor(
         return;
       }
       if (dirty || conflict) {
+        // Keep the draft and its save precondition. Publication may have
+        // advanced independently while this writer was editing.
+        updatePublication(entry);
         setConflict(true);
         return;
       }

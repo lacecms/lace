@@ -4,6 +4,8 @@ import {
   ContentLinkUseCases,
   ContentReferenceUseCases,
   EntryTrashUseCases,
+  PublicationScheduleReads,
+  PublicationScheduleUseCases,
   routeLessModelKeys,
   ContentUseCases,
   MediaUseCases,
@@ -20,6 +22,8 @@ import type {
   OAuthConnectionPort,
   PublicContentReadPort,
   SecurityService,
+  ScheduleReaderPort,
+  ScheduleManagementPort,
   SensitiveRateLimiter,
   SettingsUseCases,
 } from "@lacecms/application";
@@ -55,7 +59,9 @@ export type LaceRepository = ContentInput["content"] &
   ConstructorParameters<typeof EntryTrashUseCases>[0]["trash"] &
   ConstructorParameters<typeof ContentLinkUseCases>[0] &
   ConstructorParameters<typeof ContentReferenceUseCases>[0] &
-  PublicContentReadPort;
+  PublicContentReadPort & {
+    readonly publicationSchedules: ScheduleReaderPort & ScheduleManagementPort;
+  };
 
 /** Structured operational failures (`component` plus closed reasons); never request data. */
 export interface OperationalLogger {
@@ -73,6 +79,8 @@ export interface LaceAuthBoundary extends AuthRouteHandler {
 export interface LaceServicesInput {
   readonly config: ServerConfig & { readonly runtime: ContentInput["config"] };
   readonly repository: LaceRepository;
+  /** Controlled deployments only. Neither production runtime enables intake in SP3. */
+  readonly scheduleIntakeEnabled?: () => boolean;
   readonly security: SecurityService;
   readonly storage: ObjectStorage;
   readonly imageInspector: ImageInspector;
@@ -168,6 +176,17 @@ export function composeLaceServices(input: LaceServicesInput): LaceServices {
     });
   const links = new ContentLinkUseCases(repository, routeLessModelKeys(input.config.content));
   const references = new ContentReferenceUseCases(repository);
+  const intake = input.scheduleIntakeEnabled ?? (() => false);
+  const schedules = {
+    reads: new PublicationScheduleReads(repository.publicationSchedules, clock, intake),
+    commands: new PublicationScheduleUseCases(
+      repository.publicationSchedules,
+      content,
+      clock,
+      input.ids,
+      intake,
+    ),
+  };
   const trash = new EntryTrashUseCases({
     activeEntries: repository,
     trash: repository,
@@ -226,6 +245,7 @@ export function composeLaceServices(input: LaceServicesInput): LaceServices {
     config: input.config,
     content,
     trash,
+    schedules,
     // Requests use their own `waitUntil` when they have one; this is the fallback.
     defer: (task) => {
       void task.catch(() => logger.error({ component: "deferred", reason: "task_failed" }));

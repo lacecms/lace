@@ -20,6 +20,7 @@ import { ErrorState } from "../../../shared/ui/ErrorState/index.js";
  * unsaved changes, confirming discards them locally without a request.
  */
 export function RevertEntryDialog({
+  scheduled = false,
   entryId,
   expectedRevision,
   onDiscardUnsaved,
@@ -30,6 +31,7 @@ export function RevertEntryDialog({
   savedChanges,
   unsavedChanges,
 }: {
+  readonly scheduled?: boolean;
   readonly entryId: string;
   readonly expectedRevision: number;
   readonly onDiscardUnsaved: () => void;
@@ -70,6 +72,8 @@ export function RevertEntryDialog({
           <DialogTitle>Revert to published?</DialogTitle>
           <DialogDescription>
             The draft is replaced with the published version. The public site does not change.
+            {scheduled &&
+              " The schedule stays active. The latest saved draft can be published automatically after you revert."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-1 text-sm">

@@ -56,6 +56,10 @@ export const adminQueryKeys = Object.freeze({
   invitations: ["admin", "invitations"] as const,
   /** The signed-in user's own sessions on the account screen. */
   accountSessions: ["admin", "account", "sessions"] as const,
+  publicationSchedules: (actorId: string, view: "pending" | "results") =>
+    ["admin", "publication-schedules", actorId, view] as const,
+  publicationSchedule: (entryId: string, actorId: string) =>
+    ["admin", "publication-schedule", entryId, actorId] as const,
   entry: (entryId: string) => ["admin", "entry", entryId] as const,
   trash: ["admin", "trash"] as const,
   trashCount: (actor: string) => [...adminQueryKeys.trash, actor, "count"] as const,

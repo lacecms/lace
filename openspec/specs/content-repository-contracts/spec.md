@@ -646,3 +646,115 @@ The production SQLite and D1 repositories SHALL assemble ordinary public reads f
 - **WHEN** the same small published item is read with a small draft and again after draft-only fields and block data have grown substantially in size and row count
 - **THEN** both reads return the same public representation, and increasing the draft contributes zero draft payload rows or bytes to the data fetched from SQL
 - **AND** verification records SQL result row counts and payload bytes for both reads on SQLite and local D1, together with D1's reported rows read
+
+### Requirement: Schedule storage is conditional and isolated on both databases
+
+Shared repository fixtures SHALL verify the same behavior on Node SQLite and local D1. A pending write SHALL require an active entry and either expected absence for creation or the current schedule version for replacement. A stale writer SHALL receive a typed conflict without overwriting the winner. Schedule writes SHALL leave drafts, public snapshots, previews, routes, public version, exports and outbox work unchanged. Entry removal SHALL cascade to the schedule on physical deletion.
+
+#### Scenario: Two writers observe the same state
+- **WHEN** independent writers race to create the first appointment or replace the same version
+- **THEN** exactly one succeeds and the other observes a conflict with no partial changes to the winning record
+
+#### Scenario: An inactive entry is targeted
+- **WHEN** storage receives a pending write for a missing or retained entry
+- **THEN** it refuses the write and ordinary schedule lookup exposes no appointment for that entry
+
+#### Scenario: A schedule is stored for an entry with live output
+- **WHEN** a pending record is created and replaced for a published entry with an active preview
+- **THEN** its draft, preview, publication, route if any, export, public version and outbox match their original values
+
+#### Scenario: An entry is removed permanently
+- **WHEN** physical deletion removes an entry with an appointment or result
+- **THEN** no schedule row remains for that entry and unrelated records are preserved
+
+### Requirement: Schedule discovery is indexed, bounded and read-only
+
+Both repositories SHALL return bounded, deterministic candidate sets for processing and notification using the respective eligibility time and appointment identity. Discovery SHALL exclude inactive entries, terminal rows, future appointments, work before its selected eligibility time and unexpired leases. Eligible timestamps SHALL be inclusive. Discovery SHALL NOT advance attempts, claim work or mutate notification state. Shared fixtures SHALL verify indexed selection and migration repeatability.
+
+#### Scenario: The due set exceeds the requested limit
+- **WHEN** several eligible rows share the cutoff instant and other rows are ineligible
+- **THEN** repeated reads with the same cutoff and limit return the same bounded identities in stable order without changing any record
+
+#### Scenario: A lease expires
+- **WHEN** an otherwise eligible appointment reaches its lease deadline
+- **THEN** it becomes discoverable again without a write or an extra attempt
+
+#### Scenario: Migration runs twice
+- **WHEN** the forward migration chain runs again after schedule fixtures have been stored
+- **THEN** no further steps are applied and the stored rows and indexed lookups remain intact
+
+### Requirement: Competing schedule transitions have identical durable effects on both stores
+
+Shared fixtures SHALL exercise management, claims, settlement and lifecycle effects on migrated Node SQLite and local D1 using a controlled clock, independent writers and fresh reads. They SHALL verify same-unit guards for appointment, lease, active membership, authority, draft and relevant configuration, including concurrent changes after validation. A guard miss SHALL preserve the winner and produce no spurious build signal. Metadata transitions alone SHALL preserve draft, public output, exports, previews, routes, public version and outbox.
+
+#### Scenario: Configuration changes after preparation
+- **WHEN** a writer synchronizes a different model structure or projection before the prepared scheduled publication commits
+- **THEN** neither store admits stale projected data and a remaining attempt validates against current configuration
+
+#### Scenario: A competing command wins during a claim
+- **WHEN** cancellation, replacement or a new lease generation wins before the old holder submits success, failure or retry
+- **THEN** each stale operation leaves the winning record, content and work unchanged on a fresh read
+
+### Requirement: Schedule outcomes survive rollback and ambiguous delivery
+
+Both stores SHALL roll back all dependent writes on a late statement failure. Fixtures SHALL verify actual durable state after rollback, retry and loss of acknowledgement, including build coalescing and receipt stability. Only newly committed build work SHALL signal post-commit dispatch.
+
+#### Scenario: The receipt statement fails
+- **WHEN** recording the scheduled success fails after writing the snapshot, projections, preview invalidation, version and build work
+- **THEN** the previous snapshot, references, route, previews, public version and outbox are intact, the claim has no success receipt and no dispatch is reported
+- **AND** a later eligible attempt can complete exactly once
+
+#### Scenario: A successful commit is reported as uncertain
+- **WHEN** the processor loses acknowledgement after a routed or route-less publication commits and delivery repeats
+- **THEN** a fresh reader finds the original revision, completion time and target version, one public version increment and one logical build request even when coalesced
+- **AND** no retry, additional dispatch signal or second publication occurs
+
+#### Scenario: A move fails after cancellation
+- **WHEN** the last write of a standalone or grouped Trash move fails after cancelling pending work for a draft-only or published entry
+- **THEN** membership, revision, appointment, previews, public state, build work and any member result roll back together
+
+### Requirement: Schedule reads project active membership and attribution consistently
+
+SQLite and D1 SHALL distinguish active unscheduled entries from inactive or missing targets in a single committed entry read. Each schedule page SHALL observe one committed state across active membership, schedule, saved draft title, model and scheduler profile. Shared fixtures SHALL verify that missing profiles retain rows, inactive entries are excluded before paging and reads leave all schedule and content state unchanged.
+
+#### Scenario: A retained entry falls within the first page
+- **WHEN** a retained entry sorts between two active results and a reader requests two rows
+- **THEN** both stores return the two active entries with their saved titles and model labels and hide the retained result on direct lookup
+
+#### Scenario: A cancellation changes attribution only for the command
+- **WHEN** B cancels A's appointment and a reader reloads the entry and results
+- **THEN** both stores project A as scheduler and the same cancellation version and completion time
+
+### Requirement: Schedule pages have indexed and verifiable boundaries
+
+Both repositories SHALL use bounded indexed keyset reads ordered by `(requestedAt, scheduleId)` ascending for pending and `(completedAt, scheduleId)` descending for results. Continuations SHALL start strictly after the last returned tuple in the selected order. A continuation SHALL be invalid if its boundary no longer identifies an active row with the same view, time and schedule ID in the page read. The page SHALL distinguish an invalid boundary from a valid empty tail. Shared fixtures SHALL cover tie ordering and changes between reads without assuming a snapshot across requests.
+
+#### Scenario: Times tie across pages
+- **WHEN** IDs A, B and C share the view's time and a client fetches one row followed by two
+- **THEN** pending yields A then B and C, results yield C then B and A, and neither traversal returns a duplicate or a final continuation
+
+#### Scenario: A boundary leaves the view
+- **WHEN** a pending boundary completes, a result is replaced at the same time with a new identity, or a boundary entry moves to Trash before continuation
+- **THEN** both stores reject the stale continuation without silently restarting or returning a partial page
+
+#### Scenario: Only later rows disappear
+- **WHEN** the boundary is still valid but every row after it leaves the view
+- **THEN** the continuation yields an empty page without another cursor
+
+### Requirement: Notification rotation is atomic and independent of processing
+
+SQLite and D1 SHALL offer a separate single indexed statement that reserves at most four active pending appointments ordered by notification time then schedule ID. Requested, processing and notification times SHALL all be at or before the cutoff and a live lease SHALL exclude the row. The operation SHALL return only reserved identities and advance only their notification times to the cutoff plus 60 seconds. Existing discovery reads SHALL remain side-effect free.
+
+#### Scenario: More than four appointments are due
+- **WHEN** five eligible appointments share a notification deadline and concurrent reservations use the same cutoff
+- **THEN** one reserves the first four identities and the other can reserve only the fifth
+- **AND** the first four cannot be reserved again before the new deadline, but each remains immediately claimable
+
+#### Scenario: Ineligible work shares the index
+- **WHEN** future, deferred, actively leased, inactive or terminal rows coexist with due pending rows
+- **THEN** only eligible rows rotate, including a due row whose lease expires exactly at the cutoff
+- **AND** a pending fifth attempt with an expired lease remains discoverable for exhaustion
+
+#### Scenario: Reservation precedes a competing command
+- **WHEN** a publisher cancels or replaces a reserved appointment using its previously observed version
+- **THEN** reservation has changed no version, command, attempt, lease, processing time or public state and the old notification cannot act on a successor

@@ -118,7 +118,7 @@ test("groups configured pages, collections with counts, library, and admin items
     within(library)
       .getAllByRole("link")
       .map((link) => link.getAttribute("href")),
-  ).toEqual(["/media", "/trash", "/builds"]);
+  ).toEqual(["/media", "/trash", "/builds", "/schedule"]);
   const admin = screen.getByRole("list", { name: "Admin" });
   expect(
     within(admin)

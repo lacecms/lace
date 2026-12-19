@@ -3,6 +3,7 @@ import { MEDIA_THUMBNAIL_PREFIX } from "@lacecms/application";
 import { createCloudflareWorker } from "./index.js";
 import { measureInvocation } from "./test-support/invocation-budget.js";
 import { countingD1 } from "./test-support/d1-test-harness.js";
+import { enabledSchedules, seedSchedules } from "./test-support/schedule-queue.js";
 import { createWorkerFixture } from "./test-support/worker-harness.js";
 
 const cleanups: Array<() => unknown> = [];
@@ -20,7 +21,7 @@ test.each([
 ])(
   "a mixed scheduled run stays within D1 budgets (invalid media: $hasInvalidMedia, queue: $queue, phase: $phase)",
   async ({ hasInvalidMedia, queue, phase }) => {
-    const send = vi.fn(async () => {});
+    const send = vi.fn(async (_body: object) => {});
     vi.stubGlobal("fetch", async (target: RequestInfo | URL) => {
       const url = String(target);
       if (url.includes("deploy_hooks"))
@@ -34,6 +35,7 @@ test.each([
     const fixture = await createWorkerFixture(createCloudflareWorker, cleanups, {
       buildTrigger: undefined,
       env: {
+        ...enabledSchedules,
         ...(queue && { PUBLICATION_QUEUE: { send } }),
         LACE_DEPLOY_HOOK_URL:
           "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/hook",
@@ -48,6 +50,7 @@ test.each([
     fixture.advance(fixedMinute - fixture.now());
     const now = fixture.now();
     if (queue) {
+      await seedSchedules(db, 5);
       await db.batch([
         db.prepare(`with recursive seq(i) as (values(1) union all select i+1 from seq where i<21)
           insert into publication_groups(id,actor_id,model_key,request_key,fingerprint,created_at,due_at,closed_at)
@@ -136,7 +139,10 @@ test.each([
     await measureInvocation("mixed cron phase " + phase, counted.stats, () =>
       fixture.worker.scheduled({}, { ...fixture.env, DB: observed }, fixture.ctx),
     );
-    expect(send).toHaveBeenCalledTimes(queue ? 4 : 0);
+    expect(send).toHaveBeenCalledTimes(queue ? 8 : 0);
+    if (queue) {
+      expect(send.mock.calls.filter((args) => "scheduleId" in args[0])).toHaveLength(4);
+    }
     if (queue)
       expect(
         await db

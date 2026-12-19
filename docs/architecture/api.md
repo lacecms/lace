@@ -154,6 +154,21 @@ Trash, media and media tags, site builds, the session summary, users, invitation
 settings status, build tokens, import tokens and the import-credential
 description.
 
+Publication schedules have separate session-only, no-store resources for
+one entry and for pending or completed work across active entries. Entry
+reads report server time and intake availability. The opaque schedule
+version protects replacement and cancellation independently of the draft
+ETag. A PUT also checks the reviewed draft revision and explicit latest-draft
+consent. Both writes require an actor- and entry-scoped idempotency key.
+Clients restart a list when its view-bound cursor becomes stale. Schedule
+metadata stays out of normal content representations and exports.
+
+Migration 0009 supplies the required storage. Intake requires both
+`LACE_SCHEDULE_PROCESSING_ENABLED` and `LACE_SCHEDULE_INTAKE_ENABLED` plus a
+configured executor. Pausing preserves reads, replay and cancellation.
+Reads, cancellation and authorized replay remain available during the pause.
+See the [API reference](../../apps/docs/src/content/docs/en/latest/reference/api.md#publication-schedules).
+
 Managed backup uses session-only `GET /api/v1/admin/backups/status` and
 `POST /api/v1/admin/backups`. A start uses an idempotency key and the last
 observed run as a precondition. The response acknowledges a durably accepted

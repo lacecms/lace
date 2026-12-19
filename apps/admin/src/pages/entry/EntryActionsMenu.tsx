@@ -31,6 +31,7 @@ type ConfirmedAction = "delete" | "revert" | "unpublish";
  * so focus can return to the menu button when the dialog is dismissed.
  */
 export function EntryActionsMenu({
+  scheduled = false,
   busy,
   canPublish,
   canWrite,
@@ -44,6 +45,7 @@ export function EntryActionsMenu({
   onUnpublished,
   unsavedChanges,
 }: {
+  readonly scheduled?: boolean;
   readonly busy: boolean;
   readonly canPublish: boolean;
   readonly canWrite: boolean;
@@ -77,6 +79,7 @@ export function EntryActionsMenu({
   const dialogState = (action: ConfirmedAction) => ({
     onOpenChange: (next: boolean) => setOpen(next ? action : undefined),
     open: open === action,
+    scheduled,
     returnFocus: trigger,
   });
   return (
