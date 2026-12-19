@@ -108,6 +108,22 @@ export function entryList(
   for (const item of items) totals[item.status] += 1;
   return { items: [...items], ...(nextCursor === undefined ? {} : { nextCursor }), totals };
 }
+export const noSchedule = {
+  now: "2027-01-01T10:00:00.000Z",
+  intakeEnabled: true,
+  schedule: null,
+  version: null,
+};
+export const appointment = {
+  ...noSchedule,
+  version: "opaque-1",
+  schedule: {
+    state: "pending" as const,
+    scheduler: { id: "private-user", displayName: "Sam Carter" },
+    scheduleId: "private-appointment",
+    requestedAt: "2027-01-02T12:00:00.000Z",
+  },
+};
 export const draftEntry = {
   draft: {
     blocks: [],
@@ -246,6 +262,18 @@ export function stubClient(overrides: Partial<AdminClient> = {}): AdminClient {
       build: null,
       items: [],
       counts: { pending: 0, moved: 0, restored: 0, purged: 0, skipped: 0, failed: 0 },
+    }),
+    loadPublicationSchedule: async () => noSchedule,
+    putPublicationSchedule: async () => appointment,
+    cancelPublicationSchedule: async () => ({
+      ...appointment,
+      version: "cancelled-2",
+      schedule: {
+        ...appointment.schedule,
+        state: "cancelled",
+        completedAt: noSchedule.now,
+        reason: "manual",
+      },
     }),
     loadEntry: async () => draftEntry,
     listEntries: async (modelKey) =>

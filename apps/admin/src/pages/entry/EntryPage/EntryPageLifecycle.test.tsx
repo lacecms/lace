@@ -3,6 +3,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import {
+  appointment,
+  noSchedule,
   draftEntry,
   entryList,
   renderRoute,
@@ -15,6 +17,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function scheduledClient(reason?: "published" | "unpublished") {
+  const cancelPublicationSchedule = vi.fn();
+  let reads = 0;
+  const loadPublicationSchedule = vi.fn<AdminClient["loadPublicationSchedule"]>(async (id) => {
+    if (id === "entry-copy") return noSchedule;
+    if (reason && ++reads > 1)
+      return {
+        ...appointment,
+        version: "next",
+        schedule: {
+          ...appointment.schedule,
+          state: "cancelled",
+          completedAt: appointment.now,
+          reason,
+        },
+      };
+    return appointment;
+  });
+  return { loadPublicationSchedule, cancelPublicationSchedule };
+}
 const admin = staticSessionSource({ id: "admin-1", role: "admin" });
 const editor = staticSessionSource({ id: "editor-1", role: "editor" });
 
@@ -153,18 +175,26 @@ test.each([4, 5])(
       },
       unpublication: "unpublished",
     }));
+    const scheduling = scheduledClient("unpublished");
     renderRoute(
       "/content/posts/entry-1",
       admin,
       client({
+        ...scheduling,
         listBuilds: async () => ({ items: [] }),
-        loadEntry: async () => publishedEntry,
+        loadEntry: async () =>
+          unpublishEntry.mock.calls.length
+            ? (await unpublishEntry.mock.results[0]!.value).entry
+            : publishedEntry,
         unpublishEntry,
       }),
     );
     await screen.findByRole("heading", { name: "Edit posts" });
     await typeTitle(user, "Unsaved title");
     await openEntryAction(user, "Unpublish");
+    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(
+      /cancels the scheduled publication/,
+    );
     await user.click(
       within(await screen.findByRole("dialog", { name: "Unpublish this entry?" })).getByRole(
         "button",
@@ -178,6 +208,8 @@ test.each([4, 5])(
         linkImpact: { receipt: "receipt", acknowledgePublishedLinks: true },
       }),
     );
+    expect(await screen.findByText("The entry was unpublished.")).toBeVisible();
+    expect(scheduling.cancelPublicationSchedule).not.toHaveBeenCalled();
     const region = screen.getByRole("region", { name: "Publication status" });
     await waitFor(() => expect(region).toHaveTextContent("LiveNot published"));
     expect(
@@ -203,6 +235,7 @@ test.each([4, 5])(
 test("reverting saved changes adopts the published version without publishing", async () => {
   const user = userEvent.setup();
   const publishEntry = vi.fn();
+  const scheduling = scheduledClient();
   const revertEntry = vi.fn<AdminClient["revertEntry"]>(async () => ({
     ...publishedEntry,
     draft: {
@@ -216,13 +249,15 @@ test("reverting saved changes adopts the published version without publishing", 
   renderRoute(
     "/content/posts/entry-1",
     editor,
-    client({ loadEntry: async () => publishedEntry, publishEntry, revertEntry }),
+    client({ ...scheduling, loadEntry: async () => publishedEntry, publishEntry, revertEntry }),
   );
   await screen.findByRole("heading", { name: "Edit posts" });
   await waitFor(() =>
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Draft title"),
   );
   await openEntryAction(user, "Revert to published");
+  expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/schedule stays active/);
+  expect(screen.getByText("This discards:")).toBeVisible();
   await user.click(
     within(await screen.findByRole("dialog", { name: "Revert to published?" })).getByRole(
       "button",
@@ -234,6 +269,8 @@ test("reverting saved changes adopts the published version without publishing", 
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Published title"),
   );
   expect(screen.getByRole("textbox", { name: "Slug" })).toHaveValue("published-path");
+  expect(scheduling.loadPublicationSchedule).toHaveBeenCalledTimes(2);
+  expect(scheduling.cancelPublicationSchedule).not.toHaveBeenCalled();
   expect(screen.getByRole("region", { name: "Publication status" })).toHaveTextContent(
     /^PublicationPublished/u,
   );
@@ -243,6 +280,7 @@ test("reverting saved changes adopts the published version without publishing", 
 test("reverting only unsaved changes discards them locally", async () => {
   const user = userEvent.setup();
   const revertEntry = vi.fn();
+  const scheduling = scheduledClient();
   const inSync = {
     ...publishedEntry,
     draft: { ...publishedEntry.draft, revision: 3 },
@@ -250,11 +288,13 @@ test("reverting only unsaved changes discards them locally", async () => {
   renderRoute(
     "/content/posts/entry-1",
     editor,
-    client({ loadEntry: async () => inSync, revertEntry }),
+    client({ ...scheduling, loadEntry: async () => inSync, revertEntry }),
   );
   await screen.findByRole("heading", { name: "Edit posts" });
   await typeTitle(user, "Throwaway");
   await openEntryAction(user, "Revert to published");
+  expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(/schedule stays active/);
+  expect(screen.getByText("This discards:")).toBeVisible();
   await user.click(
     within(await screen.findByRole("dialog", { name: "Revert to published?" })).getByRole(
       "button",
@@ -265,11 +305,14 @@ test("reverting only unsaved changes discards them locally", async () => {
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Draft title"),
   );
   expect(revertEntry).not.toHaveBeenCalled();
+  expect(scheduling.loadPublicationSchedule).toHaveBeenCalledTimes(2);
+  expect(scheduling.cancelPublicationSchedule).not.toHaveBeenCalled();
   expect(screen.getByText(/^Saved revision 3/u)).toBeInTheDocument();
 });
 
 test("moving a dirty draft skips the discard prompt and Undo restores only the saved revision", async () => {
   const user = userEvent.setup();
+  const scheduling = scheduledClient();
   const deleteEntry = vi.fn(async () => 17);
   const saveDraft = vi.fn();
   const restoreTrashEntry = vi.fn<AdminClient["restoreTrashEntry"]>(async () => ({
@@ -279,16 +322,24 @@ test("moving a dirty draft skips the discard prompt and Undo restores only the s
   const router = renderRoute(
     "/content/posts/entry-1",
     editor,
-    client({ deleteEntry, saveDraft, restoreTrashEntry, listEntries: async () => entryList([]) }),
+    client({
+      ...scheduling,
+      deleteEntry,
+      saveDraft,
+      restoreTrashEntry,
+      listEntries: async () => entryList([]),
+    }),
   );
   await screen.findByRole("heading", { name: "Edit posts" });
   await typeTitle(user, "Unsaved title");
   await openEntryAction(user, "Move to trash");
   const dialog = await screen.findByRole("dialog", { name: "Move to trash?" });
   expect(dialog).toHaveAccessibleDescription(/“First post”.*unsaved changes will be lost/);
+  expect(dialog).toHaveAccessibleDescription(/cancels the scheduled publication/);
   expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: "Move to trash" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/content/posts"));
+  expect(scheduling.cancelPublicationSchedule).not.toHaveBeenCalled();
   expect(deleteEntry).toHaveBeenCalledWith("entry-1", 2, {
     receipt: "receipt",
     acknowledgePublishedLinks: true,
@@ -344,12 +395,15 @@ test("duplicating opens the copy in the editor", async () => {
     "/content/posts/entry-1",
     editor,
     client({
+      ...scheduledClient(),
       duplicateEntry,
       loadEntry: async (id) => (id === "entry-copy" ? copy : draftEntry),
     }),
   );
   await screen.findByRole("heading", { name: "Edit posts" });
+  await screen.findByText("Scheduled");
   await openEntryAction(user, "Duplicate");
+  await screen.findByText("No publication scheduled");
   await waitFor(() => expect(router.state.location.pathname).toBe("/content/posts/entry-copy"));
   expect(duplicateEntry).toHaveBeenCalledWith("entry-1", 2);
   await waitFor(() =>
@@ -516,4 +570,74 @@ test("an admin can cancel the publish confirmation without publishing", async ()
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(publishEntry).not.toHaveBeenCalled();
+});
+
+test.each(["button", "shortcut"])(
+  "scheduled saves warn a writer before using the %s",
+  async (method) => {
+    const user = userEvent.setup();
+    const scheduling = scheduledClient();
+    const saveDraft = vi.fn(async () => ({
+      ...publishedEntry,
+      draft: { ...publishedEntry.draft, revision: 5 },
+    }));
+    renderRoute(
+      "/content/posts/entry-1",
+      editor,
+      client({ ...scheduling, loadEntry: async () => publishedEntry, saveDraft }),
+    );
+    await screen.findByText("Scheduled");
+    await user.type(screen.getByLabelText("Title"), "!");
+    const save = screen.getByRole("button", { name: "Save draft" });
+    expect(save).toHaveAccessibleDescription(/later saves automatically/);
+    expect(screen.queryByRole("button", { name: /publish|schedule|change time/i })).toBeNull();
+    if (method === "button") await user.click(save);
+    else await user.keyboard("{Control>}s{/Control}");
+    await screen.findByText("Saved revision 5");
+    expect(scheduling.loadPublicationSchedule).toHaveBeenCalledTimes(2);
+    expect(scheduling.cancelPublicationSchedule).not.toHaveBeenCalled();
+    expect(screen.getByText("Scheduled")).toBeVisible();
+    expect(screen.getByRole("region", { name: "Publication status" })).toHaveTextContent(
+      "LiveRevision 3",
+    );
+  },
+);
+test("publishing now displays automatic cancellation alongside local dispatch", async () => {
+  const user = userEvent.setup();
+  const scheduling = scheduledClient();
+  const published = { ...publishedEntry, published: { ...publishedEntry.published!, revision: 4 } };
+  renderRoute(
+    "/content/posts/entry-1",
+    admin,
+    client({
+      ...scheduling,
+      loadEntry: vi.fn().mockResolvedValueOnce(publishedEntry).mockResolvedValue(published),
+      publishEntry: async () => {
+        scheduling.loadPublicationSchedule.mockResolvedValue({
+          ...appointment,
+          version: "after",
+          schedule: {
+            ...appointment.schedule,
+            state: "cancelled",
+            reason: "published",
+            completedAt: appointment.now,
+          },
+        });
+        return {
+          build: { status: "queued", targetVersion: 12 },
+          entry: published,
+          publication: "published",
+        };
+      },
+    }),
+  );
+  await screen.findByText("Scheduled");
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+    /cancels the scheduled publication/,
+  );
+  await user.click(screen.getByText("Confirm publication"));
+  await screen.findByText("Published immediately.");
+  expect(await screen.findByText(/Build for version 12/)).toBeVisible();
+  expect(scheduling.cancelPublicationSchedule).not.toHaveBeenCalled();
 });

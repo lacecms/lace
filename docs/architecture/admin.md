@@ -112,6 +112,23 @@ fields, media lists and blocks have their own `admin-draft-editor-*` capabilitie
   ([ADR 0008](../adr/0008-entry-lifecycle-commands.md)), and pending lifecycle
   requests lock content mutations. Menus are non-modal Radix menus whose
   confirmations open after the menu closes and return focus to its button.
+- The editor reads the private [publication schedule](api.md) separately
+  for each active entry and account with `content:read`. It refreshes on
+  open, focus, visibility return and lifecycle changes, and once a minute
+  while visible, online and able to read. A failed read leaves the last
+  observation marked stale and stops polling until recovery. Receipt changes
+  refresh live metadata without replacing dirty input or its save revision.
+- Publish defaults to immediate delivery to the CMS. With `content:publish`,
+  a clean saved draft and enabled intake, a publisher can schedule or replace
+  an appointment after reviewing one future instant and consenting to the
+  [latest saved draft at execution](publication.md#one-time-scheduled-publication).
+  Resolve local minutes against the viewing zone and server clock. Reject
+  gaps and require an explicit offset for repeats. Warn writers on Save and
+  Revert. Any publisher can cancel pending work even during a pause or
+  with unsaved edits. Retain uncertain commands for exact retry only within
+  this entry and authorized session. Conflicts require a fresh review.
+  Keep the appointment, completion, live revision and covering build evidence
+  distinct from each other and from local dispatch.
 - Cleared controls hold `null` in form state to prevent React Hook Form from
   restoring loaded defaults; the editor strips those values before save or
   copy. Dates are parsed textually so days never shift.

@@ -3,6 +3,7 @@ import {
   adminContentEntrySchema,
   contentEntryListSchema,
   contentModelListSchema,
+  publicationScheduleSchema,
   publishContentEntryResultSchema,
   unpublishContentEntryResultSchema,
   trashRevisionHeaderSchema,
@@ -158,6 +159,47 @@ export function contentClient(fetcher: Fetcher) {
         throw new AdminClientError({ message: "The Lace API returned an invalid response." });
       return parse(trashRevisionHeaderSchema, exchange.headers.get("Trash-Revision"));
     },
+    loadPublicationSchedule: async (entryId: string, signal?: AbortSignal) =>
+      parse(
+        publicationScheduleSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/entries/${encodeURIComponent(entryId)}/publication-schedule`,
+          signal ? { signal } : {},
+        ),
+      ),
+    putPublicationSchedule: async (
+      entryId: string,
+      { idempotencyKey, ...body }: Parameters<AdminClient["putPublicationSchedule"]>[1],
+    ) =>
+      parse(
+        publicationScheduleSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/entries/${encodeURIComponent(entryId)}/publication-schedule`,
+          {
+            method: "PUT",
+            headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+            body: JSON.stringify(body),
+          },
+        ),
+      ),
+    cancelPublicationSchedule: async (
+      entryId: string,
+      { idempotencyKey, expectedVersion }: Parameters<AdminClient["cancelPublicationSchedule"]>[1],
+    ) =>
+      parse(
+        publicationScheduleSchema,
+        await request(
+          fetcher,
+          `/api/v1/admin/entries/${encodeURIComponent(entryId)}/publication-schedule`,
+          {
+            method: "DELETE",
+            headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+            body: JSON.stringify({ expectedVersion }),
+          },
+        ),
+      ),
     loadEntry: async (entryId: string) =>
       parse(
         adminContentEntrySchema,

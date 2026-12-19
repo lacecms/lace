@@ -64,6 +64,7 @@ const subject = {
  * network failure reuses it, and a terminal server response retires it.
  */
 export function UnpublishEntryDialog({
+  scheduled = false,
   entryId,
   expectedPublishedSnapshotId,
   model,
@@ -74,6 +75,7 @@ export function UnpublishEntryDialog({
   publicPath,
   returnFocus,
 }: {
+  readonly scheduled?: boolean;
   readonly entryId: string;
   readonly expectedPublishedSnapshotId: string;
   readonly model: Pick<ContentModelDto, "kind" | "route">;
@@ -137,6 +139,7 @@ export function UnpublishEntryDialog({
           <DialogTitle>Unpublish this {subject[publicFamily]}?</DialogTitle>
           <DialogDescription>
             {`${consequence(publicFamily, publicPath)} The draft and any unsaved changes are kept; publishing again makes the current draft public.`}
+            {scheduled && " Unpublishing cancels the scheduled publication."}
           </DialogDescription>
         </DialogHeader>
         {unpublish.error === null ? undefined : (

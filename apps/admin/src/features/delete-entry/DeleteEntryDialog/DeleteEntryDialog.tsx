@@ -26,6 +26,7 @@ import { useTrashFeedback } from "../useTrashFeedback.js";
  * After a move the trigger is gone, so the collection takes focus.
  */
 export function DeleteEntryDialog({
+  scheduled = false,
   entryId,
   expectedRevision,
   modelKey,
@@ -37,6 +38,7 @@ export function DeleteEntryDialog({
   title,
   unsavedChanges = false,
 }: {
+  readonly scheduled?: boolean;
   readonly entryId: string;
   readonly expectedRevision: number;
   readonly modelKey: string;
@@ -95,6 +97,7 @@ export function DeleteEntryDialog({
             {unsavedChanges && " Your unsaved changes will be lost."}
             {published &&
               " The publication will disappear from the site after the next build. If you restore the draft, publish it again to put it back on the site."}
+            {scheduled && " Moving to trash cancels the scheduled publication."}
           </DialogDescription>
         </DialogHeader>
         <LinkImpactReview review={impact} />

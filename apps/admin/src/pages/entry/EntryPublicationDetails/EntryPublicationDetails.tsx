@@ -122,6 +122,8 @@ export function EntryPublicationDetails({
   return (
     <section
       aria-label="Publication status"
+      id="entry-publication"
+      tabIndex={-1}
       className="grid gap-3 rounded-lg border border-border bg-card p-4 text-sm text-card-foreground shadow-xs"
     >
       <div className="flex items-center justify-between gap-2">

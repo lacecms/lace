@@ -16,10 +16,12 @@ import type { LatestBuildChange } from "./EntryPublicationDetails/index.js";
 export function useEntryMutations({
   entryId,
   modelKey,
+  refreshSchedule,
   editor,
 }: {
   readonly entryId: string;
   readonly modelKey: string;
+  readonly refreshSchedule?: () => void;
   readonly editor: ReturnType<typeof useDraftEditor>;
 }) {
   const client = useAdminClient();
@@ -103,6 +105,7 @@ export function useEntryMutations({
     },
     onSuccess: async (saved, _variables, mutationEntry) => {
       if (mutationEntry !== activeEntry.current || !adoptCommandDraft(saved)) return;
+      refreshSchedule?.();
       void queryClient.invalidateQueries({ queryKey: adminQueryKeys.references });
       await queryClient.invalidateQueries({ queryKey: adminQueryKeys.modelEntries(modelKey) });
     },
@@ -132,6 +135,7 @@ export function useEntryMutations({
     },
     onSuccess: async (result, _variables, mutationEntry) => {
       if (mutationEntry !== activeEntry.current || !adoptCommandDraft(result.entry)) return;
+      refreshSchedule?.();
       setPublishAttempt(undefined);
       setLatestBuild({ build: result.build, change: "published" });
       void queryClient.invalidateQueries({ queryKey: adminQueryKeys.previewStatus(entryId) });

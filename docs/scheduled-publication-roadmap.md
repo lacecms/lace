@@ -15,7 +15,7 @@ publication of the latest saved draft.
 | [SP2](#sp2) | [add-scheduled-publication-use-cases](../openspec/changes/archive/2026-12-19-add-scheduled-publication-use-cases/proposal.md) | SP1 | Archived | A controlled clock and competing writers demonstrate one safe publication. |
 | [SP3](#sp3) | [add-publication-schedule-api](../openspec/changes/archive/2026-12-19-add-publication-schedule-api/proposal.md) | SP2 | Archived | Session clients can manage and list schedules against both stores. |
 | [SP4](#sp4) | [add-scheduled-publication-runtime](../openspec/changes/archive/2026-12-19-add-scheduled-publication-runtime/proposal.md) | SP2 | Archived | Both deployments run due work without a client and recover after interruption. |
-| [SP5](#sp5) | `add-publication-schedule-editor` | SP3 | Planned | Readers see the appointment and publishers can manage it in the editor. |
+| [SP5](#sp5) | [add-publication-schedule-editor](../openspec/changes/archive/2026-12-19-add-publication-schedule-editor/proposal.md) | SP3 | Archived | Readers see the appointment and publishers can manage it in the editor. |
 | [SP6](#sp6) | `add-publication-schedule-overview` | SP4, SP5 | Planned | Library views, real browser journeys and operator guidance pass on both runtimes. |
 
 Work in numbered order by default. SP3 and SP4 share the SP2 processor contract.
@@ -24,7 +24,7 @@ verifies the integrated feature. Leave production scheduling intake unavailable
 until the corresponding executor is configured and the deployment is ready.
 
 Use one just-in-time proposal per session under [AGENTS.md](../AGENTS.md).
-SP1–SP4 are archived. Suggested future names reserve no change directories.
+SP1–SP5 are archived. Suggested future names reserve no change directories.
 Update each row and its link on proposal and archive. Apply and archive require separate explicit requests. Each session
 includes focused tests, documentation for the behavior it introduces, root
 typecheck, Oxlint and Oxfmt checks and strict validation of that change. Record
